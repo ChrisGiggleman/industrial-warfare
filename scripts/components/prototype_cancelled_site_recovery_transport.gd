@@ -122,7 +122,14 @@ func _audit_owned(audit: PrototypeCancelledSiteCustodyAudit) -> bool:
 	return _enabled() and _audit == audit
 
 
+func _c5p_c3_tick_allowed() -> bool:
+	if not enable_specialized_c3 or not _live(_adapter) or not _adapter is SpecializedDroneLogisticsE3d5c6fB2 or not _adapter.c5p_staged_mode():
+		return true
+	return _adapter.c5p_staged_permitted(&"tick", _drone)
+
 func _owns_staged_mission(drone: PrototypeConstructionWorkerDrone, token: RefCounted) -> bool:
+	if not _c5p_c3_tick_allowed():
+		return false
 	return _enabled() and _ticket > 0 and _token != null and token == _token and drone == _drone and not _foreign_assignment()
 
 
@@ -150,6 +157,8 @@ func _claimed_destination() -> bool:
 # The drone must be idle, fully charged, unassigned and able to fly the
 # whole real home -> original hover -> Storage -> home journey.
 func begin(ticket: int) -> bool:
+	if not _c5p_c3_tick_allowed():
+		return false
 	if not _enabled() or _ticket != 0 or ticket <= 0 or _completed.has(ticket):
 		return false
 	if _foreign_assignment() or _drone.get_flight_state() != Flight.IDLE:
@@ -226,6 +235,8 @@ func observe() -> Dictionary:
 
 
 func tick(delta: float) -> Dictionary:
+	if not _c5p_c3_tick_allowed():
+		return {"action": &"blocked"}
 	if not _enabled() or _ticket == 0 or not is_finite(delta) or delta <= 0.0 or delta > 0.1:
 		return {"action": &"blocked"}
 	if _foreign_assignment():
