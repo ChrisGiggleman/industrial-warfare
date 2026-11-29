@@ -41,8 +41,14 @@ func _c5p_loaded_receiver() -> bool:
 func _c5p_loaded_preflight(drone: PrototypeConstructionWorkerDrone) -> bool:
 	return _c5p_loaded_mode and _c2_authorized() and _core() and _c5p_empty_lease(drone) and _c5p_loaded_receiver() and (_c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry).can_receive_drone_delivery(site, buffer, INGOT, 5)
 
+## A real cancellation queues the original site for deletion before our signal runs.
+## Accept only that exact still-present terminal site, never a replacement or freed node.
+func _c5p_loaded_terminal_site() -> bool:
+	return is_instance_valid(site) and site.is_inside_tree() and site.get_parent() == _scope() and _c1_job != null and site.job == _c1_job and site.target_definition == PRESS and _c1_job.state == ConstructionJob.State.CANCELLED
+
+
 func _c5p_loaded_identity(drone: PrototypeConstructionWorkerDrone, terminal: bool = false) -> bool:
-	if not _c5p_loaded_mode or not _live(drone) or not _live(site) or not drone._c5p_loaded_latched or not _c5p_empty_lease(drone, terminal) or not _c2_authorized() or _c2_lease != lease_id or drone._c5p_loaded_lease_id != lease_id or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+	if not _c5p_loaded_mode or not _live(drone) or not (_c5p_loaded_terminal_site() if terminal else _live(site)) or not drone._c5p_loaded_latched or not _c5p_empty_lease(drone, terminal) or not _c2_authorized() or _c2_lease != lease_id or drone._c5p_loaded_lease_id != lease_id or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
 		return false
 	if drone._delivery_registry != _c5p_loaded_registry or drone._delivery_buffer != _c5p_loaded_buffer or drone._delivery_escrow != _c5p_loaded_escrow:
 		return false
@@ -885,7 +891,7 @@ func _c2_on_cancelled() -> void:
 	if drone.cargo_amount() != 5 or drone.cargo_item() != INGOT or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
 		return
 	if _c5p_loaded_mode:
-		if not _live(site) or drone._c5p_loaded_lease_id != _c2_lease or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+		if not _c5p_loaded_terminal_site() or drone._c5p_loaded_lease_id != _c2_lease or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
 			c5p_loaded_diagnostic = &"invalid_terminal_proof"
 			return
 	if _c2_contracts.revoke(_c2_lease):
