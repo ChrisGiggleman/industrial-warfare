@@ -82,6 +82,12 @@ func _bill_count(definition: BuildingDefinition) -> int:
 # item quantities, alternate buffers, an authorizing job, or replacement site.
 # The registry checks the actual site's immutable owned buffer association.
 func capture_site(site: ConstructionSite, staging: BlueprintConstructionMaterialStaging, port: BlueprintConstructionStagingInputPort) -> int:
+	if enable_specialized_c3:
+		var scope := get_parent()
+		var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+		if is_instance_valid(b2) and b2.c5p_staged_mode():
+			if self != b2._c3_audit or not is_instance_valid(site) or site != b2.site or staging != b2._c3_staging or port != b2._c3_port or not b2.c5p_staged_permitted(&"capture", scope.get_node_or_null("LogisticsDrone") as PrototypeConstructionWorkerDrone):
+				return 0
 	if not _enabled() or not _live(site) or site.get_parent() != _scope():
 		return 0
 	if site.job == null or site.job.state not in [
