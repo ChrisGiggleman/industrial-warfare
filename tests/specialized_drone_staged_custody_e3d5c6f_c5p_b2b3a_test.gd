@@ -167,11 +167,17 @@ func _ready_recovery(x: Dictionary) -> void:
 		await get_tree().process_frame
 	assert(x.drone.get_flight_state() == Flight.IDLE)
 
-func _finish_c3(x: Dictionary) -> void:
+func _finish_c3(x: Dictionary, trace: bool = false) -> void:
+	var last_action: StringName = &""
 	for i: int in range(400):
 		if x.b2.phase == &"c3_complete":
 			break
+		if trace and i == 0:
+			print("TRACE F recovery before first tick: phase=", x.b2.phase, " flight=", x.drone.get_flight_state(), " identity=", x.b2._c5p_c3_identity(x.drone))
 		var action: StringName = x.b2.step_c3(0.1)
+		if trace and (action != last_action or i % 10 == 0):
+			print("TRACE F recovery tick=", i, " action=", action, " phase=", x.b2.phase, " flight=", x.drone.get_flight_state(), " position=", x.drone.global_position, " stock=", x.stock.get_amount(INGOT), " buffer=", x.buffer.get_total_amount(), " cargo=", x.drone.cargo_amount(), " escrow=", x.escrow.held_count())
+		last_action = action
 		assert(action not in [&"rejected", &"blocked", &"source_quarantined", &"destination_wait", &"energy_wait", &"dock_wait", &"escrow_wait"], "C3 recovery: %s, phase %s, state %s" % [action, x.b2.phase, x.drone.get_flight_state()])
 		_conserved(x)
 		await get_tree().process_frame
@@ -279,17 +285,26 @@ func _checks() -> void:
 	assert(x.b2.step_c3(0.1) == &"escrow_settled")
 	await _finish_c3(x)
 	print("PASS E: blocked escrow retains exact bill and rejects alternate refund")
+	print("TRACE F: before E fixture teardown")
 	x.scope.free()
+	print("TRACE F: E fixture freed; starting setup")
 
 	x = _setup()
+	print("TRACE F: setup complete")
 	_deliver(x)
+	print("TRACE F: delivered; stock=", x.stock.get_amount(INGOT), " buffer=", x.buffer.get_total_amount())
 	assert(x.b2.c3_reserve_escrow() and x.b2.c3_begin_empty_return())
+	print("TRACE F: escrow sealed; empty return started")
 	assert(x.b2.step_c3(0.1) == &"empty_return")
+	print("TRACE F: first return step complete; position=", x.drone.global_position)
 	x.hub.set_service_enabled(false)
+	print("TRACE F: hub service disabled")
 	original = weakref(x.site)
 	_cancel_c3(x)
+	print("TRACE F: cancelled; phase=", x.b2.phase, " ticket=", x.b2._c3_ticket, " flight=", x.drone.get_flight_state())
 	await _deleted(original)
-	await _finish_c3(x)
+	print("TRACE F: original site freed; starting terminal recovery")
+	await _finish_c3(x, true)
 	print("PASS F: cancellation during empty return survives deletion")
 	x.scope.free()
 
