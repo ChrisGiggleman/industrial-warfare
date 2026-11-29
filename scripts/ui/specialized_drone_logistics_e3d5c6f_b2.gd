@@ -10,6 +10,126 @@ var _c5p_mode: bool = false
 var _c5p_power_mode: bool = false
 @export var enable_c5p_empty_suspension: bool = false
 var _c5p_empty_mode: bool = false
+@export var enable_c5p_loaded_suspension: bool = false
+var _c5p_loaded_mode: bool = false
+var _c5p_loaded_registry: WeakRef
+var _c5p_loaded_staging: WeakRef
+var _c5p_loaded_port: WeakRef
+var _c5p_loaded_buffer: WeakRef
+var _c5p_loaded_escrow: WeakRef
+var _c5p_loaded_action: StringName = &""
+var c5p_loaded_diagnostic: StringName = &""
+const LOADED_PHASES = [&"c2_loaded", &"c2_delivery", &"c2_at_delivery", &"c5p_loaded_return", &"c5p_loaded_parked"]
+
+func c5p_loaded_mode() -> bool:
+	return _c5p_loaded_mode
+
+# Identity is independent of receiver capacity and electrical allocation.
+func _c5p_loaded_receiver() -> bool:
+	if not _c5p_loaded_mode or not _c3_configured or not _live(site) or site.job != _c1_job or site.target_definition != PRESS or not _live(buffer):
+		return false
+	if _c5p_loaded_registry == null or _c5p_loaded_staging == null or _c5p_loaded_port == null or _c5p_loaded_buffer == null or _c5p_loaded_escrow == null:
+		return false
+	var registry := _c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry
+	var staging := _c5p_loaded_staging.get_ref() as BlueprintConstructionMaterialStaging
+	var port := _c5p_loaded_port.get_ref() as BlueprintConstructionStagingInputPort
+	var escrow := _c5p_loaded_escrow.get_ref() as BlueprintConstructionMaterialEscrow
+	if not _live(registry) or registry != _scope().get_node_or_null("StagingRegistry") or not _live(staging) or staging != _c3_staging or not _live(port) or port != _c3_port or not _live(escrow) or escrow != _c2_escrow or escrow != _scope().get_node_or_null("MaterialEscrow"):
+		return false
+	return _c5p_loaded_buffer.get_ref() == buffer and staging.get_staged_inventory() == buffer and port.get_bound_staging() == staging and port.global_position.is_finite() and site.global_position.is_finite() and port.global_position.is_equal_approx(site.global_position + Vector3.UP * 2.0) and registry.has_locked_pair(staging, port) and registry.matches_owned_inventory(site, buffer)
+
+func _c5p_loaded_preflight(drone: PrototypeConstructionWorkerDrone) -> bool:
+	return _c5p_loaded_mode and _c2_authorized() and _core() and _c5p_empty_lease(drone) and _c5p_loaded_receiver() and (_c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry).can_receive_drone_delivery(site, buffer, INGOT, 5)
+
+func _c5p_loaded_identity(drone: PrototypeConstructionWorkerDrone, terminal: bool = false) -> bool:
+	if not _c5p_loaded_mode or not _live(drone) or not drone._c5p_loaded_latched or not _c5p_empty_lease(drone, terminal) or not _c2_authorized() or _c2_lease != lease_id or drone._c5p_loaded_lease_id != lease_id or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+		return false
+	if terminal:
+		return _c1_job.state == ConstructionJob.State.CANCELLED and ((drone.cargo_amount() == 5 and drone.cargo_item() == INGOT) or (drone.cargo_amount() == 0 and drone._cargo_recovered))
+	return drone.cargo_amount() == 5 and drone.cargo_item() == INGOT and drone._pickup_token == null and drone._return_token == null and _c2_supplier.reservation_count() == 0 and _c1_returns.reservation_count() == 0
+
+func _c5p_loaded_ready(drone: PrototypeConstructionWorkerDrone) -> bool:
+	if not _c5p_loaded_identity(drone) or not _c5p_loaded_receiver() or not _core():
+		c5p_loaded_diagnostic = &"invalid_custody_or_receiver"
+		return false
+	var status := c5p_power_snapshot()
+	c5p_loaded_diagnostic = status.get("reason", &"invalid_authority")
+	if not status.get("forecast_available", false):
+		return false
+	if not (_c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry).can_receive_drone_delivery(site, buffer, INGOT, 5):
+		c5p_loaded_diagnostic = &"receiver_wait"
+		return false
+	return true
+
+func c5p_loaded_permitted(action: StringName, drone: PrototypeConstructionWorkerDrone) -> bool:
+	if not _c5p_loaded_mode or _c5p_loaded_action != action:
+		return false
+	if action == &"recover" or action == &"settle":
+		return phase == &"c2_cancelled" and _c5p_loaded_identity(drone, true)
+	if not _c5p_loaded_identity(drone) or not _c5p_loaded_receiver():
+		return false
+	match action:
+		&"begin":
+			return phase == &"c2_loaded" and _c5p_loaded_ready(drone)
+		&"advance":
+			return phase == &"c2_delivery" and _c5p_loaded_ready(drone)
+		&"unload":
+			return phase == &"c2_at_delivery" and _c5p_loaded_ready(drone)
+		&"resume":
+			return phase == &"c5p_loaded_parked" and _c5p_loaded_ready(drone)
+		&"suspend":
+			return phase in [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"] and not _c5p_loaded_ready(drone)
+		&"return":
+			return phase == &"c5p_loaded_return"
+	return false
+
+func _c5p_loaded_suspend(drone: PrototypeConstructionWorkerDrone) -> bool:
+	if not _c5p_loaded_identity(drone) or not _c5p_loaded_receiver():
+		c5p_loaded_diagnostic = &"invalid_custody_or_receiver"
+		return false
+	_c5p_loaded_action = &"suspend"
+	var suspended: bool = drone.c5p_begin_loaded_suspend(self)
+	_c5p_loaded_action = &""
+	if not suspended:
+		c5p_loaded_diagnostic = &"berth_or_authority_invalid"
+		return false
+	phase = &"c5p_loaded_parked" if drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.C5P_LOADED_PARKED else &"c5p_loaded_return"
+	return true
+
+func _c5p_loaded_step(drone: PrototypeConstructionWorkerDrone, delta: float) -> StringName:
+	if not _c5p_loaded_identity(drone) or not _c5p_loaded_receiver():
+		c5p_loaded_diagnostic = &"invalid_custody_or_receiver"
+		return &"rejected"
+	if phase == &"c5p_loaded_return":
+		_c5p_loaded_action = &"return"
+		var moved: bool = drone.c5p_step_loaded_return(self, delta)
+		_c5p_loaded_action = &""
+		if not moved:
+			c5p_loaded_diagnostic = &"berth_or_authority_invalid"
+			return &"rejected"
+		if drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.C5P_LOADED_PARKED:
+			phase = &"c5p_loaded_parked"
+		tick_count += 1
+		return &"loaded_return"
+	if phase == &"c5p_loaded_parked":
+		if not drone._motion_mode_ready() or not drone.global_position.is_finite() or drone.global_position.distance_to(_c1_home) > 0.00001:
+			c5p_loaded_diagnostic = &"berth_or_authority_invalid"
+			return &"rejected"
+		if not _c5p_loaded_ready(drone):
+			tick_count += 1
+			return &"loaded_wait"
+		_c5p_loaded_action = &"resume"
+		var resumed: bool = drone.c5p_resume_loaded(self)
+		_c5p_loaded_action = &""
+		if not resumed:
+			return &"rejected"
+		phase = &"c2_delivery"
+		tick_count += 1
+		return &"loaded_resume"
+	if not _c5p_loaded_ready(drone):
+		return &"loaded_suspended" if _c5p_loaded_suspend(drone) else &"rejected"
+	return &"ready"
+
 var _c5p_original_dock: WeakRef
 var _c5p_original_supplier: WeakRef
 var _c5p_original_contracts: WeakRef
@@ -233,7 +353,7 @@ func _core() -> bool:
 	return count == 1 and suppliers == 1 and discoveries == 1 and not is_processing() and not is_physics_processing()
 
 func configure_b2(original_site: ConstructionSite, original_storage: Node3D, original_staging: BlueprintConstructionMaterialStaging, original_port: BlueprintConstructionStagingInputPort, dock: PrototypeDroneStorageDock) -> bool:
-	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)):
+	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_loaded_suspension and not (enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)):
 		return false
 	var scope := _scope()
 	if scope == null or scope.scene_file_path != EXACT_SCOPE or not _live(original_site) or original_site.get_parent() != scope or original_site.target_definition != PRESS or original_site.job.state != ConstructionJob.State.QUEUED:
@@ -274,6 +394,13 @@ func configure_b2(original_site: ConstructionSite, original_storage: Node3D, ori
 	_c5p_mode = enable_c5p_automated_lifecycle
 	_c5p_power_mode = enable_c5p_building_power
 	_c5p_empty_mode = enable_c5p_empty_suspension
+	_c5p_loaded_mode = enable_c5p_loaded_suspension
+	if _c5p_loaded_mode:
+		_c5p_loaded_registry = weakref(registry)
+		_c5p_loaded_staging = weakref(original_staging)
+		_c5p_loaded_port = weakref(original_port)
+		_c5p_loaded_buffer = weakref(buffer)
+		_c5p_loaded_escrow = weakref(scope.get_node("MaterialEscrow"))
 	if _c5p_empty_mode:
 		_c5p_original_dock = weakref(dock)
 		_c5p_original_supplier = weakref(supplier)
@@ -706,6 +833,9 @@ func c2_collect() -> bool:
 	if _c5p_empty_mode and not _c5p_empty_power():
 		_c5p_empty_suspend()
 		return false
+	if _c5p_loaded_mode and not _c5p_loaded_preflight(drone):
+		c5p_loaded_diagnostic = &"receiver_preflight_failed"
+		return false
 	var stock_before: int = source.get_amount(INGOT)
 	if (not _c5p_empty_mode and stock_before != 15) or drone.cargo_amount() != 0 or not _c2_contracts.c2_logistics_lease_matches(lease_id, _c1_job, drone, false):
 		return false
@@ -722,13 +852,21 @@ func c2_begin_delivery() -> bool:
 	if not _c2_authorized() or phase != &"c2_loaded" or not _core() or site.job != _c1_job:
 		return false
 	var drone := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
-	if not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false) or not drone.begin_delivery(site, _scope().get_node("StagingRegistry") as BlueprintConstructionSiteStagingRegistry, _c2_escrow):
+	if not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
+		return false
+	if _c5p_loaded_mode and not _c5p_loaded_ready(drone):
+		_c5p_loaded_suspend(drone)
+		return false
+	_c5p_loaded_action = &"begin" if _c5p_loaded_mode else &""
+	var begun: bool = drone.begin_delivery(site, _scope().get_node("StagingRegistry") as BlueprintConstructionSiteStagingRegistry, _c2_escrow)
+	_c5p_loaded_action = &""
+	if not begun:
 		return false
 	phase = &"c2_delivery"
 	return true
 
 func cancel_c2(original_site: ConstructionSite, drone: PrototypeConstructionWorkerDrone, original_lease: int) -> bool:
-	if not _c2_authorized() or phase not in [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"] or not _core():
+	if not _c2_authorized() or phase not in (LOADED_PHASES if _c5p_loaded_mode else [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"]) or not _core():
 		return false
 	if original_site != site or site.job != _c1_job or drone != _c2_drone.get_ref() or original_lease != _c2_lease or drone.cargo_amount() != 5 or drone.cargo_item() != INGOT:
 		return false
@@ -737,7 +875,7 @@ func cancel_c2(original_site: ConstructionSite, drone: PrototypeConstructionWork
 	return _c1_job.cancel()
 
 func _c2_on_cancelled() -> void:
-	if not _c2_authorized() or _c1_job == null or _c1_job.state != ConstructionJob.State.CANCELLED or phase not in [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"]:
+	if not _c2_authorized() or _c1_job == null or _c1_job.state != ConstructionJob.State.CANCELLED or phase not in (LOADED_PHASES if _c5p_loaded_mode else [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"]):
 		return
 	var drone := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
 	if drone.cargo_amount() != 5 or drone.cargo_item() != INGOT or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
@@ -751,8 +889,21 @@ func step_c2(delta: float) -> StringName:
 	if not _c2_authorized() or not is_finite(delta) or delta <= 0.0 or delta > 1.0:
 		return &"rejected"
 	var drone := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
+	if _c5p_loaded_mode and phase in LOADED_PHASES:
+		var outcome := _c5p_loaded_step(drone, delta)
+		if outcome != &"ready":
+			return outcome
 	if phase == &"c2_delivery":
-		if not _core() or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false) or not drone.advance_delivery(delta):
+		if not _core() or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
+			return &"rejected"
+		_c5p_loaded_action = &"advance" if _c5p_loaded_mode else &""
+		var advanced_delivery: bool = drone.advance_delivery(delta)
+		_c5p_loaded_action = &""
+		if not advanced_delivery:
+			if _c5p_loaded_mode:
+				if drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.CARGO_HELD:
+					phase = &"c2_loaded"
+				c5p_loaded_diagnostic = &"delivery_rejected"
 			return &"rejected"
 		if drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.AT_DELIVERY:
 			phase = &"c2_at_delivery" # Never unload in C2.
@@ -772,7 +923,10 @@ func step_c2(delta: float) -> StringName:
 		tick_count += 1
 		if not _c5p_mode and drone.battery_units() + 0.00001 < drone.battery_capacity():
 			return &"charging" if _c1_charging.advance_charging(delta) > 0.0 else &"charging_wait"
-		if not drone.release_docked_cargo_assignment(_c2_supplier, _c1_returns, _c2_coordinator, _c2_escrow, _c2_scheduler):
+		_c5p_loaded_action = &"settle" if _c5p_loaded_mode else &""
+		var settled: bool = drone.release_docked_cargo_assignment(_c2_supplier, _c1_returns, _c2_coordinator, _c2_escrow, _c2_scheduler)
+		_c5p_loaded_action = &""
+		if not settled:
 			return &"rejected"
 		phase = &"c2_complete"
 		return &"complete"
@@ -791,7 +945,13 @@ func step_c2(delta: float) -> StringName:
 		if not admitted:
 			return &"rejected"
 	tick_count += 1
+	_c5p_loaded_action = &"recover" if _c5p_loaded_mode else &""
+	if _c5p_loaded_mode and drone.get_flight_state() in [PrototypeConstructionWorkerDrone.FlightState.C5P_LOADED_RETURN, PrototypeConstructionWorkerDrone.FlightState.C5P_LOADED_PARKED]:
+		var converted: bool = drone.c5p_cancel_loaded_suspend(self)
+		_c5p_loaded_action = &""
+		return &"recovery" if converted else &"rejected"
 	var advanced: bool = _c1_returns.advance_cancelled_recovery(drone, delta)
+	_c5p_loaded_action = &""
 	if not advanced:
 		return &"recovery_wait"
 	return &"recovery"
@@ -891,7 +1051,23 @@ func c3_unload() -> bool:
 	if not _c3_owner() or not _c3_configured or phase != &"c2_at_delivery" or not _core():
 		return false
 	var logistics := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
-	if not _c2_contracts.c3_logistics_lease_matches(_c2_lease, _c1_job, logistics, false) or not logistics.unload_delivery():
+	if not _c2_contracts.c3_logistics_lease_matches(_c2_lease, _c1_job, logistics, false):
+		return false
+	if _c5p_loaded_mode and not _c5p_loaded_ready(logistics):
+		_c5p_loaded_suspend(logistics)
+		return false
+	_c5p_loaded_action = &"unload" if _c5p_loaded_mode else &""
+	var unloaded: bool = logistics.unload_delivery()
+	_c5p_loaded_action = &""
+	if not unloaded:
+		if _c5p_loaded_mode:
+			if logistics.cargo_amount() != 5 or buffer.get_total_amount() != 0:
+				phase = &"c5p_loaded_quarantine"
+				c5p_loaded_diagnostic = &"split_custody"
+			elif logistics.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.CARGO_HELD:
+				phase = &"c2_loaded"
+			elif logistics.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.DELIVERY_OUTBOUND:
+				phase = &"c2_delivery"
 		return false
 	phase = &"c3_staged"
 	return logistics.cargo_amount() == 0 and buffer.get_amount(INGOT) == 5 and buffer.get_total_amount() == 5

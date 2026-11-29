@@ -31,7 +31,7 @@ func configure_c5p_dock(hub: PrototypePowerStructure, allocator: PrototypeConstr
 
 func matches_c5p_enrollment(drone: PrototypeConstructionWorkerDrone, token: RefCounted) -> bool:
 	var hub := _live_hub()
-	if _live(drone) and drone._c5p_empty_latched and drone.cargo_amount() == 0:
+	if _live(drone) and drone._c5p_empty_latched and (drone.cargo_amount() == 0 or (drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0 and drone.cargo_amount() == 5)):
 		hub = _c5p_empty_physical_hub(drone)
 	if not _c5p_dock_only or enable_isolated_charging or hub == null or not _live(drone) or drone.get_parent() != get_parent() or token == null:
 		return false

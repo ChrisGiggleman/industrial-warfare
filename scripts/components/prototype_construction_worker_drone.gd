@@ -12,7 +12,7 @@ class_name PrototypeConstructionWorkerDrone
 # No _process / physics step: F6 fixture explicitly calls advance_flight().
 # Not installed in Main or Factory Testing Sandbox.
 
-enum FlightState { IDLE, OUTBOUND, AT_SITE, RETURNING, DOCKED, PICKUP_OUTBOUND, AT_PICKUP, CARGO_HELD, DELIVERY_OUTBOUND, AT_DELIVERY, DELIVERED, RECOVERY_WAIT, RECOVERY_OUTBOUND, AT_RECOVERY, RECOVERY_HOME, STAGED_TO_SITE, STAGED_AT_SITE, STAGED_LOADED, STAGED_TO_STORAGE, STAGED_AT_STORAGE, STAGED_HOME, C5P_EMPTY_RETURN, C5P_EMPTY_PARKED }
+enum FlightState { IDLE, OUTBOUND, AT_SITE, RETURNING, DOCKED, PICKUP_OUTBOUND, AT_PICKUP, CARGO_HELD, DELIVERY_OUTBOUND, AT_DELIVERY, DELIVERED, RECOVERY_WAIT, RECOVERY_OUTBOUND, AT_RECOVERY, RECOVERY_HOME, STAGED_TO_SITE, STAGED_AT_SITE, STAGED_LOADED, STAGED_TO_STORAGE, STAGED_AT_STORAGE, STAGED_HOME, C5P_EMPTY_RETURN, C5P_EMPTY_PARKED, C5P_LOADED_RETURN, C5P_LOADED_PARKED }
 
 const ARRIVAL_EPSILON: float = 0.05
 const MAX_SPEED: float = 50.0
@@ -77,6 +77,55 @@ var _reuse_count: int = 0
 const RETURN_MARGIN_UNITS: float = 0.25
 var _c5p_automated: bool = false
 var _c5p_empty_latched: bool = false
+var _c5p_loaded_latched: bool = false
+var _c5p_loaded_lease_id: int = 0
+
+func _c5p_loaded_controller() -> SpecializedDroneLogisticsE3d5c6fB2:
+	var scope := get_parent()
+	if not _delivery_live(scope) or self != scope.get_node_or_null("LogisticsDrone"):
+		return null
+	var controller := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2
+	return controller if _delivery_live(controller) else null
+
+func _c5p_loaded_allowed(action: StringName) -> bool:
+	if not _c5p_loaded_latched:
+		return true
+	var controller := _c5p_loaded_controller()
+	return controller != null and _c5p_loaded_lease_id > 0 and controller.c5p_loaded_permitted(action, self)
+
+func _c5p_recovery_allowed(action: StringName = &"recover") -> bool:
+	return not _c5p_loaded_latched or _c5p_loaded_lease_id == 0 or _c5p_loaded_allowed(action)
+
+func c5p_begin_loaded_suspend(controller: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
+	if not _c5p_loaded_latched or controller != _c5p_loaded_controller() or not _c5p_loaded_allowed(&"suspend") or not _motion_mode_ready():
+		return false
+	if _state not in [FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY] or not global_position.is_finite() or not _home.is_finite():
+		return false
+	_state = FlightState.C5P_LOADED_PARKED if global_position.distance_to(_home) <= 0.00001 else FlightState.C5P_LOADED_RETURN
+	return true
+
+func c5p_step_loaded_return(controller: SpecializedDroneLogisticsE3d5c6fB2, delta: float) -> bool:
+	if not _c5p_loaded_latched or controller != _c5p_loaded_controller() or not _c5p_loaded_allowed(&"return") or _state != FlightState.C5P_LOADED_RETURN or not _c5p_step_valid(delta):
+		return false
+	global_position = global_position.move_toward(_home, _speed * delta)
+	if global_position.distance_to(_home) <= 0.00001:
+		_state = FlightState.C5P_LOADED_PARKED
+	return true
+
+func c5p_resume_loaded(controller: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
+	if not _c5p_loaded_latched or controller != _c5p_loaded_controller() or not _c5p_loaded_allowed(&"resume") or _state != FlightState.C5P_LOADED_PARKED or not _motion_mode_ready() or not global_position.is_finite() or global_position.distance_to(_home) > 0.00001:
+		return false
+	if _pinned_delivery_target() == null or not _delivery_energy_ok(_delivery_site()):
+		return false
+	_state = FlightState.DELIVERY_OUTBOUND
+	return true
+
+func c5p_cancel_loaded_suspend(controller: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
+	if not _c5p_loaded_latched or controller != _c5p_loaded_controller() or not _c5p_loaded_allowed(&"recover") or not _motion_mode_ready() or _cargo_job == null or _cargo_job.state != ConstructionJob.State.CANCELLED or _return_token != null or _state not in [FlightState.C5P_LOADED_RETURN, FlightState.C5P_LOADED_PARKED]:
+		return false
+	_state = FlightState.RECOVERY_WAIT
+	return true
+
 var _c5p_empty_lease_id: int = 0
 var _c5p_empty_job: ConstructionJob
 
@@ -431,6 +480,7 @@ func configure_c5p_automated(controller: Node) -> bool:
 		if controller != b2 or b2.phase != &"disabled":
 			return false
 		_c5p_empty_latched = b2.c5p_empty_mode()
+		_c5p_loaded_latched = b2.c5p_loaded_mode()
 	elif self == scope.get_node_or_null("ConstructionDrone"):
 		if controller != scope.get_node_or_null("B3BuilderController") or not scope.has_meta(&"e3d5c6f_single_tick_owner") or (scope.get_meta(&"e3d5c6f_single_tick_owner") as WeakRef).get_ref() != controller:
 			return false
@@ -668,7 +718,7 @@ func assign_to_site(
 func advance_flight(delta: float) -> bool:
 	if not _c5p_step_valid(delta):
 		return false
-	if _state in [FlightState.C5P_EMPTY_RETURN, FlightState.C5P_EMPTY_PARKED, FlightState.PICKUP_OUTBOUND, FlightState.AT_PICKUP, FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY, FlightState.DELIVERED, FlightState.RECOVERY_WAIT, FlightState.RECOVERY_OUTBOUND, FlightState.AT_RECOVERY, FlightState.RECOVERY_HOME]:
+	if _state in [FlightState.C5P_LOADED_RETURN, FlightState.C5P_LOADED_PARKED, FlightState.C5P_EMPTY_RETURN, FlightState.C5P_EMPTY_PARKED, FlightState.PICKUP_OUTBOUND, FlightState.AT_PICKUP, FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY, FlightState.DELIVERED, FlightState.RECOVERY_WAIT, FlightState.RECOVERY_OUTBOUND, FlightState.AT_RECOVERY, FlightState.RECOVERY_HOME]:
 		return false # Cargo legs are distinct from legacy worker flight.
 	if (
 		not is_finite(delta) or delta <= 0.0
@@ -955,8 +1005,18 @@ func _take_pickup(token: RefCounted, dock: PrototypeDroneStorageDock, inventory:
 		return false
 	if not is_instance_valid(site) or not site.is_inside_tree() or site.is_queued_for_deletion() or site.get_parent() != get_parent() or site.job == null or site.job.state != ConstructionJob.State.QUEUED or not is_instance_valid(site.target_definition):
 		return false
+	var loaded_controller: SpecializedDroneLogisticsE3d5c6fB2
+	if _c5p_loaded_latched:
+		loaded_controller = _c5p_loaded_controller()
+		if loaded_controller == null or not loaded_controller._c5p_loaded_preflight(self) or item != loaded_controller.INGOT or amount != 5 or site != loaded_controller.site or inventory != loaded_controller.source:
+			return false
 	if not inventory.consume_drone_stock_claim(token, item, amount):
 		return false
+	if _c5p_loaded_latched:
+		_c5p_loaded_lease_id = loaded_controller.lease_id
+		_delivery_registry = loaded_controller._c5p_loaded_registry
+		_delivery_buffer = loaded_controller._c5p_loaded_buffer
+		_delivery_escrow = loaded_controller._c5p_loaded_escrow
 	_cargo_item = item
 	_cargo_amount = amount
 	_c5p_empty_lease_id = 0
@@ -1043,6 +1103,8 @@ func _delivery_energy_ok(site: ConstructionSite) -> bool:
 
 
 func begin_delivery(site: ConstructionSite, registry: BlueprintConstructionSiteStagingRegistry, escrow: BlueprintConstructionMaterialEscrow) -> bool:
+	if not _c5p_loaded_allowed(&"begin"):
+		return false
 	if _state != FlightState.CARGO_HELD:
 		return false
 	var buffer := _delivery_target(site, registry, escrow)
@@ -1067,6 +1129,8 @@ func _pinned_delivery_target() -> InventoryComponent:
 
 
 func advance_delivery(delta: float) -> bool:
+	if not _c5p_loaded_allowed(&"advance"):
+		return false
 	if not _c5p_step_valid(delta):
 		return false
 	if _state not in [FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY] or not is_finite(delta) or delta <= 0.0:
@@ -1086,6 +1150,8 @@ func advance_delivery(delta: float) -> bool:
 
 
 func unload_delivery() -> bool:
+	if not _c5p_loaded_allowed(&"unload"):
+		return false
 	if _state != FlightState.AT_DELIVERY:
 		return false
 	var buffer := _pinned_delivery_target()
@@ -1107,6 +1173,7 @@ func unload_delivery() -> bool:
 	_cargo_item = null
 	_post_delivery_rearm_latched = enable_isolated_post_delivery_rearm and enable_isolated_cargo_reuse
 	_state = FlightState.DELIVERED
+	_c5p_loaded_lease_id = 0
 	return true
 
 
@@ -1178,6 +1245,9 @@ func _recovery_cargo_valid() -> bool:
 	if _state not in [FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY, FlightState.RECOVERY_WAIT, FlightState.RECOVERY_OUTBOUND, FlightState.AT_RECOVERY]:
 		return false
 	var site := _delivery_site()
+	if _c5p_loaded_latched and _c5p_loaded_lease_id > 0:
+		var controller := _c5p_loaded_controller()
+		return controller != null and _cargo_job.state == ConstructionJob.State.CANCELLED and controller._c5p_loaded_identity(self, true)
 	if _lost_site_rearm_latched and _cargo_job.state != ConstructionJob.State.CANCELLED:
 		# A temporary disconnect, reparent, or replaced job on a live object
 		# is NOT proof that the original nonterminal job is gone.
@@ -1186,6 +1256,8 @@ func _recovery_cargo_valid() -> bool:
 
 
 func _wait_for_recovery() -> bool:
+	if not _c5p_recovery_allowed():
+		return false
 	if not _recovery_cargo_valid() or _return_token != null:
 		return false
 	_state = FlightState.RECOVERY_WAIT
@@ -1193,6 +1265,8 @@ func _wait_for_recovery() -> bool:
 
 
 func _begin_cargo_return(token: RefCounted, dock: PrototypeDroneStorageDock) -> bool:
+	if not _c5p_recovery_allowed():
+		return false
 	if not _recovery_cargo_valid() or _state != FlightState.RECOVERY_WAIT or _return_token != null or token == null or not _delivery_live(dock):
 		return false
 	_return_token = token
@@ -1214,6 +1288,8 @@ func _cancel_cargo_return(token: RefCounted) -> void:
 
 
 func _advance_cargo_return(token: RefCounted, dock: PrototypeDroneStorageDock, delta: float) -> bool:
+	if not _c5p_recovery_allowed():
+		return false
 	if not _c5p_step_valid(delta):
 		return false
 	if not _owns_cargo_return(token, dock, _cargo_item, _cargo_amount) or not is_finite(delta) or delta <= 0.0:
@@ -1231,6 +1307,8 @@ func _advance_cargo_return(token: RefCounted, dock: PrototypeDroneStorageDock, d
 
 
 func _deposit_cargo_return(token: RefCounted, dock: PrototypeDroneStorageDock, inventory: InventoryComponent) -> bool:
+	if not _c5p_recovery_allowed():
+		return false
 	if not _owns_cargo_return(token, dock, _cargo_item, _cargo_amount) or _state != FlightState.AT_RECOVERY or not _delivery_live(inventory):
 		return false
 	if global_position.distance_to(dock.global_position) > 0.00001:
@@ -1248,6 +1326,8 @@ func _deposit_cargo_return(token: RefCounted, dock: PrototypeDroneStorageDock, i
 
 # Empty return only. Never rearm the canceled cargo assignment in x6.
 func _advance_recovery_home(delta: float) -> bool:
+	if not _c5p_recovery_allowed():
+		return false
 	if not _c5p_step_valid(delta):
 		return false
 	if not _recovery_enabled() or _state != FlightState.RECOVERY_HOME or _cargo_amount != 0 or _return_token != null or not is_finite(delta) or delta <= 0.0:
@@ -1319,6 +1399,8 @@ func _finite_cargo_rearm_ready() -> bool:
 # gate. This method releases no stock, escrow, receiver or worker claim.
 # Existing services must have resolved those records before rearming.
 func release_docked_cargo_assignment(supplier: PrototypeDroneSupplierReservations, returns: PrototypeDroneReturnReservations, coordinator: BlueprintConstructionReadinessCoordinator, escrow: BlueprintConstructionMaterialEscrow, scheduler: BlueprintConstructionSlotScheduler) -> bool:
+	if not _c5p_recovery_allowed(&"settle"):
+		return false
 	if not enable_isolated_cargo_reuse or not enable_isolated_cargo_pickup or not _finite_cargo_rearm_ready() or _state != FlightState.DOCKED:
 		return false
 	if _cargo_amount != 0 or _cargo_item != null or _pickup_token != null or _pickup_dock != null or _pickup_capacity != 0 or _return_token != null or _return_dock != null or _cargo_job == null or _cargo_site == null:
@@ -1388,6 +1470,7 @@ func release_docked_cargo_assignment(supplier: PrototypeDroneSupplierReservation
 	_cargo_site = null
 	_cargo_job = null
 	_cargo_definition = null
+	_c5p_loaded_lease_id = 0
 	_delivery_registry = null
 	_delivery_escrow = null
 	_delivery_buffer = null

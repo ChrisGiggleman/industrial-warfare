@@ -1,5 +1,7 @@
 # E3d5c6f C5P-B2b-2 — Loaded logistics suspension and resumption proposal
 
+2026-11-28: C5P-B2b-2 implementation candidate: separate default-off loaded suspension, pre-debit receiver pinning, delivery/unload authorization, physical loaded return/parking/resume, terminal C2 recovery during outage. New F6 res://tests/specialized_drone_loaded_suspension_e3d5c6f_c5p_b2b2_test.tscn has 12 labeled sections UNRUN. Partial unload is quarantined, not reconciled. B2b-3, B2c and B3 not implemented. Historical 76/1030 unchanged; Main and existing tests preserved.
+
 2026-11-28. Read-only review pinned to 14ff8ab790f0d8eb2bc71387b8362a3346e85b43. Accepted B2b-1 runtime expected ba5d179cce1bf01a2580d16036183b29724920df. Developer-local isolated 1/12 and targeted 46/645 accepted; historical cumulative unique 76/1030. Proposal only; no implementation authorized until explicit approval.
 
 ## Scope and invariants
