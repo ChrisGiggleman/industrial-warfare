@@ -213,6 +213,7 @@ func _checks() -> void:
 	assert(x.b2.c5p_staged_mode() and not x.b2.c5p_power_snapshot().forecast_available)
 	assert(x.escrow.reserve(x.site, x.buffer, {INGOT: 5}) == 0)
 	assert(x.contracts.seal_handoff(x.b2.lease_id, x.escrow) == 0)
+	assert(x.b2._c3_audit.capture_site(x.site, x.staging, x.port) == 0)
 	assert(not x.b2._c3_reserve_escrow_impl())
 	assert(x.b2.c3_reserve_escrow())
 	var receipt: int = x.b2.receipt_id
