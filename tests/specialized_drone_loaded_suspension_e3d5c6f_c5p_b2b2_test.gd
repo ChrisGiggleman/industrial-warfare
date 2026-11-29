@@ -148,11 +148,18 @@ func _arrival(x: Dictionary) -> void:
 		assert(x.b2.step_c2(0.5) == &"delivery")
 	assert(x.b2.phase == &"c2_at_delivery" and x.drone.get_flight_state() == Flight.AT_DELIVERY)
 
-func _recover(x: Dictionary) -> void:
+func _recover(x: Dictionary, section: String) -> void:
 	for i: int in range(60):
 		if x.b2.phase == &"c2_complete":
 			break
-		assert(x.b2.step_c2(0.5) in [&"recovery", &"recovery_wait", &"complete"])
+		var phase_before: StringName = x.b2.phase
+		var flight_before: int = x.drone.get_flight_state()
+		var outcome: StringName = x.b2.step_c2(0.5)
+		var accepted: bool = outcome in [&"recovery", &"recovery_wait", &"complete"]
+		if not accepted:
+			print("RECOVERY DEBUG section=", section, " tick=", i, " outcome=", outcome, " phase=", phase_before, " -> ", x.b2.phase, " flight=", flight_before, " -> ", x.drone.get_flight_state(), " diagnostic=", x.b2.c5p_loaded_diagnostic)
+			print("RECOVERY DEBUG authorized=", x.b2._c2_authorized(), " terminal_identity=", x.b2._c5p_loaded_identity(x.drone, true), " revoked_lease=", x.contracts.c2_logistics_lease_matches(x.b2.lease_id, x.job, x.drone, true), " job_state=", x.job.state, " stock=", x.stock.get_amount(INGOT), " cargo=", x.drone.cargo_amount(), " return_claims=", x.b2._c1_returns.reservation_count(), " supplier_claims=", x.supplier.reservation_count())
+		assert(accepted, "C5P-B2b-2 section %s recovery tick %d returned %s; see RECOVERY DEBUG in Output" % [section, i, outcome])
 		_conserved(x)
 	assert(x.b2.phase == &"c2_complete" and x.drone.get_flight_state() == Flight.IDLE)
 	assert(x.stock.get_amount(INGOT) == 15 and x.drone.cargo_amount() == 0 and x.buffer.get_total_amount() == 0)
@@ -270,7 +277,7 @@ func _checks() -> void:
 	assert(x.hub.set_generator_enabled(false))
 	assert(x.b2.cancel_c2(x.site, x.drone, x.b2.lease_id))
 	assert(not x.b2._c1_returns.advance_cancelled_recovery(x.drone, 0.5))
-	_recover(x)
+	_recover(x, "I")
 	print("PASS I: immediate loaded cancellation recovers during outage")
 	x.scope.free()
 
@@ -281,7 +288,7 @@ func _checks() -> void:
 	before = x.drone.global_position
 	assert(x.b2.cancel_c2(x.site, x.drone, x.b2.lease_id))
 	assert(x.b2.step_c2(0.5) == &"recovery" and x.drone.global_position == before)
-	_recover(x)
+	_recover(x, "J")
 	print("PASS J: cancellation redirects loaded return without extra hub trip")
 	x.scope.free()
 
@@ -297,7 +304,7 @@ func _checks() -> void:
 	assert(x.b2.step_c2(0.5) == &"recovery_wait")
 	assert(x.drone.cargo_amount() == 5 and x.b2._c1_returns.reservation_count() == 0)
 	x.stock.max_capacity = 20
-	_recover(x)
+	_recover(x, "K")
 	print("PASS K: parked cancellation beats restoration, capacity wait preserves cargo")
 	x.scope.free()
 
@@ -338,7 +345,7 @@ func _checks() -> void:
 	assert(x.hub.set_generator_enabled(false))
 	assert(x.b2.cancel_c2(x.site, x.drone, x.b2.lease_id))
 	assert(not x.b2.c3_unload())
-	_recover(x)
+	_recover(x, "O")
 	print("PASS O: cancellation at arrival recovers cargo without staging")
 	x.scope.free()
 
