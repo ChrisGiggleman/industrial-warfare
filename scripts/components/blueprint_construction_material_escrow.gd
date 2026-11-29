@@ -57,6 +57,11 @@ func reserve(site: ConstructionSite, source: InventoryComponent, costs: Dictiona
 # Refund the entire escrow or keep it intact for later recovery.
 # An alternative inventory is allowed when the source has filled/vanished.
 func recover_to(id: int, destination: InventoryComponent = null) -> bool:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		if self != b2._c2_escrow or id != b2._c3_escrow_id or b2._c1_job == null or b2._c1_job.state != ConstructionJob.State.CANCELLED or b2._c3_ticket <= 0 or (destination != null and destination != b2.buffer) or not b2._c5p_staged_receiver_pinned():
+			return false
 	if not _records.has(id):
 		return false
 	var record: Dictionary = _records[id]
