@@ -715,7 +715,19 @@ func assign_to_site(
 
 # Manual movement only. Returning the drone HOME never unlocks any
 # construction resource or claim.
+func _c5p_c3_action_allowed(action: StringName) -> bool:
+	if not _c5p_loaded_latched:
+		return true
+	var controller := _c5p_loaded_controller()
+	if controller == null or not controller.c5p_staged_mode():
+		return true
+	if controller.phase not in [&"c3_staged", &"c3_escrow", &"c3_return", &"c3_docked", &"c3_cancelled", &"c3_recovery", &"c3_complete", &"c5p_staged_quarantine"]:
+		return true # C1 and C2 retain their own action proof.
+	return controller.c5p_staged_permitted(action, self)
+
 func advance_flight(delta: float) -> bool:
+	if not _c5p_c3_action_allowed(&"tick"):
+		return false
 	if not _c5p_step_valid(delta):
 		return false
 	if _state in [FlightState.C5P_LOADED_RETURN, FlightState.C5P_LOADED_PARKED, FlightState.C5P_EMPTY_RETURN, FlightState.C5P_EMPTY_PARKED, FlightState.PICKUP_OUTBOUND, FlightState.AT_PICKUP, FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY, FlightState.DELIVERED, FlightState.RECOVERY_WAIT, FlightState.RECOVERY_OUTBOUND, FlightState.AT_RECOVERY, FlightState.RECOVERY_HOME]:
@@ -1399,6 +1411,8 @@ func _finite_cargo_rearm_ready() -> bool:
 # gate. This method releases no stock, escrow, receiver or worker claim.
 # Existing services must have resolved those records before rearming.
 func release_docked_cargo_assignment(supplier: PrototypeDroneSupplierReservations, returns: PrototypeDroneReturnReservations, coordinator: BlueprintConstructionReadinessCoordinator, escrow: BlueprintConstructionMaterialEscrow, scheduler: BlueprintConstructionSlotScheduler) -> bool:
+	if not _c5p_c3_action_allowed(&"tick"):
+		return false
 	if not _c5p_recovery_allowed(&"settle"):
 		return false
 	if not enable_isolated_cargo_reuse or not enable_isolated_cargo_pickup or not _finite_cargo_rearm_ready() or _state != FlightState.DOCKED:
@@ -1595,6 +1609,8 @@ func _specialized_logistics_authorized(contracts: SpecializedDroneRoleContractsE
 	return id > 0 and escrow.held_materials(id) == ConstructionMaterialBill.get_costs(site.target_definition) and _cargo_amount == 0 and _cargo_item == null and not _delivered_worker_latched and _assignment_job == null and _site_ref == null
 
 func begin_specialized_logistics_return(contracts: SpecializedDroneRoleContractsE3d5c6f, receipt: int, escrow: BlueprintConstructionMaterialEscrow) -> bool:
+	if not _c5p_c3_action_allowed(&"begin_return"):
+		return false
 	if receipt <= 0 or _specialized_logistics_receipt != 0 or _state != FlightState.DELIVERED:
 		return false
 	if not enable_isolated_cargo_pickup or not enable_isolated_cargo_delivery or not enable_isolated_drone or not _motion_mode_ready():
@@ -1612,6 +1628,8 @@ func begin_specialized_logistics_return(contracts: SpecializedDroneRoleContracts
 # Finishing return is NOT a release of original site material custody.
 # Stage B2 is limited to one full-load delivery; do not recycle its receipt.
 func finish_specialized_logistics_return(contracts: SpecializedDroneRoleContractsE3d5c6f, receipt: int, escrow: BlueprintConstructionMaterialEscrow) -> bool:
+	if not _c5p_c3_action_allowed(&"tick"):
+		return false
 	if _specialized_return_finalized or _specialized_logistics_receipt != receipt or receipt <= 0 or _state != FlightState.DOCKED:
 		return false
 	if not global_position.is_equal_approx(_home) or not _specialized_logistics_authorized(contracts, receipt, escrow):
@@ -1627,6 +1645,8 @@ func finish_specialized_logistics_return(contracts: SpecializedDroneRoleContract
 
 # C3 terminal empty-return bridge. Receipt is revoked, never reused.
 func begin_c3_cancelled_empty_return(controller: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
+	if not _c5p_c3_action_allowed(&"tick"):
+		return false
 	if not _delivery_live(controller) or not controller.c3_empty_return_authorized(self):
 		return false
 	if _state not in [FlightState.DELIVERED, FlightState.RETURNING, FlightState.DOCKED] or _cargo_amount != 0 or _cargo_item != null or _cargo_job == null or _cargo_job.state != ConstructionJob.State.CANCELLED:
