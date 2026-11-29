@@ -42,7 +42,7 @@ func _c5p_staged_receiver_pinned() -> bool:
 	if _c5p_loaded_registry == null or _c5p_loaded_staging == null or _c5p_loaded_port == null or _c5p_loaded_buffer == null or _c5p_loaded_escrow == null:
 		return false
 	var registry := _c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry
-	return _live(registry) and registry == _scope().get_node_or_null("StagingRegistry") and _c5p_loaded_staging.get_ref() == _c3_staging and _c5p_loaded_port.get_ref() == _c3_port and _c5p_loaded_buffer.get_ref() == buffer and _c5p_loaded_escrow.get_ref() == _c2_escrow and _c3_staging.get_staged_inventory() == buffer and _c3_port.get_bound_staging() == _c3_staging and registry.has_locked_pair(_c3_staging, _c3_port)
+	return _live(registry) and registry == _scope().get_node_or_null("StagingRegistry") and _c5p_loaded_staging.get_ref() == _c3_staging and _c5p_loaded_port.get_ref() == _c3_port and _c5p_loaded_buffer.get_ref() == buffer and _c5p_loaded_escrow.get_ref() == _c2_escrow and _c3_staging.get_staged_inventory() == buffer and _c3_port.get_bound_staging() == _c3_staging and _c3_port.inventory == buffer and _c3_staging.get_parent() == _scope() and _live(_c3_port.get_parent()) and _c3_port.get_parent().get_parent() == _scope() and registry.has_locked_pair(_c3_staging, _c3_port)
 
 # Immutable proof recorded only by the genuine original job cancellation signal.
 func _c5p_record_terminal(drone: PrototypeConstructionWorkerDrone) -> bool:
@@ -76,8 +76,16 @@ func _c5p_c3_identity(drone: PrototypeConstructionWorkerDrone) -> bool:
 		if _c3_ticket <= 0 or not _live(_c3_audit) or not _c3_audit._records.has(_c3_ticket) or not _c3_terminal_lease_matches(drone) or _c1_job.state != ConstructionJob.State.CANCELLED:
 			return false
 		var p: Dictionary = _c3_audit._records[_c3_ticket]
+		var original: Variant = _c5p_staged_site.get_ref()
+		if p["original_site"].get_ref() != original or (original == null and is_instance_valid(site)) or (original != null and (not is_instance_valid(site) or original != site or site.get_parent() != _scope())):
+			return false
 		return p["original_job"] == _c1_job and p["original_site_id"] == _c5p_staged_site_id and p["original_definition"] == PRESS and p["staging"].get_ref() == _c3_staging and p["port"].get_ref() == _c3_port and p["buffer"].get_ref() == buffer and bool(p["cancel_seen"]) and _c3_port.global_position.is_equal_approx(p["hover"])
-	return _live(site) and _c5p_staged_site.get_ref() == site and site.get_instance_id() == _c5p_staged_site_id and _c5p_loaded_receiver() and _c2_contracts.c3_logistics_lease_matches(_c2_lease, _c1_job, drone, false) and drone._cargo_job == _c1_job and drone._cargo_site != null and drone._cargo_site.get_ref() == site and drone._delivery_registry == _c5p_loaded_registry and drone._delivery_buffer == _c5p_loaded_buffer and drone._delivery_escrow == _c5p_loaded_escrow and drone.cargo_amount() == 0
+	if not _c2_contracts.c3_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
+		return false
+	var lease: Dictionary = _c2_contracts._leases[_c2_lease]
+	if lease["site"].get_ref() != _c5p_staged_site.get_ref() or lease["buffer"].get_ref() != buffer or lease["registry"].get_ref() != _c5p_loaded_registry.get_ref() or lease["definition"] != PRESS:
+		return false
+	return _live(site) and _c5p_staged_site.get_ref() == site and site.get_instance_id() == _c5p_staged_site_id and _c5p_loaded_receiver() and drone._cargo_job == _c1_job and drone._cargo_site != null and drone._cargo_site.get_ref() == site and drone._delivery_registry == _c5p_loaded_registry and drone._delivery_buffer == _c5p_loaded_buffer and drone._delivery_escrow == _c5p_loaded_escrow and drone.cargo_amount() == 0
 
 func c5p_staged_permitted(action: StringName, drone: PrototypeConstructionWorkerDrone) -> bool:
 	return _c5p_staged_mode and _c5p_staged_action == action and _c5p_c3_identity(drone)
@@ -1225,7 +1233,9 @@ func cancel_c3(original_site: ConstructionSite, logistics: PrototypeConstruction
 		return false
 	if not _c2_contracts.c3_logistics_lease_matches(_c2_lease, _c1_job, logistics, false):
 		return false
+	_c5p_staged_action = &"capture" if _c5p_staged_mode else &""
 	_c3_ticket = _c3_audit.capture_site(site, _c3_staging, _c3_port)
+	_c5p_staged_action = &""
 	if _c3_ticket <= 0:
 		return false
 	return _c1_job.cancel()
