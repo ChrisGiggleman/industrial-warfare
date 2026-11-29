@@ -40,6 +40,11 @@ func claim_logistics(site: ConstructionSite, drone: Node, queue: BlueprintConstr
 ## Receipt cannot be supplied by the caller. The snapshot is stored internally.
 ## The escrow and registry own the material truth; no item duplication here.
 func seal_handoff(lease_id: int, escrow: BlueprintConstructionMaterialEscrow) -> int:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		if lease_id != b2._c2_lease or escrow != b2._c2_escrow or not b2.c5p_staged_permitted(&"seal", scope.get_node_or_null("LogisticsDrone") as PrototypeConstructionWorkerDrone):
+			return 0
 	if not _scope_ok() or not _leases.has(lease_id) or not _live(escrow):
 		return 0
 	var lease: Dictionary = _leases[lease_id]
@@ -72,6 +77,10 @@ func receipt_valid(receipt_id: int) -> bool:
 	return _live(site) and _live(buffer) and _live(registry) and _live(escrow) and _live(logistics) and site.job == proof["job"] and site.job.state == ConstructionJob.State.QUEUED and site.target_definition == proof["definition"] and registry.matches_owned_inventory(site, buffer) and escrow.reservation_for(site) == proof["escrow_id"] and escrow.matches_site_source_bill(site, buffer) and escrow.held_materials(proof["escrow_id"]) == proof["bill"] and ConstructionMaterialBill.get_costs(site.target_definition) == proof["bill"]
 
 func claim_builder(receipt_id: int, builder: Node) -> bool:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		return false # 3B remains closed.
 	if not receipt_valid(receipt_id) or not _live(builder) or not _leases.has(receipt_id):
 		return false
 	var logistics := (_receipts[receipt_id]["logistics_drone"] as WeakRef).get_ref() as Node
