@@ -39,12 +39,14 @@ func c5p_staged_mode() -> bool:
 func _c5p_staged_receiver_pinned() -> bool:
 	if not _c5p_staged_mode or not _c3_configured or not _live(buffer) or not _live(_c3_staging) or not _live(_c3_port):
 		return false
+	if _c5p_loaded_registry == null or _c5p_loaded_staging == null or _c5p_loaded_port == null or _c5p_loaded_buffer == null or _c5p_loaded_escrow == null:
+		return false
 	var registry := _c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry
 	return _live(registry) and registry == _scope().get_node_or_null("StagingRegistry") and _c5p_loaded_staging.get_ref() == _c3_staging and _c5p_loaded_port.get_ref() == _c3_port and _c5p_loaded_buffer.get_ref() == buffer and _c5p_loaded_escrow.get_ref() == _c2_escrow and _c3_staging.get_staged_inventory() == buffer and _c3_port.get_bound_staging() == _c3_staging and registry.has_locked_pair(_c3_staging, _c3_port)
 
 # Immutable proof recorded only by the genuine original job cancellation signal.
 func _c5p_record_terminal(drone: PrototypeConstructionWorkerDrone) -> bool:
-	if not _c5p_staged_mode or not _c5p_terminal_proof.is_empty() or not _c5p_loaded_terminal_site() or site.get_instance_id() != _c5p_staged_site_id or _c5p_staged_site.get_ref() != site or not _c5p_staged_receiver_pinned():
+	if not _c5p_staged_mode or not _c5p_terminal_proof.is_empty() or drone._cargo_site == null or not _c5p_loaded_terminal_site() or site.get_instance_id() != _c5p_staged_site_id or _c5p_staged_site.get_ref() != site or not _c5p_staged_receiver_pinned():
 		return false
 	var lease: Dictionary = _c2_contracts._leases[_c2_lease]
 	if lease["site"].get_ref() != site or lease["buffer"].get_ref() != buffer or lease["definition"] != PRESS or drone._cargo_site.get_ref() != site or drone._delivery_registry != _c5p_loaded_registry or drone._delivery_buffer != _c5p_loaded_buffer or drone._delivery_escrow != _c5p_loaded_escrow:
@@ -68,10 +70,10 @@ func _c5p_terminal_record_valid(drone: PrototypeConstructionWorkerDrone) -> bool
 	return is_instance_valid(site) and original == site and site.get_instance_id() == p["id"] and _c5p_loaded_terminal_site()
 
 func _c5p_c3_identity(drone: PrototypeConstructionWorkerDrone) -> bool:
-	if not _c5p_staged_mode or not _c3_owner() or not _c5p_staged_receiver_pinned() or drone != _c2_drone.get_ref() or _c2_lease != lease_id:
+	if not _c5p_staged_mode or not _c3_owner() or not _live(drone) or not _c5p_staged_receiver_pinned() or drone != _c2_drone.get_ref() or _c2_lease != lease_id:
 		return false
 	if phase in [&"c3_cancelled", &"c3_recovery"]:
-		if _c3_ticket <= 0 or not _c3_audit._records.has(_c3_ticket) or not _c3_terminal_lease_matches(drone) or _c1_job.state != ConstructionJob.State.CANCELLED:
+		if _c3_ticket <= 0 or not _live(_c3_audit) or not _c3_audit._records.has(_c3_ticket) or not _c3_terminal_lease_matches(drone) or _c1_job.state != ConstructionJob.State.CANCELLED:
 			return false
 		var p: Dictionary = _c3_audit._records[_c3_ticket]
 		return p["original_job"] == _c1_job and p["original_site_id"] == _c5p_staged_site_id and p["original_definition"] == PRESS and p["staging"].get_ref() == _c3_staging and p["port"].get_ref() == _c3_port and p["buffer"].get_ref() == buffer and bool(p["cancel_seen"]) and _c3_port.global_position.is_equal_approx(p["hover"])
@@ -1178,6 +1180,8 @@ func c3_reserve_escrow() -> bool:
 	return result
 
 func _c3_reserve_escrow_impl() -> bool:
+	if _c5p_staged_mode and _c5p_staged_action != &"seal":
+		return false
 	if not _c3_owner() or phase != &"c3_staged" or not _core() or buffer.get_total_amount() != 5 or buffer.get_amount(INGOT) != 5:
 		return false
 	var registry := _scope().get_node("StagingRegistry") as BlueprintConstructionSiteStagingRegistry
@@ -1202,6 +1206,8 @@ func c3_begin_empty_return() -> bool:
 	return result
 
 func _c3_begin_empty_return_impl() -> bool:
+	if _c5p_staged_mode and _c5p_staged_action != &"begin_return":
+		return false
 	if not _c3_owner() or phase != &"c3_escrow" or not _core():
 		return false
 	var logistics := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
@@ -1246,6 +1252,8 @@ func step_c3(delta: float) -> StringName:
 	return result
 
 func _step_c3_impl(delta: float) -> StringName:
+	if _c5p_staged_mode and _c5p_staged_action != &"tick":
+		return &"rejected"
 	if not _c3_owner() or not _c3_configured or not is_finite(delta) or delta <= 0.0 or delta > 0.1:
 		return &"rejected"
 	var logistics := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
