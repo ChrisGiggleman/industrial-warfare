@@ -758,7 +758,7 @@ func advance_flight(delta: float) -> bool:
 				0.0, _battery_units - return_distance * _energy_per_meter
 			)
 		global_position = next_return
-		if global_position.distance_to(_home) <= (0.00001 if (_pre_pickup_cancelled or _post_delivery_cancelled or _lost_site_rearm_latched or enable_specialized_c4_parking) else ARRIVAL_EPSILON):
+		if global_position.distance_to(_home) <= (0.00001 if (_pre_pickup_cancelled or _post_delivery_cancelled or _lost_site_rearm_latched or enable_specialized_c4_parking or (_c5p_loaded_latched and _c5p_loaded_controller() != null and _c5p_loaded_controller().c5p_staged_mode())) else ARRIVAL_EPSILON):
 			global_position = _home
 			_state = FlightState.DOCKED
 		return true
