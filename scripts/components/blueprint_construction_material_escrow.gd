@@ -14,6 +14,11 @@ var _next_id: int = 1
 
 
 func reserve(site: ConstructionSite, source: InventoryComponent, costs: Dictionary) -> int:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		if self != b2._c2_escrow or not is_instance_valid(site) or site != b2.site or source != b2.buffer or costs != ConstructionMaterialBill.get_costs(site.target_definition) or not b2.c5p_staged_permitted(&"seal", scope.get_node_or_null("LogisticsDrone") as PrototypeConstructionWorkerDrone):
+			return 0
 	if not _queued(site) or not _live(source) or not _valid_costs(costs):
 		return 0
 	if reservation_for(site) != 0:
