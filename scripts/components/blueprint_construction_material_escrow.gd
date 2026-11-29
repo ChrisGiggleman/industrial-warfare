@@ -60,7 +60,10 @@ func recover_to(id: int, destination: InventoryComponent = null) -> bool:
 	var scope := get_parent()
 	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
 	if is_instance_valid(b2) and b2.c5p_staged_mode():
-		if self != b2._c2_escrow or id != b2._c3_escrow_id or b2._c1_job == null or b2._c1_job.state != ConstructionJob.State.CANCELLED or b2._c3_ticket <= 0 or (destination != null and destination != b2.buffer) or not b2._c5p_staged_receiver_pinned():
+		if self != b2._c2_escrow or id != b2._c3_escrow_id or b2._c1_job == null or b2._c1_job.state != ConstructionJob.State.CANCELLED or b2._c3_ticket <= 0 or (destination != null and destination != b2.buffer) or not b2._c5p_staged_receiver_pinned() or not is_instance_valid(b2._c3_audit) or not b2._c3_audit._records.has(b2._c3_ticket) or not _records.has(id):
+			return false
+		var proof: Dictionary = b2._c3_audit._records[b2._c3_ticket]
+		if proof["original_job"] != b2._c1_job or proof["original_site_id"] != b2._c5p_staged_site_id or proof["buffer"].get_ref() != b2.buffer or int(proof["escrow_id"]) != id or _records[id]["source"].get_ref() != b2.buffer:
 			return false
 	if not _records.has(id):
 		return false
