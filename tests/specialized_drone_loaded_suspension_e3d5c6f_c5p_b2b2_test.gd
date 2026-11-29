@@ -62,6 +62,13 @@ func _fixture(automated: bool = true, power_mode: bool = true, suspend_mode: boo
 	assert(port.bind_staging(staging))
 	assert(site.job.authorize() and queue.register_queued_site(site))
 	assert(registry.claim_site(site, staging, port))
+	if loaded_mode and not (automated and power_mode and suspend_mode):
+		assert(not b2.configure_b2(site, storage, staging, port, dock))
+		assert(not b2.c5p_loaded_mode() and not logistics._c5p_loaded_latched)
+		assert(not scope.get_node("SupplierReservations").enable_isolated_reservations)
+		assert(stock.get_amount(INGOT) == 15 and b2.lease_id == 0)
+		scope.free()
+		return {}
 	assert(b2.configure_b2(site, storage, staging, port, dock))
 	assert(not builder.enable_isolated_drone and not builder.enable_isolated_cargo_pickup)
 	assert(b2.phase == &"ready" and stock.get_amount(INGOT) == 15)
@@ -169,6 +176,8 @@ func _checks() -> void:
 	assert(x.hub.set_generator_enabled(true))
 	assert(x.b2.step_c2(0.5) == &"loaded_resume")
 	assert(x.b2.step_c2(1.0) == &"delivery")
+	assert(not x.drone.advance_delivery(0.1))
+	assert(not x.drone.c5p_resume_loaded(x.b2))
 	var before: Vector3 = x.drone.global_position
 	x.hub.set_service_enabled(false)
 	assert(x.b2.step_c2(0.1) == &"loaded_suspended" and x.drone.global_position == before)
@@ -245,11 +254,12 @@ func _checks() -> void:
 	_load(x)
 	assert(x.hub.set_generator_enabled(false) and x.b2.step_c2(0.5) == &"loaded_suspended")
 	_park_loaded(x)
-	var original_port: Node = x.port
+	var original_port := x.port as BlueprintConstructionStagingInputPort
 	x.b2._c3_port = null
 	assert(x.hub.set_generator_enabled(true))
 	assert(x.b2.step_c2(0.5) == &"rejected" and not x.drone._wait_for_recovery())
 	assert(x.drone.cargo_amount() == 5 and x.stock.get_amount(INGOT) == 10)
+	assert(not x.b2.cancel_c2(x.site, x.builder, x.b2.lease_id))
 	x.b2._c3_port = original_port
 	assert(x.b2.step_c2(0.5) == &"loaded_resume")
 	print("PASS H: original receiver identity cannot be substituted")
@@ -301,4 +311,35 @@ func _checks() -> void:
 	assert(main.get_node_or_null("B2LogisticsController") == null)
 	main.free()
 	print("PASS L: empty-only and Main opt-out unchanged")
-	print("E3d5c6f C5P-B2b-2: 12/12 printed sections passed")
+
+	assert(_fixture(true, true, false, true).is_empty())
+	assert(_fixture(true, false, false, true).is_empty())
+	assert(_fixture(false, false, false, true).is_empty())
+	print("PASS M: missing prerequisite flags reject configuration before mutation")
+
+	x = _setup()
+	_load(x)
+	assert(x.b2.c2_begin_delivery() and x.b2.step_c2(0.5) == &"delivery")
+	assert(x.hub.set_generator_enabled(false) and x.b2.step_c2(0.5) == &"loaded_suspended")
+	before = x.drone.global_position
+	var health := x.hub.get_health() as BuildingHealthComponent
+	assert(health.take_damage(health.current_health) > 0 and not health.is_intact())
+	x.hub.refresh_power_state()
+	assert(x.b2.step_c2(0.5) == &"rejected" and x.drone.global_position == before)
+	assert(x.drone.cargo_amount() == 5 and x.b2._c1_returns.reservation_count() == 0)
+	_conserved(x)
+	print("PASS N: destroyed hub blocks loaded motion without cargo loss")
+	x.scope.free()
+
+	x = _setup()
+	_load(x)
+	assert(x.b2.c2_begin_delivery())
+	_arrival(x)
+	assert(x.hub.set_generator_enabled(false))
+	assert(x.b2.cancel_c2(x.site, x.drone, x.b2.lease_id))
+	assert(not x.b2.c3_unload())
+	_recover(x)
+	print("PASS O: cancellation at arrival recovers cargo without staging")
+	x.scope.free()
+
+	print("E3d5c6f C5P-B2b-2: 15/15 printed sections passed")

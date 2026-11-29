@@ -1,5 +1,7 @@
 # E3d5c6f C5P-B2b-2 — Loaded logistics suspension and resumption proposal
 
+2026-11-28: B2b-2 guard follow-up pins exact worker receiver references, requires original terminal proof, checks admitted recovery docks and loaded physical tick ownership; isolated fixture expanded to 15 labeled sections (prerequisite rejection, destroyed hub and arrival cancellation). UNRUN. Defensive partial-unload quarantine is implemented but not force-injected: normal synchronous capacity preflight prevents a short write; no production fault injection hook added. Freed original site remains quarantined rather than inventing lost-site recovery. No gameplay beyond B2b-2; accepted baseline unchanged.
+
 2026-11-28: C5P-B2b-2 implementation candidate: separate default-off loaded suspension, pre-debit receiver pinning, delivery/unload authorization, physical loaded return/parking/resume, terminal C2 recovery during outage. New F6 res://tests/specialized_drone_loaded_suspension_e3d5c6f_c5p_b2b2_test.tscn has 12 labeled sections UNRUN. Partial unload is quarantined, not reconciled. B2b-3, B2c and B3 not implemented. Historical 76/1030 unchanged; Main and existing tests preserved.
 
 2026-11-28. Read-only review pinned to 14ff8ab790f0d8eb2bc71387b8362a3346e85b43. Accepted B2b-1 runtime expected ba5d179cce1bf01a2580d16036183b29724920df. Developer-local isolated 1/12 and targeted 46/645 accepted; historical cumulative unique 76/1030. Proposal only; no implementation authorized until explicit approval.

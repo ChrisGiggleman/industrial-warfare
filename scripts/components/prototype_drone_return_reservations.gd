@@ -60,6 +60,15 @@ func reserve(drone: PrototypeConstructionWorkerDrone, item: ItemDefinition, amou
 		return 0
 	var inventory: InventoryComponent = candidate["inventory"]
 	var dock: PrototypeDroneStorageDock = candidate["dock"]
+	if drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0:
+		var controller := drone._c5p_loaded_controller()
+		var admitted: bool = false
+		for reference: WeakRef in controller._c2_docks:
+			if reference.get_ref() == dock:
+				admitted = true
+				break
+		if not admitted:
+			return 0
 	var token := RefCounted.new()
 	if not inventory.reserve_drone_return_space(token, item, amount):
 		return 0

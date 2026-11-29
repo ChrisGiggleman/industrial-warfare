@@ -42,7 +42,9 @@ func _c5p_loaded_preflight(drone: PrototypeConstructionWorkerDrone) -> bool:
 	return _c5p_loaded_mode and _c2_authorized() and _core() and _c5p_empty_lease(drone) and _c5p_loaded_receiver() and (_c5p_loaded_registry.get_ref() as BlueprintConstructionSiteStagingRegistry).can_receive_drone_delivery(site, buffer, INGOT, 5)
 
 func _c5p_loaded_identity(drone: PrototypeConstructionWorkerDrone, terminal: bool = false) -> bool:
-	if not _c5p_loaded_mode or not _live(drone) or not drone._c5p_loaded_latched or not _c5p_empty_lease(drone, terminal) or not _c2_authorized() or _c2_lease != lease_id or drone._c5p_loaded_lease_id != lease_id or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+	if not _c5p_loaded_mode or not _live(drone) or not _live(site) or not drone._c5p_loaded_latched or not _c5p_empty_lease(drone, terminal) or not _c2_authorized() or _c2_lease != lease_id or drone._c5p_loaded_lease_id != lease_id or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+		return false
+	if drone._delivery_registry != _c5p_loaded_registry or drone._delivery_buffer != _c5p_loaded_buffer or drone._delivery_escrow != _c5p_loaded_escrow:
 		return false
 	if terminal:
 		return _c1_job.state == ConstructionJob.State.CANCELLED and ((drone.cargo_amount() == 5 and drone.cargo_item() == INGOT) or (drone.cargo_amount() == 0 and drone._cargo_recovered))
@@ -866,6 +868,8 @@ func c2_begin_delivery() -> bool:
 	return true
 
 func cancel_c2(original_site: ConstructionSite, drone: PrototypeConstructionWorkerDrone, original_lease: int) -> bool:
+	if _c5p_loaded_mode and not _c5p_loaded_identity(drone):
+		return false
 	if not _c2_authorized() or phase not in (LOADED_PHASES if _c5p_loaded_mode else [&"c2_loaded", &"c2_delivery", &"c2_at_delivery"]) or not _core():
 		return false
 	if original_site != site or site.job != _c1_job or drone != _c2_drone.get_ref() or original_lease != _c2_lease or drone.cargo_amount() != 5 or drone.cargo_item() != INGOT:
@@ -880,6 +884,10 @@ func _c2_on_cancelled() -> void:
 	var drone := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
 	if drone.cargo_amount() != 5 or drone.cargo_item() != INGOT or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, false):
 		return
+	if _c5p_loaded_mode:
+		if not _live(site) or drone._c5p_loaded_lease_id != _c2_lease or drone._cargo_job != _c1_job or drone._cargo_site == null or drone._cargo_site.get_ref() != site or drone._cargo_definition != PRESS:
+			c5p_loaded_diagnostic = &"invalid_terminal_proof"
+			return
 	if _c2_contracts.revoke(_c2_lease):
 		phase = &"c2_cancelled"
 
@@ -887,6 +895,8 @@ func _c2_on_cancelled() -> void:
 # failure. Exactly one physical service advance per bounded owner tick.
 func step_c2(delta: float) -> StringName:
 	if not _c2_authorized() or not is_finite(delta) or delta <= 0.0 or delta > 1.0:
+		if _c5p_loaded_mode and phase in LOADED_PHASES:
+			c5p_loaded_diagnostic = &"invalid_custody_or_authority"
 		return &"rejected"
 	var drone := _c2_drone.get_ref() as PrototypeConstructionWorkerDrone
 	if _c5p_loaded_mode and phase in LOADED_PHASES:
@@ -910,6 +920,9 @@ func step_c2(delta: float) -> StringName:
 		tick_count += 1
 		return &"delivery"
 	if phase != &"c2_cancelled" or _c1_job.state != ConstructionJob.State.CANCELLED or not _c2_contracts.c2_logistics_lease_matches(_c2_lease, _c1_job, drone, true):
+		return &"rejected"
+	if _c5p_loaded_mode and not _c5p_loaded_identity(drone, true):
+		c5p_loaded_diagnostic = &"invalid_terminal_proof"
 		return &"rejected"
 	if _c2_supplier.reservation_count() != 0 or source.get_reserved_amount(INGOT) != 0:
 		return &"rejected"
