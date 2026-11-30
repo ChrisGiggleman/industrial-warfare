@@ -328,7 +328,7 @@ func c5p_handoff_mode() -> bool:
 func _c5p_handoff_power_ready(b2: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
 	if not _live(b2) or not b2.c5p_handoff_mode() or not _live(b2._c5p_power_authority) or _c5p_handoff_authority == null or _c5p_handoff_authority.get_ref() != b2._c5p_power_authority:
 		return false
-	if not b2._c5p_power_authority.matches_builder_topology(power_pole, _c4_refs.get("network"), _c4_refs.get("power")):
+	if not _live(power_pole) or not _live(_c4_refs.get("network")) or not _live(_c4_refs.get("power")) or not b2._c5p_power_authority.matches_builder_topology(power_pole, _c4_refs.get("network"), _c4_refs.get("power")):
 		return false
 	var status: Dictionary = b2.c5p_power_snapshot()
 	return bool(status.get("hub_powered", false)) and bool(status.get("site_covered", false)) and bool(status.get("actual_allocation_ready", false)) and int(status.get("required_units", 0)) == 7 and int(status.get("allocated_units", 0)) == 7
@@ -381,11 +381,13 @@ func _c5p_handoff_base(b2: SpecializedDroneLogisticsE3d5c6fB2, x: Dictionary, po
 func c5p_handoff_status() -> StringName:
 	if phase != &"c4_ready" or _c4_admitted or not c5p_handoff_mode():
 		return &"invalid_authority"
-	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs.get("b2")
 	var x := _refs()
+	if not _live(_c4_refs.get("b2")) or not _live(power_pole):
+		return &"invalid_authority"
 	for key: Variant in _c4_refs.keys():
 		if not _live(_c4_refs[key]) or x.get(key) != _c4_refs[key]:
 			return &"invalid_authority"
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
 	var base := _c5p_handoff_base(b2, x, power_pole)
 	if base != &"ready":
 		return base
@@ -448,7 +450,10 @@ func _c5p_quarantine(reason: StringName) -> bool:
 func _start_c5p_handoff() -> bool:
 	if phase != &"c4_ready" or _c4_admitted or _c5p_handoff_action != &"":
 		return false
-	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs.get("b2")
+	if not _live(_c4_refs.get("b2")):
+		c5p_handoff_diagnostic = &"invalid_authority"
+		return false
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
 	# Validate before reconciliation; waiting is allowed only for real power
 	# conditions, not identity, material or berth failures.
 	var before := c5p_handoff_status()
@@ -706,7 +711,7 @@ var _c4b_cancelled: bool = false
 var _c4b_handed_back: bool = false
 
 func cancel_c4b(original_site: ConstructionSite, builder: PrototypeConstructionWorkerDrone, original_receipt: int) -> bool:
-	if c5p_handoff_mode() and (phase != &"c4_flight" or not _live(builder) or not builder.global_position.is_equal_approx(_c4_home) or not _c5p_handoff_power_ready(_c4_refs.get("b2"))):
+	if c5p_handoff_mode() and (phase != &"c4_flight" or not _live(builder) or not builder.global_position.is_equal_approx(_c4_home) or not _live(_c4_refs.get("b2")) or not _c5p_handoff_power_ready(_c4_refs.get("b2"))):
 		return false # 3B verifies powered cancellation at the original berth only.
 	if not enable_c4b_terminal_cancel or not _c4_owner() or _c4b_cancelled or phase not in [&"c4_flight", &"c4_work", &"c4_parking", &"c4_parked"]:
 		return false
