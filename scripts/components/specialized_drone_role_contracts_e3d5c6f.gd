@@ -80,7 +80,9 @@ func claim_builder(receipt_id: int, builder: Node) -> bool:
 	var scope := get_parent()
 	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
 	if is_instance_valid(b2) and b2.c5p_staged_mode():
-		return false # 3B remains closed.
+		var controller := scope.get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+		if not is_instance_valid(controller) or not b2.c5p_handoff_mode() or self != b2._c2_contracts or receipt_id != b2.receipt_id or builder != scope.get_node_or_null("ConstructionDrone") or not controller.c5p_handoff_permitted(&"claim", builder as PrototypeConstructionWorkerDrone):
+			return false
 	if not receipt_valid(receipt_id) or not _live(builder) or not _leases.has(receipt_id):
 		return false
 	var logistics := (_receipts[receipt_id]["logistics_drone"] as WeakRef).get_ref() as Node
