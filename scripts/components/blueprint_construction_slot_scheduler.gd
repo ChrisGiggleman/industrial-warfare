@@ -116,6 +116,8 @@ func bind_site_drone(
 	site: ConstructionSite,
 	drone: PrototypeConstructionWorkerDrone
 ) -> bool:
+	if is_instance_valid(drone) and drone._c5p_builder_boundary():
+		return false # B2c has not admitted work.
 	if (
 		not enable_isolated_drone_presence
 		or not _is_trackable(site)
