@@ -116,8 +116,8 @@ func bind_site_drone(
 	site: ConstructionSite,
 	drone: PrototypeConstructionWorkerDrone
 ) -> bool:
-	if is_instance_valid(drone) and drone._c5p_builder_boundary():
-		return false # B2c has not admitted work.
+	if is_instance_valid(drone) and drone._c5p_builder_boundary() and not drone._c5p_runtime_action_allowed(&"bind"):
+		return false
 	if (
 		not enable_isolated_drone_presence
 		or not _is_trackable(site)
@@ -258,7 +258,8 @@ func reconcile() -> int:
 		)
 		if not _is_trackable(site) or not _is_eligible(entry):
 			continue
-		if not site.job.set_availability(true, true, true):
+		var granted: bool = site.job.c5p_grant_builder_slot(self) if site.job._c5p_builder_guard_latched else site.job.set_availability(true, true, true)
+		if not granted:
 			continue
 		if site.job.state != ConstructionJob.State.CONSTRUCTING:
 			continue
@@ -324,6 +325,10 @@ func _is_eligible(entry: Dictionary) -> bool:
 	var drone: PrototypeConstructionWorkerDrone = (
 		drone_ref.get_ref() as PrototypeConstructionWorkerDrone
 	)
+	if is_instance_valid(site) and site.job != null and site.job._c5p_builder_guard_latched:
+		var owner := site.job._c5p_builder_guard_owner.get_ref() as SpecializedDroneBuilderE3d5c6fB3
+		if not is_instance_valid(owner) or not owner.c5p_slot_eligible(self, site, drone):
+			return false
 	return (
 		_is_trackable(site)
 		and is_instance_valid(drone)

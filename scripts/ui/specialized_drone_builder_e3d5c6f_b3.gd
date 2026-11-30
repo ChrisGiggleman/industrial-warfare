@@ -301,7 +301,7 @@ func _c4_owner() -> bool:
 			return false
 	if x["b1"].enable_b1_controller or x["b1"].is_processing() or x["b1"].is_physics_processing() or x["b2"].phase != &"c4_builder_owned":
 		return false
-	if not _live(_c4_charging) or _c4_charging != x["b2"]._c1_charging or _c4_charging.get_parent() != _scope() or not _live(power_pole) or not _live(power_pole.get_power_node()):
+	if not _live(_c4_charging) or _c4_charging != x["b2"]._c1_charging or _c4_charging.get_parent() != _scope() or (not _c5p_runtime_latched and (not _live(power_pole) or not _live(power_pole.get_power_node()))):
 		return false
 	if _c4_logistics.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or _c4_logistics.cargo_amount() != 0 or _c4_builder.cargo_amount() != 0 or _c4_builder.enable_isolated_cargo_pickup or _c4_builder.enable_isolated_cargo_delivery or not _live(source):
 		return false
@@ -493,6 +493,8 @@ func _start_c5p_handoff() -> bool:
 	c5p_handoff_committed.append(&"assign")
 	if b2.c5p_construction_mode() and not original_job.latch_c5p_builder_guard(self):
 		return _c5p_quarantine(&"job_guard_failed")
+	if b2.c5p_construction_ticks() and not _c5p_pin_runtime(b2):
+		return _c5p_quarantine(&"runtime_pin_failed")
 	_c5p_handoff_action = &""
 	c5p_handoff_diagnostic = &"admitted"
 	phase = &"c4_flight"
@@ -619,6 +621,8 @@ func c4_flight_authorized(builder: PrototypeConstructionWorkerDrone, original_si
 	return _c4_refs["contracts"].c4_builder_authorized(receipt_id, builder, site, original_job, _c4_refs["escrow"])
 
 func step_c4a(delta: float) -> StringName:
+	if _c5p_runtime_latched:
+		return _c5p_step(delta)
 	if c5p_handoff_mode():
 		return &"rejected" # B2c owns all nonterminal builder movement/work.
 	if not _c4_owner() or not is_finite(delta) or delta <= 0.0 or delta > 1.0 or phase not in [&"c4_flight", &"c4_work", &"c4_parking", &"c4_parked", &"c4_complete_return"]:
@@ -713,6 +717,8 @@ func step_c4a(delta: float) -> StringName:
 	return &"work"
 
 func c4_resume_power_authorized(builder: PrototypeConstructionWorkerDrone, original_site: ConstructionSite) -> bool:
+	if _c5p_runtime_latched and (not c5p_runtime_permitted(&"resume", builder) or not _c5p_actual_power()):
+		return false
 	return phase == &"c4_parked" and c4_flight_authorized(builder, original_site) and _c4_refs["coordinator"].get_status(site).get("power_allocated", false) and _c4_refs["scheduler"].get_active_count() == 0
 
 # Terminal path is separate from active C4A flight authorization.
@@ -723,7 +729,21 @@ var _c4b_cancelled: bool = false
 var _c4b_handed_back: bool = false
 
 func cancel_c4b(original_site: ConstructionSite, builder: PrototypeConstructionWorkerDrone, original_receipt: int) -> bool:
-	if c5p_handoff_mode() and (phase != &"c4_flight" or not _live(builder) or not builder.global_position.is_equal_approx(_c4_home) or not _live(_c4_refs.get("b2")) or not _c5p_handoff_power_ready(_c4_refs.get("b2"))):
+	if _c5p_runtime_latched:
+		if _c5p_busy or not _c5p_live_identity():
+			return false
+		_c5p_busy = true
+		_c5p_action = &"cancel"
+		var ok := _cancel_c4b_impl(original_site, builder, original_receipt)
+		_c5p_action = &""
+		_c5p_busy = false
+		return ok
+	return _cancel_c4b_impl(original_site, builder, original_receipt)
+
+func _cancel_c4b_impl(original_site: ConstructionSite, builder: PrototypeConstructionWorkerDrone, original_receipt: int) -> bool:
+	if _c5p_runtime_latched and (not _c5p_busy or _c5p_action != &"cancel"):
+		return false
+	if c5p_handoff_mode() and not _c5p_runtime_latched and (phase != &"c4_flight" or not _live(builder) or not builder.global_position.is_equal_approx(_c4_home) or not _live(_c4_refs.get("b2")) or not _c5p_handoff_power_ready(_c4_refs.get("b2"))):
 		return false # 3B verifies powered cancellation at the original berth only.
 	if not enable_c4b_terminal_cancel or not _c4_owner() or _c4b_cancelled or phase not in [&"c4_flight", &"c4_work", &"c4_parking", &"c4_parked"]:
 		return false
@@ -747,6 +767,8 @@ func cancel_c4b(original_site: ConstructionSite, builder: PrototypeConstructionW
 	_c4_refs["coordinator"].reconcile()
 	if not c4b_terminal_flight_authorized(builder, original_job):
 		return false
+	if _c5p_runtime_latched:
+		_c5p_action = &"terminal_begin"
 	return builder.c4b_begin_terminal_return(self, original_job)
 
 func c4b_terminal_flight_authorized(builder: PrototypeConstructionWorkerDrone, job: ConstructionJob) -> bool:
@@ -765,14 +787,31 @@ func c4b_retired_proof(b2: SpecializedDroneLogisticsE3d5c6fB2, builder: Prototyp
 	return builder.c4b_is_retired() and original_job.state == ConstructionJob.State.CANCELLED and original_job.get_progress() == _c4b_progress and _c4_refs["contracts"].c4b_terminal_matches(receipt_id, original_job, builder, _c4_logistics, _c4_refs["escrow"], escrow_id)
 
 func step_c4b(delta: float) -> StringName:
+	if _c5p_runtime_latched:
+		if _c5p_busy or not _c5p_physical_identity():
+			return &"rejected"
+		_c5p_busy = true
+		var result := _step_c4b_impl(delta)
+		_c5p_action = &""
+		_c5p_busy = false
+		return result
+	return _step_c4b_impl(delta)
+
+func _step_c4b_impl(delta: float) -> StringName:
+	if _c5p_runtime_latched and not _c5p_busy:
+		return &"rejected"
 	if not is_finite(delta) or delta <= 0.0 or delta > 1.0 or not c4b_terminal_flight_authorized(_c4_builder, original_job):
 		return &"rejected"
 	_c4_refs["coordinator"].reconcile()
 	tick_count += 1
 	if _c4_builder.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING:
+		if _c5p_runtime_latched:
+			_c5p_action = &"move"
 		return &"terminal_return" if _c4_builder.advance_flight(delta) else &"energy_wait"
 	if _c4_builder.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED:
 		return &"rejected"
+	if _c5p_runtime_latched:
+		_c5p_action = &"retire"
 	if not _c4_builder.c4b_is_retired() and not _c4_builder.c4b_retire(self, original_job):
 		return &"rejected"
 	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
@@ -781,3 +820,267 @@ func step_c4b(delta: float) -> StringName:
 	_c4b_handed_back = true
 	phase = &"c4b_retired"
 	return &"handed_back"
+
+
+# C5P-B2c: an exact, latched, explicit single-builder lifecycle. Keep the
+# foundation and 3B-only fixtures closed; no continuous simulation driver.
+var _c5p_runtime_latched: bool = false
+var _c5p_busy: bool = false
+var _c5p_action: StringName = &""
+var _c5p_slot_pending: bool = false
+var _c5p_work_pending: bool = false
+var _c5p_work_delta: float = 0.0
+var _c5p_runtime_pin: Dictionary = {}
+var _c5p_built_proof: WeakRef
+var c5p_runtime_diagnostic: StringName = &""
+
+func _c5p_pin_runtime(b2: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
+	if _c5p_runtime_latched or not b2.c5p_construction_ticks() or not _c4_owner() or not _c4_builder._c5p_builder_runtime_latched or not _c4_builder._c5p_enrolled() or b2._c3_ticket <= 0 or not _live(b2._c3_audit) or not b2._c3_audit._records.has(b2._c3_ticket):
+		return false
+	var hub := _c5p_handoff_hub.get_ref() as PrototypePowerStructure
+	if not _live(hub):
+		return false
+	_c5p_runtime_pin = {"hub": weakref(hub), "hub_transform": hub.global_transform, "health": weakref(hub.get_health()), "token": _c4_builder._charging_token, "site": weakref(site), "site_id": site.get_instance_id(), "job": original_job, "receipt": receipt_id, "escrow": escrow_id, "ticket": b2._c3_ticket, "audit": weakref(b2._c3_audit), "source": weakref(source)}
+	_c5p_runtime_latched = true
+	return true
+
+# Pure physical identity. Do not call enrollment, route_feasible, the
+# coordinator, or live-site electrical proof from this predicate.
+func _c5p_physical_identity() -> bool:
+	if not _c5p_runtime_latched or not _c4_owner() or _c5p_runtime_pin.is_empty():
+		return false
+	var p := _c5p_runtime_pin
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
+	var hub := p["hub"].get_ref() as PrototypePowerStructure
+	if not b2.c5p_construction_ticks() or p["job"] != original_job or p["receipt"] != receipt_id or p["escrow"] != escrow_id or p["ticket"] != b2._c3_ticket or p["audit"].get_ref() != b2._c3_audit or p["source"].get_ref() != source:
+		return false
+	if not _live(hub) or hub != _scope().get_node_or_null("MainHub") or hub.get_parent() != _scope() or hub.global_transform != p["hub_transform"] or not _live(hub.get_health()) or hub.get_health() != p["health"].get_ref() or not hub.get_health().is_intact():
+		return false
+	if not _c4_charging.c5p_dock_only() or _c4_charging.enable_isolated_charging or _c4_charging._hub.get_ref() != hub or not _scope().has_meta(_c4_charging.SCOPE_KEY) or (_scope().get_meta(_c4_charging.SCOPE_KEY) as WeakRef).get_ref() != _c4_charging:
+		return false
+	var d := _c4_builder
+	if not d._c5p_builder_runtime_latched or not d._c5p_automated or d._battery_configured or d.enable_isolated_battery or d.enable_isolated_finite_charging or d._charging_owner == null or d._charging_owner.get_ref() != _c4_charging or d._charging_token != p["token"] or p["token"] == null or not d.global_position.is_finite() or d._home != _c4_home or not _c4_home.is_equal_approx(hub.global_position + Vector3(0.65, 2, 0)) or d._speed != 2.0 or d._hover_height != 2.0 or d.cargo_amount() != 0 or d.cargo_item() != null or d._pickup_token != null or d._return_token != null:
+		return false
+	if not d.c4b_is_retired() and (d._assignment_job != original_job or d._site_ref == null or d._site_ref.get_ref() != p["site"].get_ref()):
+		return false
+	if not d._c5p_tick_owner_ready() or _c4_charging._entries.size() != 2:
+		return false
+	var found: int = 0
+	for entry: Dictionary in _c4_charging._entries:
+		if entry["drone"].get_ref() == d and entry["token"] == p["token"] and entry["berth"] == _c4_home:
+			found += 1
+	return found == 1
+
+func c5p_physical_return_enrollment(dock: PrototypeDroneHubCharging, drone: PrototypeConstructionWorkerDrone, token: RefCounted) -> bool:
+	return dock == _c4_charging and drone == _c4_builder and not _c5p_runtime_pin.is_empty() and token == _c5p_runtime_pin["token"] and (phase in [&"c4_parking", &"c4_parked", &"c4_complete_return", &"c4_complete", &"c4b_terminal"] or (_c5p_busy and _c5p_action == &"park")) and _c5p_physical_identity()
+
+func _c5p_live_identity() -> bool:
+	if not _c5p_physical_identity() or not _live(site) or site != _c5p_runtime_pin["site"].get_ref() or site.get_instance_id() != _c5p_runtime_pin["site_id"] or site.job != original_job or site.is_processing() or _c4_builder._site_ended:
+		return false
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
+	var audit: PrototypeCancelledSiteCustodyAudit = b2._c3_audit
+	if not _live(audit) or not audit._records.has(b2._c3_ticket) or not b2._c5p_staged_receiver_pinned() or b2.site != site or b2.receipt_id != receipt_id or b2._c3_escrow_id != escrow_id or b2.buffer.get_total_amount() != 0 or source.get_amount(INGOT) != 10:
+		return false
+	var record: Dictionary = audit._records[b2._c3_ticket]
+	return record["original_job"] == original_job and record["original_site"].get_ref() == site and int(record["escrow_id"]) == escrow_id and not bool(record["cancel_seen"]) and original_job._c5p_builder_guard_latched and original_job._c5p_builder_guard_owner.get_ref() == self and _c4_refs["contracts"].c4_builder_authorized(receipt_id, _c4_builder, site, original_job, _c4_refs["escrow"]) and _c4_refs["escrow"].held_materials(escrow_id) == {INGOT: 5}
+
+func _c5p_actual_power() -> bool:
+	if not _c5p_live_identity():
+		return false
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
+	return _live(b2._c5p_power_authority) and _c5p_handoff_authority != null and _c5p_handoff_authority.get_ref() == b2._c5p_power_authority and b2._c5p_power_authority.c5p_actual_work_power(b2, site, original_job)
+
+func c5p_slot_eligible(scheduler: Node, original_site: ConstructionSite, drone: PrototypeConstructionWorkerDrone) -> bool:
+	if scheduler != _c4_refs.get("scheduler") or original_site != site or drone != _c4_builder or not _c5p_actual_power() or not drone.is_at_site():
+		return false
+	return (phase == &"c4_work" and original_job.state == ConstructionJob.State.CONSTRUCTING) or (phase == &"c4_flight" and _c5p_busy and _c5p_action == &"reconcile")
+
+func c5p_take_slot_grant(job: ConstructionJob, scheduler: Node) -> bool:
+	if not _c5p_busy or _c5p_action != &"reconcile" or not _c5p_slot_pending or job != original_job or not c5p_slot_eligible(scheduler, site, _c4_builder) or not scheduler.has_drone_binding(_c4_builder):
+		return false
+	_c5p_slot_pending = false
+	return true
+
+func c5p_take_work_tick(job: ConstructionJob, delta: float) -> bool:
+	if not _c5p_busy or _c5p_action != &"work" or not _c5p_work_pending or delta != _c5p_work_delta or job != original_job or phase != &"c4_work" or not _c5p_actual_power() or not _c4_builder.is_at_site():
+		return false
+	var scheduler: BlueprintConstructionSlotScheduler = _c4_refs["scheduler"]
+	if not scheduler.has_drone_binding(_c4_builder) or scheduler.get_active_count() != 1 or not scheduler.get_active_sites().has(site):
+		return false
+	_c5p_work_pending = false
+	return true
+
+func c5p_runtime_permitted(action: StringName, drone: PrototypeConstructionWorkerDrone) -> bool:
+	if not _c5p_runtime_latched or not _c5p_busy or _c5p_action != action or drone != _c4_builder or not _c5p_physical_identity():
+		return false
+	match action:
+		&"move":
+			if phase == &"c4_flight":
+				return drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.OUTBOUND and _c5p_actual_power()
+			if phase == &"c4_parking":
+				return drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING and _c5p_live_identity()
+			if phase == &"c4_complete_return":
+				return drone._site_ended and _c5p_completed_proof()
+			if phase == &"c4b_terminal":
+				return c4b_terminal_flight_authorized(drone, original_job)
+		&"park":
+			return phase in [&"c4_flight", &"c4_work"] and _c5p_live_identity()
+		&"resume":
+			return phase == &"c4_parked" and _c5p_actual_power()
+		&"bind", &"arrive":
+			return phase == &"c4_flight" and _c5p_actual_power() and drone.is_at_site()
+		&"terminal_begin", &"retire":
+			return phase == &"c4b_terminal" and c4b_terminal_flight_authorized(drone, original_job)
+	return false
+
+func _c5p_revoke_work() -> void:
+	if original_job != null:
+		original_job.set_availability(false, false, false)
+	var scheduler: BlueprintConstructionSlotScheduler = _c4_refs.get("scheduler")
+	if _live(scheduler) and _live(site) and site.job == original_job:
+		scheduler.update_requirements(site, false, false)
+		scheduler.reconcile()
+
+func _c5p_stop(reason: StringName) -> StringName:
+	_c5p_revoke_work()
+	c5p_runtime_diagnostic = reason
+	phase = &"c5p_runtime_quarantine"
+	return &"rejected"
+
+func _c5p_power_reason() -> StringName:
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
+	if not _live(b2._c5p_power_authority) or _c5p_handoff_authority.get_ref() != b2._c5p_power_authority:
+		return &"invalid_authority"
+	var s: Dictionary = b2.c5p_power_snapshot()
+	if s.get("reason") in [&"hub_offline", &"site_uncovered", &"insufficient_supply", &"invalid_authority"]:
+		return s["reason"]
+	if not b2._c5p_power_authority.matches_builder_topology(power_pole, _c4_refs["network"], _c4_refs["power"]):
+		return &"site_uncovered"
+	return &"allocation_wait"
+
+func _c5p_step(delta: float) -> StringName:
+	if _c5p_busy or not is_finite(delta) or delta <= 0.0 or delta > 1.0 or phase not in [&"c4_flight", &"c4_work", &"c4_parking", &"c4_parked", &"c4_complete_return"]:
+		return &"rejected"
+	_c5p_busy = true
+	var result := _c5p_step_impl(delta)
+	_c5p_action = &""
+	_c5p_slot_pending = false
+	_c5p_work_pending = false
+	_c5p_work_delta = 0.0
+	_c5p_busy = false
+	return result
+
+func _c5p_step_impl(delta: float) -> StringName:
+	if not _c5p_busy or not _c5p_physical_identity():
+		return _c5p_stop(&"physical_identity_invalid")
+	var d := _c4_builder
+	var scheduler: BlueprintConstructionSlotScheduler = _c4_refs["scheduler"]
+	var coordinator: BlueprintConstructionReadinessCoordinator = _c4_refs["coordinator"]
+	if phase == &"c4_complete_return":
+		if not _c5p_completed_proof():
+			return _c5p_stop(&"completion_proof_invalid")
+		coordinator.reconcile()
+		if not d._site_ended:
+			return &"complete_return" # Wait for genuine original site deletion.
+		if d.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING:
+			_c5p_action = &"move"
+			if not d.advance_flight(delta):
+				return _c5p_stop(&"completion_return_invalid")
+		tick_count += 1
+		if d.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.DOCKED and d.global_position.is_equal_approx(_c4_home):
+			phase = &"c4_complete"
+			c5p_runtime_diagnostic = &"complete"
+			return &"complete"
+		return &"complete_return"
+	if not _c5p_live_identity():
+		return _c5p_stop(&"custody_invalid")
+	tick_count += 1
+	var interrupted: bool = phase == &"c4_work" and original_job.state != ConstructionJob.State.CONSTRUCTING
+	# The scheduler is the sole slot grant owner. A parked/outbound builder
+	# cannot acquire a slot from a reconciliation with stale flags.
+	_c5p_action = &"reconcile"
+	_c5p_slot_pending = not interrupted and phase == &"c4_flight" and _c4_bound_once
+	coordinator.reconcile()
+	_c5p_slot_pending = false
+	_c5p_action = &""
+	var powered := _c5p_actual_power()
+	if phase in [&"c4_flight", &"c4_work"] and (not powered or interrupted):
+		_c5p_revoke_work()
+		c5p_runtime_diagnostic = _c5p_power_reason() if not powered else &"worker_revoked"
+		_c5p_action = &"park"
+		if scheduler.get_active_count() != 0 or not d.c4_begin_parking(self, site):
+			return _c5p_stop(&"parking_invalid")
+		phase = &"c4_parked" if d.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.DOCKED else &"c4_parking"
+		return &"parking_started"
+	if phase == &"c4_parking":
+		_c5p_revoke_work()
+		_c5p_action = &"move"
+		if not d.advance_flight(delta):
+			return _c5p_stop(&"parking_return_invalid")
+		if d.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.DOCKED:
+			phase = &"c4_parked"
+		return &"parking"
+	if phase == &"c4_parked":
+		if scheduler.get_active_count() != 0 or d.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or not d.global_position.is_equal_approx(_c4_home):
+			return _c5p_stop(&"parked_identity_invalid")
+		if not powered:
+			c5p_runtime_diagnostic = _c5p_power_reason()
+			return &"blackout_wait"
+		_c5p_action = &"resume"
+		if not d.c4_begin_resume(self, site):
+			return _c5p_stop(&"resume_invalid")
+		phase = &"c4_flight"
+		c5p_runtime_diagnostic = &"resume"
+		return &"resumed_flight"
+	if phase == &"c4_flight":
+		if not d.is_at_site():
+			_c5p_action = &"move"
+			if not d.advance_flight(delta):
+				return _c5p_stop(&"outbound_invalid")
+		if not d.is_at_site():
+			return &"flight"
+		if not _c5p_actual_power():
+			return _c5p_stop(&"arrival_power_invalid")
+		if not _c4_bound_once:
+			_c5p_action = &"bind"
+			if not scheduler.bind_specialized_builder(site, d, _c4_refs["contracts"], receipt_id, coordinator, _c4_refs["escrow"]):
+				return _c5p_stop(&"bind_invalid")
+			_c4_bound_once = true
+		_c5p_action = &"reconcile"
+		_c5p_slot_pending = true
+		coordinator.reconcile()
+		_c5p_slot_pending = false
+		_c5p_action = &"arrive"
+		if not _c5p_actual_power() or original_job.state != ConstructionJob.State.CONSTRUCTING or scheduler.get_active_count() != 1 or not d.c4_finish_resume(self, site):
+			return _c5p_stop(&"slot_invalid")
+		phase = &"c4_work"
+		c5p_runtime_diagnostic = &"work"
+		return &"admitted"
+	if not _c5p_actual_power() or original_job.state != ConstructionJob.State.CONSTRUCTING or not d.is_at_site() or not scheduler.has_drone_binding(d) or scheduler.get_active_count() != 1:
+		return _c5p_stop(&"work_invalid")
+	_c5p_action = &"work"
+	_c5p_work_pending = true
+	_c5p_work_delta = delta
+	if not original_job.c5p_advance_builder(self, delta):
+		return _c5p_stop(&"advance_invalid")
+	progress_ticks += 1
+	if original_job.state == ConstructionJob.State.COMPLETE:
+		if not is_instance_valid(site):
+			return _c5p_stop(&"completion_site_invalid")
+		if not _live(completed_building) or not site.is_completed() or site._completed_building != completed_building or _c4_refs["escrow"].has_reservation(escrow_id):
+			return _c5p_stop(&"completion_commit_invalid")
+		_c5p_built_proof = weakref(completed_building)
+		if not _c5p_completed_proof():
+			return _c5p_stop(&"completion_proof_invalid")
+		phase = &"c4_complete_return"
+		coordinator.reconcile()
+		return &"built"
+	if original_job.state != ConstructionJob.State.CONSTRUCTING:
+		return _c5p_stop(&"unexpected_work_terminal")
+	return &"work"
+
+func _c5p_completed_proof() -> bool:
+	if _c5p_built_proof == null or _c5p_built_proof.get_ref() != completed_building or not _live(completed_building) or completed_building.get_parent() != _scope() or original_job.state != ConstructionJob.State.COMPLETE or original_job.get_progress() < 1.0 or _c4_refs["escrow"].has_reservation(escrow_id) or source.get_amount(INGOT) != 10 or _c4_refs["b2"].buffer.get_total_amount() != 0 or _c4_builder.cargo_amount() != 0:
+		return false
+	var runtime := completed_building.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	return _live(runtime) and runtime.building_definition == PRESS

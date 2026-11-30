@@ -468,7 +468,11 @@ func _ready() -> void:
 # Only the named specialized controllers may latch this mode before assignment.
 # The original dock authority must subsequently enroll the worker.
 # Direct builder entry points cannot bypass the staged-mode admission boundary.
+var _c5p_builder_runtime_latched: bool = false
+
 func _c5p_builder_boundary() -> bool:
+	if _c5p_builder_runtime_latched:
+		return true
 	var scope := get_parent()
 	if not _delivery_live(scope) or scope.scene_file_path != SPECIALIZED_SCOPE_E3D5C6F or scope.get_node_or_null("ConstructionDrone") != self:
 		return false
@@ -480,6 +484,13 @@ func _c5p_builder_action_allowed(action: StringName) -> bool:
 		return true
 	var controller := get_parent().get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
 	return _delivery_live(controller) and controller.c5p_handoff_permitted(action, self)
+
+func _c5p_runtime_action_allowed(action: StringName) -> bool:
+	var scope := get_parent()
+	if not _c5p_builder_runtime_latched or not _delivery_live(scope):
+		return false
+	var controller := scope.get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+	return _delivery_live(controller) and controller.c5p_runtime_permitted(action, self)
 
 func configure_c5p_automated(controller: Node) -> bool:
 	if not _c5p_builder_action_allowed(&"configure"):
@@ -500,6 +511,7 @@ func configure_c5p_automated(controller: Node) -> bool:
 	elif self == scope.get_node_or_null("ConstructionDrone"):
 		if controller != scope.get_node_or_null("B3BuilderController") or not scope.has_meta(&"e3d5c6f_single_tick_owner") or (scope.get_meta(&"e3d5c6f_single_tick_owner") as WeakRef).get_ref() != controller:
 			return false
+		_c5p_builder_runtime_latched = b2.c5p_construction_ticks()
 	else:
 		return false
 	if not global_position.is_finite():
@@ -754,8 +766,8 @@ func _c5p_c3_action_allowed(action: StringName) -> bool:
 	return controller.c5p_staged_permitted(action, self)
 
 func advance_flight(delta: float) -> bool:
-	if _c5p_builder_boundary():
-		return false # No builder motion until B2c; C4B at-berth retirement needs no motion.
+	if _c5p_builder_boundary() and not _c5p_runtime_action_allowed(&"move"):
+		return false # Only the opted-in exact controller action may move the builder.
 	if not _c5p_c3_action_allowed(&"tick"):
 		return false
 	if not _c5p_step_valid(delta):
@@ -831,7 +843,7 @@ func advance_flight(delta: float) -> bool:
 			0.0, _battery_units - flight_distance * _energy_per_meter
 		)
 	global_position = next_position
-	if global_position.distance_to(target) <= ARRIVAL_EPSILON:
+	if global_position.distance_to(target) <= (0.00001 if _c5p_builder_runtime_latched else ARRIVAL_EPSILON):
 		global_position = target
 		_state = FlightState.AT_SITE
 	return true
@@ -943,7 +955,7 @@ func _on_site_ended() -> void:
 	_site_ended = true
 	# Revoke stale readiness of an admitted cargo worker when its site ends,
 	# without manufacturing a cancellation or altering the escrow ledger.
-	if _lost_site_rearm_latched and _delivered_worker_latched and _assignment_job != null and _assignment_job.state in [ConstructionJob.State.QUEUED, ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED]:
+	if (_c5p_builder_runtime_latched or (_lost_site_rearm_latched and _delivered_worker_latched)) and _assignment_job != null and _assignment_job.state in [ConstructionJob.State.QUEUED, ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED]:
 		_assignment_job.set_availability(false, false, false)
 	if _state in [FlightState.OUTBOUND, FlightState.AT_SITE]:
 		_state = FlightState.RETURNING
@@ -1696,7 +1708,7 @@ func begin_c3_cancelled_empty_return(controller: SpecializedDroneLogisticsE3d5c6
 
 # Dedicated build-only parking path; never set the delivered cargo-worker latch.
 func c4_begin_parking(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
-	if _c5p_builder_boundary():
+	if _c5p_builder_boundary() and not _c5p_runtime_action_allowed(&"park"):
 		return false
 	if not enable_specialized_c4_parking or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or _bound_site() != site or _assignment_job != site.job or _site_ended:
 		return false
@@ -1711,7 +1723,7 @@ func c4_begin_parking(controller: SpecializedDroneBuilderE3d5c6fB3, site: Constr
 	return true
 
 func c4_can_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
-	if _c5p_builder_boundary():
+	if _c5p_builder_boundary() and not _c5p_runtime_action_allowed(&"resume"):
 		return false
 	if not enable_specialized_c4_parking or not _c4_parked or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or _bound_site() != site or _assignment_job != site.job or _site_ended:
 		return false
@@ -1727,7 +1739,7 @@ func c4_begin_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: Constru
 	return true
 
 func c4_finish_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
-	if _c5p_builder_boundary():
+	if _c5p_builder_boundary() and not _c5p_runtime_action_allowed(&"arrive"):
 		return false
 	if not enable_specialized_c4_parking or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or not is_at_site() or _bound_site() != site or site.job.state != ConstructionJob.State.CONSTRUCTING:
 		return false
@@ -1739,6 +1751,8 @@ func c4_finish_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: Constr
 var _c4b_retired: bool = false
 
 func c4b_begin_terminal_return(controller: SpecializedDroneBuilderE3d5c6fB3, job: ConstructionJob) -> bool:
+	if _c5p_builder_runtime_latched and not _c5p_runtime_action_allowed(&"terminal_begin"):
+		return false
 	if not enable_specialized_c4_parking or _c4b_retired or not _delivery_live(controller) or not controller.c4b_terminal_flight_authorized(self, job) or job != _assignment_job or not _site_ended:
 		return false
 	if _state not in [FlightState.OUTBOUND, FlightState.AT_SITE, FlightState.RETURNING, FlightState.DOCKED] or _cargo_amount != 0 or _cargo_item != null or _pickup_token != null or _return_token != null:
@@ -1751,6 +1765,8 @@ func c4b_begin_terminal_return(controller: SpecializedDroneBuilderE3d5c6fB3, job
 	return true
 
 func c4b_retire(controller: SpecializedDroneBuilderE3d5c6fB3, job: ConstructionJob) -> bool:
+	if _c5p_builder_runtime_latched and not _c5p_runtime_action_allowed(&"retire"):
+		return false
 	if _c4b_retired or not _delivery_live(controller) or not controller.c4b_terminal_flight_authorized(self, job) or job != _assignment_job or not _site_ended or _state != FlightState.DOCKED:
 		return false
 	if global_position.distance_to(_home) > 0.00001 or _cargo_amount != 0 or _cargo_item != null or _pickup_token != null or _return_token != null:

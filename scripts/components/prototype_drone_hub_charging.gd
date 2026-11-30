@@ -37,6 +37,10 @@ func matches_c5p_enrollment(drone: PrototypeConstructionWorkerDrone, token: RefC
 			hub = _c5p_empty_physical_hub(drone) if controller.c5p_staged_physical_cargo(drone) else null
 	if _live(drone) and drone._c5p_empty_latched and (drone.cargo_amount() == 0 or (drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0 and drone.cargo_amount() == 5 and drone._c5p_tick_owner_ready())):
 		hub = _c5p_empty_physical_hub(drone)
+	if _live(drone) and drone._c5p_builder_runtime_latched:
+		var builder_controller := get_parent().get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+		if _live(builder_controller) and builder_controller.c5p_physical_return_enrollment(self, drone, token):
+			hub = _hub.get_ref() as PrototypePowerStructure
 	if not _c5p_dock_only or enable_isolated_charging or hub == null or not _live(drone) or drone.get_parent() != get_parent() or token == null:
 		return false
 	var scope := get_parent()

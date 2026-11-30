@@ -188,7 +188,7 @@ func advance(delta: float) -> void:
 
 
 func set_work_multiplier(multiplier: float) -> bool:
-	if not _configured or state == State.COMPLETE or state == State.CANCELLED:
+	if _c5p_builder_guard_latched or not _configured or state == State.COMPLETE or state == State.CANCELLED:
 		return false
 	return _lifecycle.set_work_multiplier(multiplier)
 
@@ -228,3 +228,28 @@ func _set_state(next_state: State) -> void:
 		return
 	state = next_state
 	state_changed.emit(next_state)
+
+
+# A guarded job still receives its worker grant exclusively through its
+# original scheduler. Normal readiness revocation is always available.
+func c5p_grant_builder_slot(scheduler: Node) -> bool:
+	if not _c5p_builder_guard_latched or _c5p_builder_guard_owner == null or state not in [State.QUEUED, State.PAUSED]:
+		return false
+	var controller := _c5p_builder_guard_owner.get_ref() as SpecializedDroneBuilderE3d5c6fB3
+	if not is_instance_valid(controller) or not controller.c5p_take_slot_grant(self, scheduler):
+		return false
+	_power_available = true
+	_materials_available = true
+	_workers_available = true
+	_refresh_readiness()
+	return state == State.CONSTRUCTING
+
+# Direct advance() stays closed even inside a signal callback. The named
+# owner consumes a one-shot permit before the lifecycle emits any signals.
+func c5p_advance_builder(controller: Node, delta: float) -> bool:
+	if not _c5p_builder_guard_latched or _c5p_builder_guard_owner == null or _c5p_builder_guard_owner.get_ref() != controller or state != State.CONSTRUCTING or not is_finite(delta) or delta <= 0.0 or delta > 1.0:
+		return false
+	if not is_instance_valid(controller) or not controller.c5p_take_work_tick(self, delta):
+		return false
+	_lifecycle.advance(delta)
+	return true
