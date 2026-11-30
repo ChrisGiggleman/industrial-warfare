@@ -409,10 +409,30 @@ func c5p_handoff_status() -> StringName:
 func c5p_handoff_permitted(action: StringName, builder: PrototypeConstructionWorkerDrone) -> bool:
 	if not c5p_handoff_mode() or _c5p_handoff_action != action or phase != &"c4_ready" or not _c4_owner() or builder != _c4_builder or not _live(site) or site.job != original_job:
 		return false
+	var expected: Array[StringName] = [&"transfer"]
+	match action:
+		&"configure":
+			pass
+		&"dock":
+			expected.append(&"configure")
+		&"claim":
+			expected.append_array([&"configure", &"dock"])
+		&"assign":
+			expected.append_array([&"configure", &"dock", &"claim"])
+		_:
+			return false
+	if c5p_handoff_committed != expected:
+		return false
 	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
 	if not _c5p_handoff_power_ready(b2) or not _c4_refs["contracts"].receipt_valid(receipt_id) or b2.receipt_id != receipt_id or b2._c3_escrow_id != escrow_id or b2.site != site or b2._c3_ticket <= 0 or not _live(b2._c3_audit) or not b2._c3_audit._records.has(b2._c3_ticket):
 		return false
 	var p: Dictionary = b2._c3_audit._records[b2._c3_ticket]
+	if _c5p_handoff_hub == null or not b2._c5p_staged_receiver_pinned() or b2.buffer.get_total_amount() != 0 or b2.source.get_amount(INGOT) != 10 or b2._c2_supplier.reservation_count() != 0 or b2._c1_returns.reservation_count() != 0 or _c4_refs["scheduler"].has_drone_binding(builder) or not _c4_refs["scheduler"].enable_isolated_drone_presence:
+		return false
+	if action in [&"claim", &"assign"] and (not builder._c5p_enrolled() or builder._charging_owner.get_ref() != _c4_charging or _c4_charging._entries.size() != 2):
+		return false
+	if action == &"assign" and not _c4_refs["contracts"].builder_claim_valid(receipt_id, builder):
+		return false
 	var hub := _c5p_handoff_hub.get_ref() as PrototypePowerStructure
 	return _live(hub) and hub == _scope().get_node_or_null("MainHub") and p["original_job"] == original_job and p["original_site"].get_ref() == site and int(p["escrow_id"]) == escrow_id and not bool(p["cancel_seen"]) and builder.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.IDLE and builder.global_position.is_equal_approx(_c4_home) and _c4_home.is_equal_approx(hub.global_position + Vector3(0.65, 2, 0)) and _c4_logistics.global_position.is_equal_approx(hub.global_position + Vector3(-0.65, 2, 0)) and _c4_refs["scheduler"].get_active_count() == 0 and original_job.get_progress() == 0.0
 
@@ -432,7 +452,7 @@ func _start_c5p_handoff() -> bool:
 	# Validate before reconciliation; waiting is allowed only for real power
 	# conditions, not identity, material or berth failures.
 	var before := c5p_handoff_status()
-	if before not in [&"ready", &"allocation_wait", &"insufficient_supply", &"hub_offline", &"site_uncovered", &"topology_invalid"]:
+	if before not in [&"ready", &"allocation_wait", &"insufficient_supply", &"hub_offline", &"site_uncovered"]:
 		c5p_handoff_diagnostic = before
 		return false
 	if _c4_refs["coordinator"].reconcile() != 0:
