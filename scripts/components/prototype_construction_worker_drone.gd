@@ -467,7 +467,23 @@ func _ready() -> void:
 # motion for this worker. 'Powered' during charging is caller supplied.
 # Only the named specialized controllers may latch this mode before assignment.
 # The original dock authority must subsequently enroll the worker.
+# Direct builder entry points cannot bypass the staged-mode admission boundary.
+func _c5p_builder_boundary() -> bool:
+	var scope := get_parent()
+	if not _delivery_live(scope) or scope.scene_file_path != SPECIALIZED_SCOPE_E3D5C6F or scope.get_node_or_null("ConstructionDrone") != self:
+		return false
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2
+	return _delivery_live(b2) and b2.c5p_staged_mode()
+
+func _c5p_builder_action_allowed(action: StringName) -> bool:
+	if not _c5p_builder_boundary():
+		return true
+	var controller := get_parent().get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+	return _delivery_live(controller) and controller.c5p_handoff_permitted(action, self)
+
 func configure_c5p_automated(controller: Node) -> bool:
+	if not _c5p_builder_action_allowed(&"configure"):
+		return false
 	var scope := get_parent()
 	if _c5p_automated or _battery_configured or enable_isolated_battery or enable_isolated_finite_charging or _charging_owner != null or not enable_isolated_drone or _state != FlightState.IDLE or _site_ref != null or _cargo_job != null or _pickup_token != null or _cargo_amount != 0:
 		return false
@@ -502,6 +518,10 @@ func _c5p_enrolled() -> bool:
 	return _delivery_live(owner) and owner.matches_c5p_enrollment(self, _charging_token)
 
 func _bind_c5p_dock(owner: Node, token: RefCounted, at: Vector3) -> bool:
+	if not _c5p_builder_action_allowed(&"dock"):
+		return false
+	if _c5p_builder_boundary() and owner != (get_parent().get_node("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3)._c4_charging:
+		return false
 	if not _c5p_automated or not enable_isolated_drone or _battery_configured or enable_isolated_battery or enable_isolated_finite_charging or _charging_owner != null or token == null or _state != FlightState.IDLE:
 		return false
 	var dock_owner := owner as PrototypeDroneHubCharging
@@ -580,6 +600,8 @@ func configure_battery(
 	units_per_meter: float,
 	charge_per_second: float
 ) -> bool:
+	if _c5p_builder_boundary():
+		return false
 	if (
 		_c5p_automated or not enable_isolated_battery or _battery_configured
 		or not is_inside_tree() or _state != FlightState.IDLE
@@ -675,6 +697,12 @@ func assign_to_site(
 	flight_speed: float,
 	hover_height: float
 ) -> bool:
+	if not _c5p_builder_action_allowed(&"assign"):
+		return false
+	if _c5p_builder_boundary():
+		var controller := get_parent().get_node("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+		if site != controller.site or not home_position.is_equal_approx(controller._c4_home) or flight_speed != 2.0 or hover_height != 2.0:
+			return false
 	if (
 		not enable_isolated_drone or not is_inside_tree()
 		or enable_isolated_cargo_reuse or _cargo_reuse_latched
@@ -726,6 +754,8 @@ func _c5p_c3_action_allowed(action: StringName) -> bool:
 	return controller.c5p_staged_permitted(action, self)
 
 func advance_flight(delta: float) -> bool:
+	if _c5p_builder_boundary():
+		return false # No builder motion until B2c; C4B at-berth retirement needs no motion.
 	if not _c5p_c3_action_allowed(&"tick"):
 		return false
 	if not _c5p_step_valid(delta):
@@ -1357,6 +1387,8 @@ func _advance_recovery_home(delta: float) -> bool:
 
 # x7a: bind once at the exact registered home, no battery mutation.
 func _bind_finite_charging(owner: Node, token: RefCounted, at: Vector3) -> bool:
+	if _c5p_builder_boundary():
+		return false
 	if not enable_isolated_finite_charging or not _battery_configured or not _delivery_live(self) or not _delivery_live(owner):
 		return false
 	if not enable_isolated_drone or not enable_isolated_battery or _charging_owner != null or token == null or owner.get_parent() != get_parent():
@@ -1664,6 +1696,8 @@ func begin_c3_cancelled_empty_return(controller: SpecializedDroneLogisticsE3d5c6
 
 # Dedicated build-only parking path; never set the delivered cargo-worker latch.
 func c4_begin_parking(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
+	if _c5p_builder_boundary():
+		return false
 	if not enable_specialized_c4_parking or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or _bound_site() != site or _assignment_job != site.job or _site_ended:
 		return false
 	if _state not in [FlightState.OUTBOUND, FlightState.AT_SITE] or site.job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or _cargo_amount != 0 or _cargo_item != null:
@@ -1677,6 +1711,8 @@ func c4_begin_parking(controller: SpecializedDroneBuilderE3d5c6fB3, site: Constr
 	return true
 
 func c4_can_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
+	if _c5p_builder_boundary():
+		return false
 	if not enable_specialized_c4_parking or not _c4_parked or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or _bound_site() != site or _assignment_job != site.job or _site_ended:
 		return false
 	if _state != FlightState.DOCKED or not global_position.is_equal_approx(_home) or site.job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or _cargo_amount != 0 or _cargo_item != null:
@@ -1691,6 +1727,8 @@ func c4_begin_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: Constru
 	return true
 
 func c4_finish_resume(controller: SpecializedDroneBuilderE3d5c6fB3, site: ConstructionSite) -> bool:
+	if _c5p_builder_boundary():
+		return false
 	if not enable_specialized_c4_parking or not _delivery_live(controller) or not controller.c4_flight_authorized(self, site) or not is_at_site() or _bound_site() != site or site.job.state != ConstructionJob.State.CONSTRUCTING:
 		return false
 	_c4_parked = false
