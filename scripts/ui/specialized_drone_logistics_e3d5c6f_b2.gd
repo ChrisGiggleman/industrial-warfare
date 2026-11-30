@@ -14,6 +14,8 @@ var _c5p_empty_mode: bool = false
 var _c5p_loaded_mode: bool = false
 @export var enable_c5p_staged_custody: bool = false
 var _c5p_staged_mode: bool = false
+@export var enable_c5p_powered_handoff: bool = false
+var _c5p_handoff_mode: bool = false
 var _c5p_staged_site: WeakRef
 var _c5p_staged_site_id: int = 0
 var _c5p_terminal_proof: Dictionary = {}
@@ -33,6 +35,9 @@ func c5p_loaded_mode() -> bool:
 
 func c5p_staged_mode() -> bool:
 	return _c5p_staged_mode
+
+func c5p_handoff_mode() -> bool:
+	return _c5p_handoff_mode
 
 # Original live receiver proof is not required to survive the site node, but
 # its actual locked staging, port and buffer must survive unchanged.
@@ -436,7 +441,7 @@ func _core() -> bool:
 	return count == 1 and suppliers == 1 and discoveries == 1 and not is_processing() and not is_physics_processing()
 
 func configure_b2(original_site: ConstructionSite, original_storage: Node3D, original_staging: BlueprintConstructionMaterialStaging, original_port: BlueprintConstructionStagingInputPort, dock: PrototypeDroneStorageDock) -> bool:
-	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_loaded_suspension and not (enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_staged_custody and not (enable_c5p_loaded_suspension and enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)):
+	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_loaded_suspension and not (enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_staged_custody and not (enable_c5p_loaded_suspension and enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_powered_handoff and not enable_c5p_staged_custody):
 		return false
 	var scope := _scope()
 	if scope == null or scope.scene_file_path != EXACT_SCOPE or not _live(original_site) or original_site.get_parent() != scope or original_site.target_definition != PRESS or original_site.job.state != ConstructionJob.State.QUEUED:
@@ -479,6 +484,7 @@ func configure_b2(original_site: ConstructionSite, original_storage: Node3D, ori
 	_c5p_empty_mode = enable_c5p_empty_suspension
 	_c5p_loaded_mode = enable_c5p_loaded_suspension
 	_c5p_staged_mode = enable_c5p_staged_custody
+	_c5p_handoff_mode = enable_c5p_powered_handoff
 	if _c5p_staged_mode:
 		_c5p_staged_site = weakref(original_site)
 		_c5p_staged_site_id = original_site.get_instance_id()
@@ -1321,7 +1327,20 @@ func _step_c3_impl(delta: float) -> StringName:
 # controller. Capture the anchored custody ticket while B2 still owns tick.
 func c4_transfer_to_builder(controller: SpecializedDroneBuilderE3d5c6fB3) -> bool:
 	if _c5p_staged_mode:
-		return false # 3B not implemented; custody remains with B2.
+		if not _c5p_handoff_mode or not _live(controller) or controller != _scope().get_node_or_null("B3BuilderController") or controller._c5p_handoff_action != &"transfer" or not controller.c4_admission_preflight(self) or _c5p_staged_action != &"":
+			return false
+		_c5p_staged_action = &"capture"
+		_c3_ticket = _c3_audit.capture_site(site, _c3_staging, _c3_port)
+		_c5p_staged_action = &""
+		if _c3_ticket <= 0:
+			return false
+		if not controller._c5p_handoff_power_ready(self):
+			phase = &"c5p_handoff_quarantine"
+			controller._c5p_quarantine(&"power_after_capture")
+			return false
+		phase = &"c4_builder_owned"
+		_scope().set_meta(TICK_OWNER, weakref(controller))
+		return true
 	if not _c3_owner() or not _c3_configured or phase != &"c3_docked" or not _core() or not _live(controller) or controller != _scope().get_node_or_null("B3BuilderController") or not controller.enable_c4a_blackout:
 		return false
 	if not _c2_contracts.receipt_valid(receipt_id) or _c3_ticket != 0 or not controller.c4_admission_preflight(self):
