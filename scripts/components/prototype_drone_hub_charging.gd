@@ -124,6 +124,12 @@ func _dock_for(hub: PrototypePowerStructure, drone: PrototypeConstructionWorkerD
 	return hub.global_position + Vector3.UP * 2.0
 
 func register_drone(drone: PrototypeConstructionWorkerDrone) -> bool:
+	if _live(drone) and not drone._c5p_builder_action_allowed(&"dock"):
+		return false
+	if _live(drone) and drone._c5p_builder_boundary():
+		var controller := get_parent().get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+		if not _live(controller) or controller._c4_charging != self:
+			return false
 	var hub := _live_hub()
 	if hub == null or not _live(drone) or drone.get_parent() != get_parent():
 		return false
