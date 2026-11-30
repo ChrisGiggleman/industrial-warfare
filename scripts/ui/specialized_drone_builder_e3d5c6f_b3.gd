@@ -491,10 +491,22 @@ func _start_c5p_handoff() -> bool:
 	if not c5p_handoff_permitted(&"assign", _c4_builder) or not _c4_builder.assign_to_site(site, _c4_home, 2.0, 2.0):
 		return _c5p_quarantine(&"assignment_failed")
 	c5p_handoff_committed.append(&"assign")
+	if b2.c5p_construction_mode() and not original_job.latch_c5p_builder_guard(self):
+		return _c5p_quarantine(&"job_guard_failed")
 	_c5p_handoff_action = &""
 	c5p_handoff_diagnostic = &"admitted"
 	phase = &"c4_flight"
 	return true
+
+# Only the exact completed powered admission may latch the original job.
+# The existing 3B motion boundary remains closed in this foundation checkpoint.
+func c5p_guard_latch_authorized(job: ConstructionJob) -> bool:
+	if _c5p_handoff_action != &"assign" or phase != &"c4_ready" or not _c4_owner() or job != original_job or not _live(site) or site.job != job or site.is_processing():
+		return false
+	var b2: SpecializedDroneLogisticsE3d5c6fB2 = _c4_refs["b2"]
+	if not b2.c5p_construction_mode() or c5p_handoff_committed != [&"transfer", &"configure", &"dock", &"claim", &"assign"]:
+		return false
+	return _c4_builder.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.OUTBOUND and _c4_builder.global_position.is_equal_approx(_c4_home) and _c4_refs["contracts"].c4_builder_authorized(receipt_id, _c4_builder, site, job, _c4_refs["escrow"]) and _live(b2._c5p_power_authority) and _c5p_handoff_authority.get_ref() == b2._c5p_power_authority and b2._c5p_power_authority.c5p_actual_work_power(b2, site, job)
 
 func c4_admission_preflight(b2: SpecializedDroneLogisticsE3d5c6fB2) -> bool:
 	if c5p_handoff_mode():

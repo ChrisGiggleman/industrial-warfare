@@ -16,6 +16,12 @@ var _c5p_loaded_mode: bool = false
 var _c5p_staged_mode: bool = false
 @export var enable_c5p_powered_handoff: bool = false
 var _c5p_handoff_mode: bool = false
+@export var enable_c5p_construction_power: bool = false
+var _c5p_construction_mode: bool = false
+
+func c5p_construction_mode() -> bool:
+	return _c5p_construction_mode
+
 var _c5p_staged_site: WeakRef
 var _c5p_staged_site_id: int = 0
 var _c5p_terminal_proof: Dictionary = {}
@@ -441,7 +447,7 @@ func _core() -> bool:
 	return count == 1 and suppliers == 1 and discoveries == 1 and not is_processing() and not is_physics_processing()
 
 func configure_b2(original_site: ConstructionSite, original_storage: Node3D, original_staging: BlueprintConstructionMaterialStaging, original_port: BlueprintConstructionStagingInputPort, dock: PrototypeDroneStorageDock) -> bool:
-	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_loaded_suspension and not (enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_staged_custody and not (enable_c5p_loaded_suspension and enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_powered_handoff and not enable_c5p_staged_custody):
+	if not enable_b2_logistics or phase != &"disabled" or not _live(self) or (enable_c5p_building_power and not enable_c5p_automated_lifecycle) or (enable_c5p_empty_suspension and not (enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_loaded_suspension and not (enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_staged_custody and not (enable_c5p_loaded_suspension and enable_c5p_empty_suspension and enable_c5p_building_power and enable_c5p_automated_lifecycle)) or (enable_c5p_powered_handoff and not enable_c5p_staged_custody) or (enable_c5p_construction_power and not enable_c5p_powered_handoff):
 		return false
 	var scope := _scope()
 	if scope == null or scope.scene_file_path != EXACT_SCOPE or not _live(original_site) or original_site.get_parent() != scope or original_site.target_definition != PRESS or original_site.job.state != ConstructionJob.State.QUEUED:
@@ -485,6 +491,7 @@ func configure_b2(original_site: ConstructionSite, original_storage: Node3D, ori
 	_c5p_loaded_mode = enable_c5p_loaded_suspension
 	_c5p_staged_mode = enable_c5p_staged_custody
 	_c5p_handoff_mode = enable_c5p_powered_handoff
+	_c5p_construction_mode = enable_c5p_construction_power
 	if _c5p_staged_mode:
 		_c5p_staged_site = weakref(original_site)
 		_c5p_staged_site_id = original_site.get_instance_id()

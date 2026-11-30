@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/specialized_drone_construction_power_e3d5c6f_c5p_b2c_foundation_test.gd" id="1_test"]
+
+[node name="SpecializedDroneConstructionPowerC5PB2cFoundationTest" type="Node3D"]
+script = ExtResource("1_test")

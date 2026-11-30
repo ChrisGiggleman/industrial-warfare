@@ -147,3 +147,28 @@ func snapshot() -> Dictionary:
 		result.actual_allocation_ready = own_grant and _live(escrow) and _live(coordinator) and escrow.reservation_for(site) > 0 and coordinator.get_status(site).get("power_allocated", false)
 		result.reason = &"actual_allocation_ready" if result.actual_allocation_ready else (&"forecast_available" if result.forecast_available else &"insufficient_supply")
 	return result
+
+# C5P-B2c foundation. Independent live electrical proof for the original
+# tracked seven-unit request. No coordinator/scheduler status or recursion,
+# forecast, cached readiness, mutation, or permission to move/work here.
+func c5p_actual_work_power(controller: Node, original_site: ConstructionSite, original_job: ConstructionJob) -> bool:
+	if not _valid() or controller != _controller.get_ref() or not controller.c5p_construction_mode() or original_site != _site.get_ref() or original_job != _job or _demand != 7:
+		return false
+	var network := _network.get_ref() as ConstructionPowerCoverageNetwork
+	var allocator := _allocator.get_ref() as PrototypeConstructionPowerAllocator
+	var pole := _pole.get_ref() as PrototypePowerStructure
+	var hub_node := _hub_node.get_ref() as ConstructionPowerNetworkNode
+	if network._nodes.size() != 2 or network._edges.size() != 1 or not matches_builder_topology(pole, network, allocator):
+		return false
+	if not network.is_energized(hub_node):
+		return false
+	var covering := allocator._find_covering_node(original_site, network.get_energized_nodes())
+	if covering == null or not network.get_operational_component(hub_node).has(covering):
+		return false
+	var matches: int = 0
+	for request: Dictionary in allocator._requests:
+		if (request["site"] as WeakRef).get_ref() == original_site:
+			if int(request["demand"]) != _demand:
+				return false
+			matches += 1
+	return matches == 1 and allocator.get_allocated_units(original_site) == _demand

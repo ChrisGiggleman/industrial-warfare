@@ -39,6 +39,21 @@ var _workers_available: bool = false
 
 var _lifecycle: ConstructionLifecycle = ConstructionLifecycle.new()
 
+# B2c exact-job guard. Once admitted, loss of the controller cannot reopen
+# direct readiness grants or the legacy work timer. The first implementation
+# checkpoint keeps the lock closed until the coupled action guards exist.
+var _c5p_builder_guard_latched: bool = false
+var _c5p_builder_guard_owner: WeakRef
+
+func latch_c5p_builder_guard(controller: Node) -> bool:
+	if _c5p_builder_guard_latched or state != State.QUEUED or not is_instance_valid(controller) or not controller.is_inside_tree() or controller.is_queued_for_deletion():
+		return false
+	if not controller is SpecializedDroneBuilderE3d5c6fB3 or not controller.c5p_guard_latch_authorized(self):
+		return false
+	_c5p_builder_guard_owner = weakref(controller)
+	_c5p_builder_guard_latched = true
+	return true
+
 
 func _init() -> void:
 	_lifecycle.construction_completed.connect(_on_lifecycle_completed)
@@ -121,6 +136,9 @@ func set_availability(
 	if state == State.COMPLETE or state == State.CANCELLED:
 		return false
 
+	if _c5p_builder_guard_latched and power_available and materials_available and workers_available:
+		return false
+
 	_power_available = power_available
 	_materials_available = materials_available
 	_workers_available = workers_available
@@ -164,7 +182,7 @@ func _refresh_readiness() -> void:
 # =============================================================================
 
 func advance(delta: float) -> void:
-	if state != State.CONSTRUCTING:
+	if _c5p_builder_guard_latched or state != State.CONSTRUCTING:
 		return
 	_lifecycle.advance(delta)
 
