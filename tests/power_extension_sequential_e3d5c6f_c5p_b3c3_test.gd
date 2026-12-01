@@ -57,7 +57,7 @@ func _seq_dock(x: Dictionary) -> void:
 	assert(x.builder.global_position == x.owner._builder_home and x.drone.global_position == x.owner._home)
 
 func _seq_reset(x: Dictionary) -> void:
-	var old_job: ConstructionJob = x.owner.job
+	var old_job: GuardedPowerExtensionJobC5PB3B = x.owner.job
 	var ticket: RefCounted = x.owner._ticket
 	var receipt: RefCounted = x.owner._receipt
 	assert(not x.owner.reset_for_next_mission(RefCounted.new(), old_job))
@@ -105,7 +105,7 @@ func _checks() -> void:
 	await _seq_dock(x)
 	assert(x.owner.phase == &"completed_docked" and x.policy.completed_relay_count() == 1)
 	assert(_preview(x, _at(14.0)).anchor == pole)
-	var first_job: ConstructionJob = x.owner.job
+	var first_job: GuardedPowerExtensionJobC5PB3B = x.owner.job
 	var first_ticket: RefCounted = x.owner._ticket
 	var first_receipt: RefCounted = x.owner._receipt
 	_seq_reset(x)
