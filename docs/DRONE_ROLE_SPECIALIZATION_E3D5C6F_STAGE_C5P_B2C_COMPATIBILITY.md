@@ -1,5 +1,7 @@
 # C5P-B2c targeted compatibility gate
 
+2026-11-30: Developer confirmed C5P-B2c compatibility Wave 2 all 15/15 F6 scenes passed locally in Godot against 204 manifest-expected sections. Waves 1–2 now accepted: fresh targeted compatibility progress 30/60 suites and 450/804 expected sections. Isolated B2c foundation 7/7, runtime 10/10 and edge 8/8 remain accepted; historical cumulative unique acceptance remains 82 suites / 1094 expected sections, not a fresh full regression. Expected runtime through e0457c3 plus documentation checkpoints; local HEAD and individual logs not independently inspected. Wave 3 ready: 15 suites / 184 expected sections; on acceptance cumulative 45/60 and 634/804. Waves 4–5 pending (7/79, 8/91). No gameplay, existing test, historical manifest or Main changes. B3 extensions remain gated on B2c compatibility acceptance and separate approval. Known limitations remain unchanged; no interactive integration acceptance.
+
 2026-11-30: Developer confirmed C5P-B2c compatibility Wave 1 all 15/15 F6 scenes passed locally in Godot against 246 manifest-expected sections. Fresh targeted compatibility progress 15/60 suites and 246/804 expected sections. Isolated B2c foundation 7/7, runtime 10/10 and edge 8/8 remain accepted; historical cumulative unique acceptance remains 82 suites / 1094 expected sections, not a fresh full regression. Expected runtime through e0457c3 plus documentation checkpoints; local HEAD and individual logs not independently inspected. Wave 2 ready: 15 suites / 204 expected sections; on acceptance cumulative 30/60 and 450/804. Waves 3–5 pending (15/184, 7/79, 8/91). No gameplay, existing test, historical manifest or Main changes. B3 extensions remain gated on B2c compatibility acceptance and separate approval. Known limitations remain unchanged; no interactive integration acceptance.
 
 2026-11-30: Developer confirmed C5P-B2c edge-case isolated F6 all 8/8 labeled sections A–H passed locally in Godot, expected runtime through e0457c3. Foundation 7/7 and runtime 10/10 accepted separately; combined B2c isolated 3 suites / 25 expected sections. Historical cumulative unique acceptance 82 suites / 1094 expected sections (81/1086 + 1/8), not fresh full regression. Local HEAD and individual logs not independently inspected.
@@ -10,13 +12,13 @@ Known limits: partial admission, partial unload and unexpected receipt-seal fail
 
 ## Verification procedure
 
-Pull the feature branch; expected runtime e0457c3 plus documentation checkpoints. Run each exact F6 scene and wait for the final summary, including frame-based recovery. Stop on parser/assertion failure and report scene, section and output. Counts are manifest-expected labeled sections, not individual assertion counts. Fresh compatibility progress: 15/60 suites and 246/804 expected sections accepted locally.
+Pull the feature branch; expected runtime e0457c3 plus documentation checkpoints. Run each exact F6 scene and wait for the final summary, including frame-based recovery. Stop on parser/assertion failure and report scene, section and output. Counts are manifest-expected labeled sections, not individual assertion counts. Fresh compatibility progress: 30/60 suites and 450/804 expected sections accepted locally.
 
 | Wave | Suites | Expected sections | Cumulative suites | Cumulative sections | Status |
 |---|---:|---:|---:|---:|---|
 | 1 | 15 | 246 | 15/60 | 246/804 | Accepted locally |
-| 2 | 15 | 204 | 30/60 | 450/804 | Ready |
-| 3 | 15 | 184 | 45/60 | 634/804 | Pending |
+| 2 | 15 | 204 | 30/60 | 450/804 | Accepted locally |
+| 3 | 15 | 184 | 45/60 | 634/804 | Ready |
 | 4 | 7 | 79 | 52/60 | 713/804 | Pending |
 | 5 | 8 | 91 | 60/60 | 804/804 | Pending |
 
