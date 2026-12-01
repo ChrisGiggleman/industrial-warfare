@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/components/bounded_power_extension_policy_c5p_b3a.gd" id="1_policy"]
 [ext_resource type="Script" path="res://scripts/components/construction_power_coverage_network.gd" id="2_network"]
@@ -7,6 +7,9 @@
 [ext_resource type="Script" path="res://scripts/ui/power_extension_owner_c5p_b3b.gd" id="4_owner"]
 [ext_resource type="Script" path="res://scripts/components/power_extension_logistics_drone_c5p_b3b.gd" id="5_drone"]
 [ext_resource type="Script" path="res://scripts/components/inventory_component.gd" id="6_buffer"]
+
+[ext_resource type="Script" path="res://scripts/components/power_extension_escrow_c5p_b3b.gd" id="7_escrow"]
+[ext_resource type="Script" path="res://scripts/components/power_extension_slot_scheduler_c5p_b3b.gd" id="8_scheduler"]
 
 [node name="IsolatedPowerExtensionC5PB3" type="Node3D"]
 
@@ -27,3 +30,12 @@ script = ExtResource("5_drone")
 [node name="ExtensionStagedBuffer" type="Node" parent="."]
 script = ExtResource("6_buffer")
 max_capacity = 2
+
+[node name="ExtensionBuilderDrone" type="Node3D" parent="."]
+script = ExtResource("5_drone")
+
+[node name="ExtensionEscrow" type="Node" parent="."]
+script = ExtResource("7_escrow")
+
+[node name="ExtensionSlotScheduler" type="Node" parent="."]
+script = ExtResource("8_scheduler")

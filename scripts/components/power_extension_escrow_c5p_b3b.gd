@@ -1,0 +1,42 @@
+extends Node
+class_name PowerExtensionEscrowC5PB3B
+
+# Separate exact-site ledger. No implicit refund on a site signal or exit.
+# B3-C will add guarded terminal recovery. Loss of identity retains custody.
+const INGOT := preload("res://data/items/test_ingot.tres")
+var _owner: WeakRef
+var _site: WeakRef
+var _job: ConstructionJob
+var _buffer: WeakRef
+var _receipt: RefCounted
+var _held: int = 0
+var _committed: bool = false
+
+func seal(owner: Node, site: ConstructionSite, buffer: InventoryComponent) -> RefCounted:
+	if _receipt != null or not is_instance_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.take_escrow_seal(self, site, buffer):
+		return null
+	if not buffer.remove_item(INGOT, 2):
+		return null
+	_owner = weakref(owner)
+	_site = weakref(site)
+	_job = site.job
+	_buffer = weakref(buffer)
+	_receipt = RefCounted.new()
+	_held = 2
+	return _receipt
+
+func held_amount() -> int:
+	return _held
+
+func matches(owner: Node, receipt: RefCounted, site: ConstructionSite, job: ConstructionJob, buffer: InventoryComponent) -> bool:
+	return _receipt != null and receipt == _receipt and _held == 2 and not _committed and _owner.get_ref() == owner and _site.get_ref() == site and _job == job and _buffer.get_ref() == buffer
+
+func commit(owner: Node, receipt: RefCounted, built: Node3D) -> bool:
+	if _receipt == null or receipt != _receipt or _held != 2 or _committed or not is_instance_valid(owner) or _owner.get_ref() != owner or not owner is PowerExtensionOwnerC5PB3B or not owner.take_escrow_commit(self, receipt, built):
+		return false
+	_held = 0
+	_committed = true
+	return true
+
+func committed_amount() -> int:
+	return 2 if _committed else 0
