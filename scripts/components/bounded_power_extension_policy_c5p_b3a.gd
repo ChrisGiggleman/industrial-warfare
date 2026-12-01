@@ -27,6 +27,10 @@ var _candidate_range: float = 0.0
 var _candidate_offset: Vector3 = Vector3.ZERO
 var _ticket: RefCounted
 var _pin: Dictionary = {}
+var _owned_site: WeakRef
+var _owned_job: ConstructionJob
+var _owned_body: WeakRef
+var _owned_collision: WeakRef
 
 func _live(value: Variant) -> bool:
 	return is_instance_valid(value) and value is Node and value.is_inside_tree() and not value.is_queued_for_deletion()
@@ -166,7 +170,7 @@ func _turns(placement: Transform3D) -> int:
 # Mirrors WorldInteraction._blueprint_placement_clear's existing grid,
 # reserved-footprint and layer-3 physics blocker checks. No caller-supplied
 # "clear" boolean. B3-A creates no site, so no self-exclusion is allowed.
-func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement: Transform3D) -> StringName:
+func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement: Transform3D, own_site: ConstructionSite = null) -> StringName:
 	var turns: int = _turns(placement)
 	if turns < 0 or absf(placement.origin.y - scope.global_position.y) > PLACEMENT_INSET:
 		return &"invalid_geometry"
@@ -176,7 +180,7 @@ func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement:
 		return &"off_grid"
 	for candidate: Node in get_tree().get_nodes_in_group("construction_sites"):
 		var site := candidate as ConstructionSite
-		if not _live(site) or not scope.is_ancestor_of(site):
+		if not _live(site) or not scope.is_ancestor_of(site) or site == own_site:
 			continue
 		var other_turns: int = _turns(site.global_transform)
 		if other_turns < 0 or site.footprint.x <= 0 or site.footprint.y <= 0:
@@ -193,6 +197,10 @@ func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement:
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, placement.origin + Vector3.UP * 0.3)
 	query.collision_mask = BLOCKER_MASK
+	if own_site != null:
+		var reserved_body := _owned_body.get_ref() as StaticBody3D
+		var excluded: Array[RID] = [reserved_body.get_rid()]
+		query.exclude = excluded
 	if not world.direct_space_state.intersect_shape(query, 1).is_empty():
 		return &"occupied_body"
 	return &"clear"
@@ -241,10 +249,43 @@ func admit(owner: Node, definition: BuildingDefinition, placement: Transform3D) 
 	return _ticket
 
 func revalidate(owner: Node, ticket: RefCounted, definition: BuildingDefinition, placement: Transform3D) -> bool:
+	if _owned_site != null:
+		return false
+	return _anchor_valid(owner, ticket, definition, placement) and _placement_reason(_scope.get_ref() as Node3D, definition, placement) == &"clear"
+
+func _anchor_valid(owner: Node, ticket: RefCounted, definition: BuildingDefinition, placement: Transform3D) -> bool:
 	if ticket == null or ticket != _ticket or _pin.is_empty() or not _root_valid(owner) or not _canonical(definition) or definition != _pin["definition"] or not placement.is_finite() or placement != _pin["placement"]:
 		return false
 	var anchor := _pin["anchor"].get_ref() as PrototypePowerStructure
 	var node := _pin["node"].get_ref() as ConstructionPowerNetworkNode
 	if not _live(anchor) or not _live(node) or anchor.get_power_node() != node or anchor.get_health() != _pin["health"].get_ref() or not anchor.global_transform.is_equal_approx(_pin["anchor_transform"]) or not node.global_transform.is_equal_approx(_pin["node_transform"]):
 		return false
-	return _rooted_nodes(owner).has(node) and _anchor_reaches(node, placement) and _placement_reason(_scope.get_ref() as Node3D, definition, placement) == &"clear"
+	return _rooted_nodes(owner).has(node) and _anchor_reaches(node, placement)
+
+# B3-B1 consumes the placement proof into one exact owned, guarded site.
+# Only its original ReservedFootprint RID is excluded, never another site/body.
+func bind_owned_site(owner: Node, ticket: RefCounted, site: ConstructionSite) -> bool:
+	if _owned_site != null or not _live(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.placement_bind_permitted(self, ticket, site):
+		return false
+	if not _live(site) or site.get_parent() != _scope.get_ref() or site.job == null or not site.job is GuardedPowerExtensionJobC5PB3B or site.job.state != ConstructionJob.State.PLANNED or site.is_processing() or not _anchor_valid(owner, ticket, site.target_definition, site.global_transform):
+		return false
+	var body := site.get_node_or_null("ReservedFootprint") as StaticBody3D
+	if not _live(body) or not _live(site._collision) or site._collision.get_parent() != body:
+		return false
+	_owned_site = weakref(site)
+	_owned_job = site.job
+	_owned_body = weakref(body)
+	_owned_collision = weakref(site._collision)
+	return revalidate_owned_site(owner, ticket, site)
+
+func revalidate_owned_site(owner: Node, ticket: RefCounted, site: ConstructionSite) -> bool:
+	if _owned_site == null or not _live(site) or _owned_site.get_ref() != site or site.job != _owned_job or site.get_parent() != _scope.get_ref() or site.is_processing() or site.footprint != Vector2i.ONE or site.construction_duration != 6.0:
+		return false
+	var body := _owned_body.get_ref() as StaticBody3D
+	var collision := _owned_collision.get_ref() as CollisionShape3D
+	if not _live(body) or body != site.get_node_or_null("ReservedFootprint") or not _live(collision) or collision != site._collision or collision.get_parent() != body or collision.disabled or body.collision_layer != 6 or not collision.shape is BoxShape3D:
+		return false
+	var box := collision.shape as BoxShape3D
+	if box.size != Vector3(1.0, 0.6, 1.0) or body.transform != Transform3D.IDENTITY or collision.position != Vector3(0, 0.3, 0) or collision.basis != Basis.IDENTITY:
+		return false
+	return _anchor_valid(owner, ticket, site.target_definition, site.global_transform) and _placement_reason(_scope.get_ref() as Node3D, site.target_definition, site.global_transform, site) == &"clear"

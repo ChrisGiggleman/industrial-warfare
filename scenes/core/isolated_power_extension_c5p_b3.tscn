@@ -1,8 +1,12 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/components/bounded_power_extension_policy_c5p_b3a.gd" id="1_policy"]
 [ext_resource type="Script" path="res://scripts/components/construction_power_coverage_network.gd" id="2_network"]
 [ext_resource type="PackedScene" path="res://scenes/buildings/prototype_main_hub.tscn" id="3_hub"]
+
+[ext_resource type="Script" path="res://scripts/ui/power_extension_owner_c5p_b3b.gd" id="4_owner"]
+[ext_resource type="Script" path="res://scripts/components/power_extension_logistics_drone_c5p_b3b.gd" id="5_drone"]
+[ext_resource type="Script" path="res://scripts/components/inventory_component.gd" id="6_buffer"]
 
 [node name="IsolatedPowerExtensionC5PB3" type="Node3D"]
 
@@ -12,6 +16,14 @@
 script = ExtResource("2_network")
 
 [node name="ExtensionOwner" type="Node" parent="."]
+script = ExtResource("4_owner")
 
 [node name="ExtensionPolicy" type="Node" parent="."]
 script = ExtResource("1_policy")
+
+[node name="ExtensionLogisticsDrone" type="Node3D" parent="."]
+script = ExtResource("5_drone")
+
+[node name="ExtensionStagedBuffer" type="Node" parent="."]
+script = ExtResource("6_buffer")
+max_capacity = 2
