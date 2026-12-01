@@ -11,6 +11,11 @@ const BILL: int = 2
 @export var enable_extension_construction: bool = false
 @export var enable_extension_completion: bool = false
 @export var enable_extension_recovery: bool = false
+@export var enable_extension_sequential: bool = false
+var _sequential_latched: bool = false
+var _mission_history: Array[Dictionary] = []
+var _reset_stage: StringName = &""
+var _reset_phase: StringName = &""
 var _recovery_latched: bool = false
 var _cancel_site: WeakRef
 var _cancel_job: ConstructionJob
@@ -89,6 +94,8 @@ func configure_logistics() -> bool:
 		return false
 	if enable_extension_recovery and not enable_extension_completion:
 		return false
+	if enable_extension_sequential and not enable_extension_recovery:
+		return false
 	if enable_extension_construction:
 		var builder := scope.get_node_or_null("ExtensionBuilderDrone") as PowerExtensionLogisticsDroneC5PB3B
 		var escrow := scope.get_node_or_null("ExtensionEscrow") as PowerExtensionEscrowC5PB3B
@@ -115,6 +122,16 @@ func configure_logistics() -> bool:
 	_expected_position = _home
 	_stock.enable_isolated_drone_claims = true
 	_latched = true
+	if enable_extension_sequential:
+		_busy = true
+		_action = &"sequential_configure"
+		var latched: bool = _policy.latch_sequential(self)
+		_action = &""
+		_busy = false
+		if not latched:
+			phase = &"quarantine"
+			return false
+		_sequential_latched = true
 	return true
 
 func _identity() -> bool:
@@ -140,6 +157,7 @@ func begin(placement: Transform3D) -> bool:
 	return accepted
 
 func _begin_impl(placement: Transform3D) -> bool:
+	_action = &"admit"
 	_ticket = _policy.admit(self, POLE, placement)
 	if _ticket == null:
 		return false
@@ -256,6 +274,12 @@ func cancel_before_pickup() -> bool:
 	var released: bool = _stock.release_drone_stock(_stock_token)
 	var cancelled: bool = released and job.cancel()
 	phase = &"cancelled" if cancelled else &"quarantine"
+	if cancelled and _sequential_latched:
+		_cancel_site = weakref(site)
+		_cancel_job = job
+		_cancel_progress = job.get_progress()
+		_cancel_kind = &"reserved"
+		_cancel_hover = _hover
 	_busy = false
 	return cancelled
 
@@ -502,6 +526,8 @@ func _step_completion_impl(delta: float) -> StringName:
 	if not _completion_linked:
 		phase = &"built_wait_link"
 		return &"link_wait"
+	if _sequential_latched and not _policy.archive_completed_relay(self, _ticket, completed_pole):
+		return _quarantine(&"relay_archive_invalid")
 	phase = &"completed_docked"
 	return &"completed_docked"
 
@@ -674,3 +700,125 @@ func _step_recovery_impl(delta: float) -> StringName:
 			phase = &"cancelled_docked"
 			return &"recovered"
 	return &"rejected"
+
+func sequential_latched() -> bool:
+	return _sequential_latched
+
+func sequential_policy_latch_permitted(policy: Node) -> bool:
+	return _busy and _action == &"sequential_configure" and enable_extension_sequential and _recovery_latched and _completion_latched and _construction_latched and not _sequential_latched and policy == _policy and phase == &"idle" and _identity()
+
+func sequential_admission_permitted(policy: Node, definition: BuildingDefinition, placement: Transform3D) -> bool:
+	return _sequential_latched and _busy and _action == &"admit" and phase == &"idle" and policy == _policy and definition == POLE and placement.is_finite() and _identity() and _ticket == null and job == null and _builder_identity() and _builder.global_position == _builder_home and _drone.global_position == _home and _buffer.get_total_amount() == 0 and _escrow._receipt == null and _scheduler._job == null
+
+func sequential_archive_permitted(policy: Node, ticket: RefCounted, pole: PrototypePowerStructure) -> bool:
+	return _sequential_latched and _busy and _action == &"completion" and phase in [&"built_pending_link", &"completion_returning", &"built_wait_link"] and policy == _policy and ticket == _ticket and pole == completed_pole and _completion_registered and _completion_linked and _completion_site != null and _completion_site.get_ref() == null and _builder.global_position == _builder_home and _completion_custody() and _completion_topology()
+
+func completed_mission_count() -> int:
+	return _mission_history.size() + (1 if phase in [&"completed_docked", &"cancelled_docked", &"cancelled"] else 0)
+
+func historical_consumed_amount() -> int:
+	var consumed: int = 0
+	for record: Dictionary in _mission_history:
+		consumed += int(record["consumed"])
+	return consumed
+
+# No reset until every physical/financial terminal obligation is settled.
+# This proof is checked before any service is retired. The three services
+# then consume exact staged reset permissions synchronously, without signals.
+func _reset_ready(ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if not _sequential_latched or ticket == null or ticket != _ticket or old_job == null or old_job != job or phase not in [&"completed_docked", &"cancelled_docked", &"cancelled"] or not _builder_identity() or _builder.global_position != _builder_home or _drone.global_position != _home or _buffer.get_total_amount() != 0 or _buffer.max_capacity != BILL or _escrow.held_amount() != 0 or _scheduler._active or _scheduler._grant_in_progress or _scheduler.active_count() != 0 or (_scheduler._job != null and (_scheduler._job != job or _scheduler._owner == null or _scheduler._owner.get_ref() != self)) or _stock.get_reserved_amount(INGOT) != 0 or _stock.has_drone_stock_claim(_stock_token, INGOT, BILL) or _policy._ticket != ticket or _policy._owned_job != job or _policy._owned_site == null or _policy._owned_site.get_ref() != null:
+		return false
+	if _escrow._receipt != null and (_escrow._owner.get_ref() != self or _escrow._job != job or _escrow._receipt != _receipt or not (_escrow._committed or _escrow._recovered)):
+		return false
+	if phase == &"completed_docked":
+		return _completion_registered and _completion_linked and _completion_site != null and _completion_site.get_ref() == null and _completion_custody() and _completion_topology() and _policy._relay_provenance_valid(completed_pole, completed_pole.get_power_node())
+	if _cancel_site == null or _cancel_site.get_ref() != null or _cancel_job != job or job.state != ConstructionJob.State.CANCELLED or job.get_progress() != _cancel_progress or is_instance_valid(completed_pole) or _escrow.committed_amount() != 0:
+		return false
+	if phase == &"cancelled":
+		return _cancel_kind == &"reserved" and not _cancel_deposited and _escrow._receipt == null
+	return _cancel_deposited and _cancel_kind in [&"loaded", &"staged", &"sealed"] and (_escrow.recovered_amount() == BILL if _cancel_kind == &"sealed" else _escrow._receipt == null)
+
+func sequential_reset_permitted(service: Node, ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if not _busy or _action != &"mission_reset" or not _permit or not _sequential_latched or phase != _reset_phase or ticket != _ticket or old_job != job or not _builder_identity():
+		return false
+	var expected: Node = null
+	match _reset_stage:
+		&"policy":
+			expected = _policy
+		&"escrow":
+			expected = _escrow
+		&"scheduler":
+			expected = _scheduler
+	if service != expected:
+		return false
+	_permit = false
+	return true
+
+func reset_for_next_mission(ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if _busy or not _reset_ready(ticket, old_job):
+		return false
+	_busy = true
+	_action = &"mission_reset"
+	_reset_phase = phase
+	var record: Dictionary = {"job": job, "ticket": _ticket, "receipt": _receipt, "outcome": phase, "consumed": _escrow.committed_amount(), "placement": _placement}
+	_reset_stage = &"policy"
+	_permit = true
+	var retired: bool = _policy.reset_mission(self, ticket, old_job)
+	if retired:
+		_reset_stage = &"escrow"
+		_permit = true
+		retired = _escrow.reset_mission(self, ticket, old_job)
+	if retired:
+		_reset_stage = &"scheduler"
+		_permit = true
+		retired = _scheduler.reset_mission(self, ticket, old_job)
+	_permit = false
+	_reset_stage = &""
+	_reset_phase = &""
+	if retired:
+		_mission_history.append(record)
+		_clear_mission()
+	else:
+		_quarantine(&"mission_reset_failed")
+	_action = &""
+	_busy = false
+	return retired
+
+func _clear_mission() -> void:
+	# Only the exact reset transaction can clear mission identities. Keep
+	# all physical services, berth pins, latches and completed-relay proofs.
+	if not _busy or _action != &"mission_reset":
+		return
+	site = null
+	job = null
+	_ticket = null
+	_stock_token = null
+	_receipt = null
+	_site_id = 0
+	_placement = Transform3D.IDENTITY
+	_hover = Vector3.ZERO
+	_initial_stock = 0
+	_stock_revision = _stock.get_mutation_revision()
+	_buffer_revision = _buffer.get_mutation_revision()
+	_cancel_site = null
+	_cancel_job = null
+	_cancel_kind = &""
+	_cancel_progress = 0.0
+	_cancel_hover = Vector3.ZERO
+	_cancel_collected = false
+	_cancel_deposited = false
+	_completion_site = null
+	_completed_node = null
+	_completed_health = null
+	_completed_body = null
+	_completed_collision = null
+	_completed_pole_ref = null
+	_completed_node_transform = Transform3D.IDENTITY
+	_completed_node_range = 0.0
+	_completed_node_coverage = 0.0
+	_completion_registered = false
+	_completion_linked = false
+	completed_pole = null
+	_work_delta = 0.0
+	diagnostic = &""
+	phase = &"idle"

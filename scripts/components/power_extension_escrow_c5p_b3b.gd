@@ -57,3 +57,18 @@ func collect_cancelled(owner: Node, receipt: RefCounted, job: ConstructionJob, b
 
 func recovered_amount() -> int:
 	return 2 if _recovered else 0
+
+# A settled mission can retire its receipt, never an outstanding bill.
+func reset_mission(owner: Node, ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if not is_instance_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or _held != 0 or not owner.sequential_reset_permitted(self, ticket, old_job):
+		return false
+	if _receipt != null and (_owner.get_ref() != owner or _job != old_job or not (_committed or _recovered)):
+		return false
+	_owner = null
+	_site = null
+	_job = null
+	_buffer = null
+	_receipt = null
+	_committed = false
+	_recovered = false
+	return true

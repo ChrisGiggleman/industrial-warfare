@@ -31,6 +31,8 @@ var _owned_site: WeakRef
 var _owned_job: ConstructionJob
 var _owned_body: WeakRef
 var _owned_collision: WeakRef
+var _sequential_latched: bool = false
+var _completed_relays: Dictionary = {}
 
 func _live(value: Variant) -> bool:
 	return is_instance_valid(value) and value is Node and value.is_inside_tree() and not value.is_queued_for_deletion()
@@ -66,7 +68,7 @@ func _physical_node(scope: Node3D, hub: PrototypePowerStructure, network: Constr
 		return false
 	if structure == hub:
 		return structure.scene_file_path == HUB_SCENE.resource_path and structure.rated_generation > 0
-	return structure.scene_file_path == POLE_SCENE.resource_path and structure.rated_generation == 0
+	return structure.scene_file_path == POLE_SCENE.resource_path and structure.rated_generation == 0 and (not _sequential_latched or _relay_provenance_valid(structure, node))
 
 func configure(owner: Node, hub: PrototypePowerStructure, network: ConstructionPowerCoverageNetwork) -> bool:
 	if _latched or not enable_bounded_power_extensions:
@@ -152,6 +154,8 @@ func _rooted_nodes(owner: Node) -> Array[ConstructionPowerNetworkNode]:
 			elif right == current:
 				next = left
 			if next == null or next == current or result.has(next) or pending.has(next) or not _physical_node(scope, hub, network, next):
+				continue
+			if _sequential_latched and not _approved_relay_edge(current, next):
 				continue
 			if not _edge_once(network, current, next):
 				continue
@@ -240,6 +244,8 @@ func preview(owner: Node, definition: BuildingDefinition, placement: Transform3D
 # Single placement admission only; no blueprint creation, job configuration,
 # or reusable exemption. Later B3 stages must explicitly consume this proof.
 func admit(owner: Node, definition: BuildingDefinition, placement: Transform3D) -> RefCounted:
+	if _sequential_latched and (not _live(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.sequential_admission_permitted(self, definition, placement)):
+		return null
 	if _ticket != null:
 		return null
 	var observation: Dictionary = preview(owner, definition, placement)
@@ -301,3 +307,71 @@ func revalidate_completed_pole(owner: Node, ticket: RefCounted, pole: PrototypeP
 	if _owned_site == null or _owned_site.get_ref() != null or not _anchor_valid(owner, ticket, POLE, pole.global_transform):
 		return false
 	return _placement_reason(_scope.get_ref() as Node3D, POLE, pole.global_transform, null, body) == &"clear"
+
+# C3 is configured before any mission. Older isolated modes retain their
+# original pre-existing-relay preview contract.
+func latch_sequential(owner: Node) -> bool:
+	if _sequential_latched or _ticket != null or not _completed_relays.is_empty() or not _root_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.sequential_policy_latch_permitted(self):
+		return false
+	_sequential_latched = true
+	return true
+
+func _relay_provenance_valid(pole: PrototypePowerStructure, node: ConstructionPowerNetworkNode) -> bool:
+	if not _completed_relays.has(node.get_instance_id()):
+		return false
+	var proof: Dictionary = _completed_relays[node.get_instance_id()]
+	if proof["pole"].get_ref() != pole or proof["node"].get_ref() != node or pole.global_transform != proof["transform"] or node.global_transform != proof["node_transform"] or node.link_range != proof["range"] or node.coverage_radius != proof["coverage"] or node.is_source or node.source_online:
+		return false
+	var job: ConstructionJob = proof["job"]
+	if job == null or job.state != ConstructionJob.State.COMPLETE or job.get_progress() != 1.0 or proof["receipt"] == null or proof["ticket"] == null or proof["bill"] != 2:
+		return false
+	var health := proof["health"].get_ref() as BuildingHealthComponent
+	var body := proof["body"].get_ref() as StaticBody3D
+	var collision := proof["collision"].get_ref() as CollisionShape3D
+	if not _live(health) or health != pole.get_health() or not health.is_intact() or not _live(body) or body != pole.get_node_or_null("BuildingBody") or body.get_parent() != pole or body.transform != Transform3D.IDENTITY or body.collision_layer != 6 or not _live(collision) or collision != body.get_node_or_null("CollisionShape3D") or collision.get_parent() != body or collision.disabled or not collision.shape is BoxShape3D:
+		return false
+	var box := collision.shape as BoxShape3D
+	return box.size.is_equal_approx(Vector3(0.6, 1.8, 0.6)) and collision.position.is_equal_approx(Vector3(0, 0.9, 0)) and collision.basis == Basis.IDENTITY
+
+# Only the original completion-parent edge can connect a relay into the
+# placement-authority tree. External cross-links cannot bypass a lost parent.
+func _approved_relay_edge(a: ConstructionPowerNetworkNode, b: ConstructionPowerNetworkNode) -> bool:
+	if _completed_relays.has(a.get_instance_id()):
+		var left: Dictionary = _completed_relays[a.get_instance_id()]
+		if left["node"].get_ref() == a and left["parent"].get_ref() == b:
+			return true
+	if _completed_relays.has(b.get_instance_id()):
+		var right: Dictionary = _completed_relays[b.get_instance_id()]
+		if right["node"].get_ref() == b and right["parent"].get_ref() == a:
+			return true
+	return false
+
+func archive_completed_relay(owner: Node, ticket: RefCounted, pole: PrototypePowerStructure) -> bool:
+	if not _sequential_latched or not _live(owner) or not owner is PowerExtensionOwnerC5PB3B or ticket == null or ticket != _ticket or not owner.sequential_archive_permitted(self, ticket, pole):
+		return false
+	var node: ConstructionPowerNetworkNode = pole.get_power_node()
+	var parent_node := _pin["node"].get_ref() as ConstructionPowerNetworkNode
+	if _completed_relays.has(node.get_instance_id()) or not _registered_once(_network.get_ref() as ConstructionPowerCoverageNetwork, node) or not _edge_once(_network.get_ref() as ConstructionPowerCoverageNetwork, parent_node, node):
+		return false
+	_completed_relays[node.get_instance_id()] = {
+		"pole": weakref(pole), "node": weakref(node), "parent": weakref(parent_node),
+		"health": owner._completed_health, "body": owner._completed_body, "collision": owner._completed_collision,
+		"transform": pole.global_transform, "node_transform": node.global_transform,
+		"range": node.link_range, "coverage": node.coverage_radius,
+		"job": owner.job, "ticket": ticket, "receipt": owner._receipt, "bill": 2
+	}
+	return _relay_provenance_valid(pole, node)
+
+func completed_relay_count() -> int:
+	return _completed_relays.size()
+
+func reset_mission(owner: Node, ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if not _sequential_latched or not _live(owner) or not owner is PowerExtensionOwnerC5PB3B or ticket == null or ticket != _ticket or old_job != _owned_job or _owned_site == null or _owned_site.get_ref() != null or not owner.sequential_reset_permitted(self, ticket, old_job):
+		return false
+	_ticket = null
+	_pin.clear()
+	_owned_site = null
+	_owned_job = null
+	_owned_body = null
+	_owned_collision = null
+	return true

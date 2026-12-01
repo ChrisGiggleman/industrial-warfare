@@ -33,3 +33,13 @@ func revoke() -> void:
 	_active = false
 	if _job != null:
 		_job.set_availability(false, false, false)
+
+func reset_mission(owner: Node, ticket: RefCounted, old_job: ConstructionJob) -> bool:
+	if not is_instance_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or _active or _grant_in_progress or not owner.sequential_reset_permitted(self, ticket, old_job):
+		return false
+	if _job != null and (_job != old_job or _owner == null or _owner.get_ref() != owner):
+		return false
+	_owner = null
+	_job = null
+	_builder = null
+	return true
