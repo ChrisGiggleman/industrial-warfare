@@ -11,6 +11,7 @@ var _buffer: WeakRef
 var _receipt: RefCounted
 var _held: int = 0
 var _committed: bool = false
+var _recovered: bool = false
 
 func seal(owner: Node, site: ConstructionSite, buffer: InventoryComponent) -> RefCounted:
 	if _receipt != null or not is_instance_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.take_escrow_seal(self, site, buffer):
@@ -40,3 +41,19 @@ func commit(owner: Node, receipt: RefCounted, built: Node3D) -> bool:
 
 func committed_amount() -> int:
 	return 2 if _committed else 0
+
+# Exact original sealed bill, even after the original site has been freed.
+func matches_cancelled(owner: Node, receipt: RefCounted, job: ConstructionJob, buffer: InventoryComponent) -> bool:
+	return _receipt != null and receipt == _receipt and _held == 2 and not _committed and not _recovered and _owner.get_ref() == owner and _job == job and job.state == ConstructionJob.State.CANCELLED and _buffer.get_ref() == buffer
+
+# No inventory credit here: the original physically arrived logistics drone
+# takes the entire bill in the same synchronous controller transaction.
+func collect_cancelled(owner: Node, receipt: RefCounted, job: ConstructionJob, buffer: InventoryComponent) -> bool:
+	if not matches_cancelled(owner, receipt, job, buffer) or not is_instance_valid(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.take_cancelled_escrow(self, receipt, job, buffer):
+		return false
+	_held = 0
+	_recovered = true
+	return true
+
+func recovered_amount() -> int:
+	return 2 if _recovered else 0

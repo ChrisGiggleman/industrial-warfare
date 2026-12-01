@@ -10,6 +10,15 @@ const BILL: int = 2
 @export var enable_extension_logistics: bool = false
 @export var enable_extension_construction: bool = false
 @export var enable_extension_completion: bool = false
+@export var enable_extension_recovery: bool = false
+var _recovery_latched: bool = false
+var _cancel_site: WeakRef
+var _cancel_job: ConstructionJob
+var _cancel_kind: StringName = &""
+var _cancel_progress: float = 0.0
+var _cancel_hover: Vector3
+var _cancel_collected: bool = false
+var _cancel_deposited: bool = false
 var _completion_latched: bool = false
 var _completion_site: WeakRef
 var _completed_node: WeakRef
@@ -78,6 +87,8 @@ func configure_logistics() -> bool:
 		return false
 	if enable_extension_completion and not enable_extension_construction:
 		return false
+	if enable_extension_recovery and not enable_extension_completion:
+		return false
 	if enable_extension_construction:
 		var builder := scope.get_node_or_null("ExtensionBuilderDrone") as PowerExtensionLogisticsDroneC5PB3B
 		var escrow := scope.get_node_or_null("ExtensionEscrow") as PowerExtensionEscrowC5PB3B
@@ -92,6 +103,7 @@ func configure_logistics() -> bool:
 		_builder_expected = _builder_home
 		_construction_latched = true
 		_completion_latched = enable_extension_completion
+		_recovery_latched = enable_extension_recovery
 	_policy = policy
 	_hub = hub
 	_network = network
@@ -359,6 +371,10 @@ func _construction_step(delta: float) -> StringName:
 # Controlled cancellation wins before the next work tick. The exact sealed
 # bill is retained until B3-C implements physical terminal recovery.
 func cancel_builder() -> bool:
+	if _recovery_latched:
+		if phase not in [&"builder_outbound", &"builder_at_site", &"building"]:
+			return false
+		return cancel_extension()
 	if _busy or phase not in [&"builder_outbound", &"builder_at_site", &"building"] or not _sealed_identity():
 		return false
 	_busy = true
@@ -488,3 +504,173 @@ func _step_completion_impl(delta: float) -> StringName:
 		return &"link_wait"
 	phase = &"completed_docked"
 	return &"completed_docked"
+
+func recovery_latched() -> bool:
+	return _recovery_latched
+
+# An explicit controller cancellation is the only terminal ticket issuer.
+# Before pickup use the original stock-claim release; after pickup never
+# credit stock until the original cargo physically reaches its original berth.
+func cancel_extension() -> bool:
+	if _busy or not _recovery_latched or _cancel_site != null:
+		return false
+	if phase == &"reserved":
+		return cancel_before_pickup()
+	var sealed: bool = phase in [&"builder_outbound", &"builder_at_site", &"building"]
+	var loaded: bool = phase in [&"outbound", &"at_site"]
+	var staged: bool = phase in [&"returning", &"delivered_docked"]
+	if not sealed and not loaded and not staged:
+		return false
+	if sealed:
+		if not _sealed_identity():
+			return false
+	else:
+		if not _custody_valid() or not _recovery_worker_identity() or _builder.global_position != _builder_home or _escrow.held_amount() != 0 or _escrow.committed_amount() != 0 or _escrow._receipt != null or _scheduler._job != null:
+			return false
+	_busy = true
+	_action = &"cancel"
+	_cancel_site = weakref(site)
+	_cancel_job = job
+	_cancel_progress = job.get_progress()
+	_cancel_hover = _hover
+	_cancel_kind = &"sealed" if sealed else (&"loaded" if loaded else &"staged")
+	_scheduler.revoke()
+	var cancelled: bool = job.cancel()
+	if not cancelled or job.state != ConstructionJob.State.CANCELLED or job.get_progress() != _cancel_progress or not site.is_queued_for_deletion():
+		_quarantine(&"cancel_transaction_invalid")
+		cancelled = false
+	else:
+		phase = &"cancel_wait_site"
+	_action = &""
+	_busy = false
+	return cancelled
+
+# Physical return does not require the old construction anchor or electrical
+# service, but does require the original intact, registered physical hub,
+# original scope, both exact drones, stock, buffer and terminal services.
+func _recovery_worker_identity() -> bool:
+	if not _recovery_latched or not _identity():
+		return false
+	var scope := _scope()
+	return _live(_builder) and _builder != _drone and scope.get_node_or_null("ExtensionBuilderDrone") == _builder and _builder.cargo_amount() == 0 and _builder.global_position.is_finite() and _builder.global_position.is_equal_approx(_builder_expected) and _builder_home.is_equal_approx(_hub.global_position + Vector3(0.65, 2.0, 0.0)) and _live(_escrow) and scope.get_node_or_null("ExtensionEscrow") == _escrow and _live(_scheduler) and scope.get_node_or_null("ExtensionSlotScheduler") == _scheduler
+
+func _recovery_custody() -> bool:
+	if not _recovery_worker_identity() or _cancel_site == null or _cancel_job == null or job != _cancel_job or job.state != ConstructionJob.State.CANCELLED or job.get_progress() != _cancel_progress or _cancel_hover != _hover or not _cancel_hover.is_finite() or is_instance_valid(completed_pole) or _escrow.committed_amount() != 0 or _scheduler._active or _scheduler.active_count() != 0 or (_scheduler._job != null and _scheduler._job != job) or _stock.has_drone_stock_claim(_stock_token, INGOT, BILL) or _buffer.max_capacity != BILL or _buffer.get_mutation_revision() != _buffer_revision or _cancel_deposited:
+		return false
+	# Stock may legitimately fill or empty while a refund is pending. Identity
+	# and the exact original cargo are pinned; destination capacity is live.
+	if _cancel_kind == &"loaded" or _cancel_collected:
+		return _drone.cargo_amount() == BILL and _buffer.get_total_amount() == 0 and _escrow.held_amount() == 0 and (_escrow.recovered_amount() == BILL if _cancel_kind == &"sealed" else _escrow.recovered_amount() == 0)
+	if _cancel_kind == &"staged":
+		return _drone.cargo_amount() == 0 and _buffer.get_total_amount() == BILL and _buffer.get_amount(INGOT) == BILL and _escrow.held_amount() == 0 and _escrow.recovered_amount() == 0
+	if _cancel_kind == &"sealed":
+		return _drone.cargo_amount() == 0 and _buffer.get_total_amount() == 0 and _escrow.matches_cancelled(self, _receipt, job, _buffer)
+	return false
+
+func take_cancelled_escrow(service: Node, receipt: RefCounted, candidate: ConstructionJob, buffer: InventoryComponent) -> bool:
+	if not _busy or _action != &"collect_cancelled" or not _permit or phase != &"recovery_collect" or _cancel_kind != &"sealed" or _cancel_collected or service != _escrow or receipt != _receipt or candidate != job or buffer != _buffer or _cancel_site.get_ref() != null or not _recovery_custody() or _builder.global_position != _builder_home or _drone.global_position != _cancel_hover:
+		return false
+	_permit = false
+	return true
+
+func step_recovery(delta: float) -> StringName:
+	if _busy or not _recovery_latched or not is_finite(delta) or delta <= 0.0 or delta > 1.0 or phase not in [&"cancel_wait_site", &"cancel_builder_return", &"cancel_logistics_return", &"recovery_outbound", &"recovery_collect", &"recovery_loaded_return", &"recovery_deposit"]:
+		return &"rejected"
+	_busy = true
+	_action = &"recovery"
+	var result: StringName = _step_recovery_impl(delta)
+	_action = &""
+	_permit = false
+	_busy = false
+	return result
+
+func _step_recovery_impl(delta: float) -> StringName:
+	if not _busy or _action != &"recovery" or not _recovery_custody():
+		return _quarantine(&"cancel_recovery_identity_invalid")
+	if _cancel_site.get_ref() != null:
+		var original := _cancel_site.get_ref() as ConstructionSite
+		if phase != &"cancel_wait_site" or not is_instance_valid(original) or not original.is_queued_for_deletion() or original.get_instance_id() != _site_id or original.job != job or original.is_completed():
+			return _quarantine(&"cancel_site_invalid")
+		return &"site_exit_wait"
+	match phase:
+		&"cancel_wait_site":
+			if _builder.global_position != _builder_home:
+				phase = &"cancel_builder_return"
+			elif _cancel_kind == &"loaded":
+				phase = &"recovery_loaded_return"
+			elif _drone.global_position != _home:
+				phase = &"cancel_logistics_return"
+			else:
+				phase = &"recovery_outbound"
+			return &"recovery_started"
+		&"cancel_builder_return":
+			_builder_expected = _builder.global_position.move_toward(_builder_home, SPEED * delta)
+			_builder.global_position = _builder_expected
+			if _builder_expected == _builder_home:
+				phase = &"recovery_outbound" if _drone.global_position == _home else &"cancel_logistics_return"
+			return &"builder_return"
+		&"cancel_logistics_return":
+			_expected_position = _drone.global_position.move_toward(_home, SPEED * delta)
+			_drone.global_position = _expected_position
+			if _expected_position == _home:
+				phase = &"recovery_outbound"
+			return &"empty_return"
+		&"recovery_outbound":
+			if _builder.global_position != _builder_home or _drone.cargo_amount() != 0:
+				return _quarantine(&"recovery_dispatch_invalid")
+			_expected_position = _drone.global_position.move_toward(_cancel_hover, SPEED * delta)
+			_drone.global_position = _expected_position
+			if _expected_position == _cancel_hover:
+				phase = &"recovery_collect"
+			return &"recovery_flight"
+		&"recovery_collect":
+			if _drone.global_position != _cancel_hover or _builder.global_position != _builder_home or _cancel_collected or _drone.cargo_amount() != 0:
+				return _quarantine(&"recovery_collect_invalid")
+			if _cancel_kind == &"staged":
+				if not _buffer.remove_item(INGOT, BILL):
+					return _quarantine(&"staged_collect_failed")
+				_buffer_revision = _buffer.get_mutation_revision()
+			elif _cancel_kind == &"sealed":
+				_action = &"collect_cancelled"
+				_permit = true
+				if not _escrow.collect_cancelled(self, _receipt, job, _buffer):
+					return _quarantine(&"escrow_collect_failed")
+				_permit = false
+			else:
+				return _quarantine(&"unexpected_recovery_kind")
+			_drone._cargo = BILL
+			_cancel_collected = true
+			phase = &"recovery_loaded_return"
+			return &"collected"
+		&"recovery_loaded_return":
+			if _builder.global_position != _builder_home or _drone.cargo_amount() != BILL:
+				return _quarantine(&"loaded_return_invalid")
+			_expected_position = _drone.global_position.move_toward(_home, SPEED * delta)
+			_drone.global_position = _expected_position
+			if _expected_position == _home:
+				phase = &"recovery_deposit"
+			return &"loaded_return"
+		&"recovery_deposit":
+			if _drone.global_position != _home or _builder.global_position != _builder_home or _drone.cargo_amount() != BILL or _cancel_deposited:
+				return _quarantine(&"refund_berth_invalid")
+			var space: int = _stock.get_available_space()
+			if space >= 0 and space < BILL:
+				return &"capacity_wait"
+			var before: int = _stock.get_amount(INGOT)
+			var accepted: int = _stock.add_item(INGOT, BILL)
+			if accepted != BILL:
+				# Preserve custody on unexpected partial acceptance, rolling
+				# back only the amount just added. No asynchronous callbacks.
+				if accepted > 0:
+					if not _stock.remove_item(INGOT, accepted):
+						_drone._cargo -= accepted
+				return _quarantine(&"refund_partial")
+			if _stock.get_amount(INGOT) != before + BILL:
+				_drone._cargo = 0
+				return _quarantine(&"refund_balance_invalid")
+			_drone._cargo = 0
+			_stock_revision = _stock.get_mutation_revision()
+			_cancel_deposited = true
+			phase = &"cancelled_docked"
+			return &"recovered"
+	return &"rejected"
