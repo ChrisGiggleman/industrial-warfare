@@ -269,7 +269,7 @@ func _park(x: Dictionary, progress: float) -> void:
 
 func _cancel_runtime(x: Dictionary) -> void:
 	x.cancel_progress = x.job.get_progress()
-	var old_site := weakref(x.site)
+	var old_site: WeakRef = weakref(x.site)
 	assert(x.b3.cancel_c4b(x.site, x.builder, x.b2.receipt_id))
 	assert(x.job.state == ConstructionJob.State.CANCELLED and x.scheduler.get_active_count() == 0 and not x.scheduler.has_drone_binding(x.builder))
 	assert(not x.builder.advance_flight(0.1) and not x.builder.c4b_retire(x.b3, x.job))
@@ -393,7 +393,7 @@ func _checks() -> void:
 
 	x = _runtime_fixture()
 	_arrive(x)
-	var old_site := weakref(x.site)
+	var old_site: WeakRef = weakref(x.site)
 	for i: int in range(40):
 		if x.b3.phase == &"c4_complete_return":
 			break
