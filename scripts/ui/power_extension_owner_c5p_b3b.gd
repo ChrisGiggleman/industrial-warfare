@@ -9,6 +9,19 @@ const BILL: int = 2
 
 @export var enable_extension_logistics: bool = false
 @export var enable_extension_construction: bool = false
+@export var enable_extension_completion: bool = false
+var _completion_latched: bool = false
+var _completion_site: WeakRef
+var _completed_node: WeakRef
+var _completed_health: WeakRef
+var _completed_body: WeakRef
+var _completed_collision: WeakRef
+var _completed_pole_ref: WeakRef
+var _completed_node_transform: Transform3D
+var _completed_node_range: float
+var _completed_node_coverage: float
+var _completion_registered: bool = false
+var _completion_linked: bool = false
 var _construction_latched: bool = false
 var _builder: PowerExtensionLogisticsDroneC5PB3B
 var _escrow: PowerExtensionEscrowC5PB3B
@@ -63,6 +76,8 @@ func configure_logistics() -> bool:
 	var stock := hub.get_node_or_null("InventoryComponent") as InventoryComponent
 	if not _live(stock) or stock.get_reserved_amount(INGOT) != 0 or stock.get_total_amount() != stock.get_amount(INGOT):
 		return false
+	if enable_extension_completion and not enable_extension_construction:
+		return false
 	if enable_extension_construction:
 		var builder := scope.get_node_or_null("ExtensionBuilderDrone") as PowerExtensionLogisticsDroneC5PB3B
 		var escrow := scope.get_node_or_null("ExtensionEscrow") as PowerExtensionEscrowC5PB3B
@@ -76,6 +91,7 @@ func configure_logistics() -> bool:
 		_builder.global_position = _builder_home
 		_builder_expected = _builder_home
 		_construction_latched = true
+		_completion_latched = enable_extension_completion
 	_policy = policy
 	_hub = hub
 	_network = network
@@ -332,6 +348,8 @@ func _construction_step(delta: float) -> StringName:
 				completed_pole = built as PrototypePowerStructure
 				_scheduler.revoke()
 				phase = &"built_pending_link"
+				if _completion_latched and not _pin_completion():
+					return _quarantine(&"completion_pin_invalid")
 				return &"built"
 			if job.state != ConstructionJob.State.CONSTRUCTING or not _sealed_identity() or _scheduler.active_count() != 1:
 				return _quarantine(&"work_interrupted")
@@ -349,3 +367,124 @@ func cancel_builder() -> bool:
 	phase = &"cancelled_pending_recovery" if cancelled else &"quarantine"
 	_busy = false
 	return cancelled
+
+func completion_latched() -> bool:
+	return _completion_latched
+
+func _pin_completion() -> bool:
+	if not _busy or not _completion_latched or phase != &"built_pending_link" or _completed_pole_ref != null or not _completion_proof(completed_pole) or _escrow.committed_amount() != BILL or _escrow.held_amount() != 0:
+		return false
+	var node: ConstructionPowerNetworkNode = completed_pole.get_power_node()
+	var health: BuildingHealthComponent = completed_pole.get_health()
+	var body := completed_pole.get_node_or_null("BuildingBody") as StaticBody3D
+	if not _live(body):
+		return false
+	var collision := body.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if not _live(collision) or not collision.shape is BoxShape3D:
+		return false
+	_completion_site = weakref(site)
+	_completed_pole_ref = weakref(completed_pole)
+	_completed_node = weakref(node)
+	_completed_health = weakref(health)
+	_completed_body = weakref(body)
+	_completed_collision = weakref(collision)
+	_completed_node_transform = node.global_transform
+	_completed_node_range = node.link_range
+	_completed_node_coverage = node.coverage_radius
+	return true
+
+# Exact completed structure provenance remains valid after the blueprint is
+# freed. No user-supplied replacement body, node, health or transform.
+func _completed_physical_identity() -> bool:
+	if not _completion_latched or _completed_pole_ref == null or not _builder_identity() or not _live(completed_pole) or _completed_pole_ref.get_ref() != completed_pole or completed_pole.get_parent() != _scope() or completed_pole.scene_file_path != POLE.building_scene.resource_path or completed_pole.global_transform != _placement or completed_pole.rated_generation != 0:
+		return false
+	var node := _completed_node.get_ref() as ConstructionPowerNetworkNode
+	var health := _completed_health.get_ref() as BuildingHealthComponent
+	var body := _completed_body.get_ref() as StaticBody3D
+	var collision := _completed_collision.get_ref() as CollisionShape3D
+	if not _live(node) or node != completed_pole.get_power_node() or node.get_parent() != completed_pole or node.is_source or node.source_online or node.global_transform != _completed_node_transform or node.link_range != _completed_node_range or node.coverage_radius != _completed_node_coverage or not is_finite(node.link_range) or node.link_range <= 0.0 or not is_finite(node.coverage_radius) or node.coverage_radius <= 0.0:
+		return false
+	if not _live(health) or health != completed_pole.get_health() or health.get_parent() != completed_pole or not health.is_intact():
+		return false
+	if not _live(body) or body != completed_pole.get_node_or_null("BuildingBody") or body.get_parent() != completed_pole or body.transform != Transform3D.IDENTITY or body.collision_layer != 6 or not _live(collision) or collision != body.get_node_or_null("CollisionShape3D") or collision.get_parent() != body or collision.disabled or not collision.shape is BoxShape3D:
+		return false
+	var box := collision.shape as BoxShape3D
+	return box.size.is_equal_approx(Vector3(0.6, 1.8, 0.6)) and collision.position.is_equal_approx(Vector3(0, 0.9, 0)) and collision.basis == Basis.IDENTITY
+
+func completion_geometry_permitted(policy: Node, ticket: RefCounted, pole: PrototypePowerStructure, body: StaticBody3D) -> bool:
+	return _busy and _action == &"completion" and policy == _policy and ticket == _ticket and pole == completed_pole and _completed_physical_identity() and body == _completed_body.get_ref()
+
+func _completion_custody() -> bool:
+	return _completed_physical_identity() and job != null and job.state == ConstructionJob.State.COMPLETE and job.get_progress() == 1.0 and _escrow._job == job and _escrow._receipt == _receipt and _escrow._owner.get_ref() == self and _escrow.held_amount() == 0 and _escrow.committed_amount() == BILL and _scheduler._job == job and not _scheduler._active and _scheduler.active_count() == 0 and _stock.get_amount(INGOT) == _initial_stock - BILL and _stock.get_total_amount() == _initial_stock - BILL and _stock.get_reserved_amount(INGOT) == 0 and _stock.get_mutation_revision() == _stock_revision and _buffer.get_total_amount() == 0 and _buffer.get_mutation_revision() == _buffer_revision
+
+func _completion_topology() -> bool:
+	var node := _completed_node.get_ref() as ConstructionPowerNetworkNode
+	var anchor := _policy._pin["node"].get_ref() as ConstructionPowerNetworkNode
+	if not _live(node) or not _live(anchor) or not _policy._anchor_valid(self, _ticket, POLE, _placement):
+		return false
+	if _policy._distance(node.global_position, anchor.global_position) > minf(node.link_range, anchor.link_range) + _policy.LINK_EPSILON:
+		return false
+	var registrations: int = 0
+	for entry: WeakRef in _network._nodes:
+		if entry.get_ref() == node:
+			registrations += 1
+	if registrations != (1 if _completion_registered else 0):
+		return false
+	var incident: int = 0
+	for edge: Dictionary in _network._edges:
+		var left := edge["a"].get_ref() as ConstructionPowerNetworkNode
+		var right := edge["b"].get_ref() as ConstructionPowerNetworkNode
+		if left != node and right != node:
+			continue
+		if not ((left == node and right == anchor) or (right == node and left == anchor)):
+			return false
+		incident += 1
+	return incident == (1 if _completion_linked else 0)
+
+# B3-C1 is an explicit, bounded terminal lane, not an extension of the work
+# timer. A disabled endpoint defers only its electrical edge; the original
+# physical hub still authorizes empty return. No automatic retry or fake link.
+func step_completion(delta: float) -> StringName:
+	if _busy or not _completion_latched or not is_finite(delta) or delta <= 0.0 or delta > 1.0 or phase not in [&"built_pending_link", &"completion_returning", &"built_wait_link"]:
+		return &"rejected"
+	_busy = true
+	_action = &"completion"
+	var result: StringName = _step_completion_impl(delta)
+	_action = &""
+	_busy = false
+	return result
+
+func _step_completion_impl(delta: float) -> StringName:
+	if not _busy or _action != &"completion" or not _completion_custody() or not _completion_topology():
+		return _quarantine(&"terminal_completion_identity_invalid")
+	if _completion_site.get_ref() != null:
+		var old_site := _completion_site.get_ref() as ConstructionSite
+		if not is_instance_valid(old_site) or not old_site.is_queued_for_deletion() or old_site.job != job or old_site._completed_building != completed_pole:
+			return _quarantine(&"terminal_site_invalid")
+		return &"site_exit_wait"
+	var body := _completed_body.get_ref() as StaticBody3D
+	if not _policy.revalidate_completed_pole(self, _ticket, completed_pole, body):
+		return _quarantine(&"terminal_placement_invalid")
+	var node := _completed_node.get_ref() as ConstructionPowerNetworkNode
+	var anchor := _policy._pin["node"].get_ref() as ConstructionPowerNetworkNode
+	if not _completion_registered:
+		if not _network.register_node(node):
+			return _quarantine(&"registration_failed")
+		_completion_registered = true
+	if not _completion_linked and anchor.operational and node.operational:
+		if not _network.link_nodes(anchor, node):
+			return _quarantine(&"link_failed")
+		_completion_linked = true
+	if not _completion_topology():
+		return _quarantine(&"terminal_topology_invalid")
+	if _builder.global_position != _builder_home:
+		_builder_expected = _builder.global_position.move_toward(_builder_home, SPEED * delta)
+		_builder.global_position = _builder_expected
+	if _builder.global_position != _builder_home:
+		phase = &"completion_returning"
+		return &"builder_return"
+	if not _completion_linked:
+		phase = &"built_wait_link"
+		return &"link_wait"
+	phase = &"completed_docked"
+	return &"completed_docked"

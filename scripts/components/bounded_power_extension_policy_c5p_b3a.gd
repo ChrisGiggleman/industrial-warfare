@@ -170,7 +170,7 @@ func _turns(placement: Transform3D) -> int:
 # Mirrors WorldInteraction._blueprint_placement_clear's existing grid,
 # reserved-footprint and layer-3 physics blocker checks. No caller-supplied
 # "clear" boolean. B3-A creates no site, so no self-exclusion is allowed.
-func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement: Transform3D, own_site: ConstructionSite = null) -> StringName:
+func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement: Transform3D, own_site: ConstructionSite = null, completed_body: StaticBody3D = null) -> StringName:
 	var turns: int = _turns(placement)
 	if turns < 0 or absf(placement.origin.y - scope.global_position.y) > PLACEMENT_INSET:
 		return &"invalid_geometry"
@@ -201,6 +201,9 @@ func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement:
 		var reserved_body := _owned_body.get_ref() as StaticBody3D
 		var excluded: Array[RID] = [reserved_body.get_rid()]
 		query.exclude = excluded
+	elif completed_body != null:
+		var completed_exclusion: Array[RID] = [completed_body.get_rid()]
+		query.exclude = completed_exclusion
 	if not world.direct_space_state.intersect_shape(query, 1).is_empty():
 		return &"occupied_body"
 	return &"clear"
@@ -289,3 +292,12 @@ func revalidate_owned_site(owner: Node, ticket: RefCounted, site: ConstructionSi
 	if box.size != Vector3(1.0, 0.6, 1.0) or body.transform != Transform3D.IDENTITY or collision.position != Vector3(0, 0.3, 0) or collision.basis != Basis.IDENTITY:
 		return false
 	return _anchor_valid(owner, ticket, site.target_definition, site.global_transform) and _placement_reason(_scope.get_ref() as Node3D, site.target_definition, site.global_transform, site) == &"clear"
+
+# Completion recheck excludes only the exact original real pole body after
+# the reserved blueprint has left the tree; no arbitrary caller exemption.
+func revalidate_completed_pole(owner: Node, ticket: RefCounted, pole: PrototypePowerStructure, body: StaticBody3D) -> bool:
+	if not _live(owner) or not owner is PowerExtensionOwnerC5PB3B or not owner.completion_geometry_permitted(self, ticket, pole, body):
+		return false
+	if _owned_site == null or _owned_site.get_ref() != null or not _anchor_valid(owner, ticket, POLE, pole.global_transform):
+		return false
+	return _placement_reason(_scope.get_ref() as Node3D, POLE, pole.global_transform, null, body) == &"clear"
