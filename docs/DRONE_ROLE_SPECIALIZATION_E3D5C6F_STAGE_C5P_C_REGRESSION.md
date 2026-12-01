@@ -1,5 +1,7 @@
 # C5P-C — Full fresh regression verification
 
+2026-12-01: Developer confirmed C5P-C full fresh regression Wave 1 all 20/20 F6 scenes passed locally in Godot against 245 manifest-expected sections. Fresh C5P-C progress 20/99 suites and 245/1276 expected sections. Expected runtime 1a632a5 plus documentation checkpoints; Wave 1 checkpoint 9a60a03; local HEAD and individual logs not independently inspected, and no assistant Godot execution performed. Historical tracked acceptance remains 88 suites / 1153 expected sections; supplemental legacy acceptance remains 11 suites / 123 expected sections separately. C5P-B3-D remains CLOSED / ACCEPTED at 81/1032, not counted again as fresh C5P-C verification. Wave 2 ready: 20 suites / 333 expected sections; on successful local verification and acceptance cumulative 40/99 and 578/1276. Waves 3–6 pending (20/258, 13/161, 15/156, 11/123). No gameplay, existing tests, manifest inventory, prior regression records or Main changes in this acceptance. No repair or demolition implementation. C5B interactive specialized drone sandbox and Main integration readiness review remain gated. [C5P-C full fresh regression manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_C_REGRESSION.md).
+
 2026-12-01: Developer confirmed final C5P-B3-D compatibility Wave 6 all 13/13 F6 scenes passed locally in Godot against 137 manifest-expected sections. C5P-B3-D CLOSED / ACCEPTED: fresh targeted compatibility 81/81 distinct suites and 1032/1032 expected sections across six waves (15/174, 15/246, 15/204, 15/184, 8/87, 13/137). B3 isolated 6/59 included in this gate; no double counting. Historical tracked cumulative acceptance remains 88 suites / 1153 expected sections. Supplemental legacy acceptance now 11 suites / 123 expected sections separately (including building health integration 1/11). Expected runtime 1a632a5 plus documentation checkpoints; Wave 6 checkpoint b810de3; local HEAD and individual logs not independently inspected; no assistant Godot execution. C5P-C full fresh accepted-inventory regression prepared, NOT RUN: 99 distinct suites / 1276 expected sections (73/997 original C5A + 15/156 C5P tracked + 11/123 supplemental). Original four C5A waves preserved; Waves 5–6 cover new tracked and supplemental inventories. Wave 1 ready 20/245; fresh C5P-C progress 0/99 and 0/1276. No gameplay, existing tests, earlier regression manifests or Main changes. No repair/demolition implementation; C5B interactive specialized drone sandbox and Main integration readiness review remain gated. [C5P-C full fresh regression manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_C_REGRESSION.md).
 
 ## Scope and source of truth
@@ -18,12 +20,12 @@ This gate covers the entire accepted tracked and supplemental regression invento
 
 Pull feature/e3d5c6f-stage-a-role-contracts, confirm the documentation checkpoint and runtime lineage 1a632a5, and run each scene with F6 in Godot 4.6.2 Stable. Wait for the final summary and frame-based recovery. Stop on any parser, runtime or assertion failure; report exact scene, failed section, output and local HEAD. Record developer-local results wave by wave. Do not silently mix runtime revisions; any changes require review and rerun of impacted coverage. No independent assistant Godot execution or inspection of local logs. C5P-C is not complete until all 99/1276 are freshly accepted. C5B interactive/manual gate and Main integration readiness review are separate and pending.
 
-Fresh progress: 0/99 suites and 0/1276 expected sections accepted in C5P-C.
+Fresh progress: 20/99 suites and 245/1276 expected sections accepted in C5P-C.
 
 | Wave | Suites | Expected sections | Cumulative suites | Cumulative sections | Status |
 |---|---:|---:|---:|---:|---|
-| 1 | 20 | 245 | 20/99 | 245/1276 | Ready |
-| 2 | 20 | 333 | 40/99 | 578/1276 | Pending |
+| 1 | 20 | 245 | 20/99 | 245/1276 | Accepted locally |
+| 2 | 20 | 333 | 40/99 | 578/1276 | Ready |
 | 3 | 20 | 258 | 60/99 | 836/1276 | Pending |
 | 4 | 13 | 161 | 73/99 | 997/1276 | Pending |
 | 5 | 15 | 156 | 88/99 | 1153/1276 | Pending |
