@@ -1,0 +1,127 @@
+# C5P-B3-D — Targeted power extension compatibility gate
+
+2026-12-01: Developer confirmed C5P-B3-C3 isolated F6 all 10/10 labeled sections passed locally in Godot, expected 1a632a5. B3 isolated implementation CLOSED / ACCEPTED: six unique suites / 59 expected sections (12+8+10+9+10+10). Historical tracked cumulative unique acceptance 88 suites / 1153 expected sections, plus previously separately accepted five supplemental legacy suites / 54 sections. Local HEAD and individual logs not independently inspected. B3-D fresh targeted compatibility PENDING 81 unique suites / 1032 manifest-expected sections in six waves (15/174, 15/246, 15/204, 15/184, 8/87, 13/137). Retain all 61 distinct B2c gate suites / 812, rerun all six B3 isolated suites / 59, add eight historical C5A suites / 92 and six supplemental legacy suites / 69. New supplemental suites are not yet accepted in this gate; do not add them to historical tracked baseline. B3-D includes all B3 isolated suites; no double counting in combined distinct gate. B3-D not full fresh regression; C5P-C, C5B and Main integration review pending. Expected runtime 1a632a5 plus documentation checkpoints. No gameplay, accepted test, previous manifest or Main changes. Known limitations remain isolated single fleet, in-memory history, no save/load, general route avoidance, alternate/destroyed hub recovery, exhaustive transaction fault injection or interactive integration. [B3-D compatibility manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_B3D_COMPATIBILITY.md).
+
+## Verification procedure
+
+Pull feature/e3d5c6f-stage-a-role-contracts; expected runtime 1a632a5 plus documentation checkpoints. Run each exact F6 scene, wait for final summary and frame-based recovery, stop on any parser/assertion failure and report scene, section and output. Fresh compatibility progress: 0/81 suites and 0/1032 expected sections accepted locally. Prior local passes do not count as fresh. Any runtime changes require review of impacted reruns; do not silently mix revisions.
+
+Counts are manifest-expected reported sections/check groups, not individual assertions. For factory_grid_all_buildings_test count five building-type PASS groups (52 rotated port lanes are subchecks); all_building_blueprint_activation_e3c3b_test counts 16 activated connections, as its final summary and total_ports assertion specify, not every diagnostic PASS line. These two heterogeneous counts are reported as expected sections for consistency with the gate, not equivalent atomic assertions.
+
+| Wave | Suites | Expected sections | Cumulative suites | Cumulative sections | Status |
+|---|---:|---:|---:|---:|---|
+| 1 | 15 | 174 | 15/81 | 174/1032 | Ready |
+| 2 | 15 | 246 | 30/81 | 420/1032 | Pending |
+| 3 | 15 | 204 | 45/81 | 624/1032 | Pending |
+| 4 | 15 | 184 | 60/81 | 808/1032 | Pending |
+| 5 | 8 | 87 | 68/81 | 895/1032 | Pending |
+| 6 | 13 | 137 | 81/81 | 1032/1032 | Pending |
+
+## Wave 1 — 15 suites / 174 expected sections
+
+- `res://tests/bounded_power_extension_placement_e3d5c6f_c5p_b3a_test.tscn` — 12
+- `res://tests/power_extension_logistics_e3d5c6f_c5p_b3b1_test.tscn` — 8
+- `res://tests/power_extension_builder_e3d5c6f_c5p_b3b2_test.tscn` — 10
+- `res://tests/power_extension_completion_e3d5c6f_c5p_b3c1_test.tscn` — 9
+- `res://tests/power_extension_cancel_recovery_e3d5c6f_c5p_b3c2_test.tscn` — 10
+- `res://tests/power_extension_sequential_e3d5c6f_c5p_b3c3_test.tscn` — 10
+- `res://tests/construction_power_coverage_e3d5c3a_test.tscn` — 16
+- `res://tests/completed_power_structures_e3d5c3b1_test.tscn` — 16
+- `res://tests/playable_direct_build_authorization_e3d5c6b_test.tscn` — 11
+- `res://tests/playable_direct_build_authorization_e3d5c6b_stage_b_test.tscn` — 14
+- `res://tests/factory_grid_alignment_test.tscn` — 9
+- `res://tests/factory_grid_all_buildings_test.tscn` — 5
+- `res://tests/building_construction_duration_test.tscn` — 12
+- `res://tests/main_hub_starter_inventory_e3d5c3c2_test.tscn` — 16
+- `res://tests/all_building_blueprint_activation_e3c3b_test.tscn` — 16
+
+## Wave 2 — 15 suites / 246 expected sections
+
+- `res://tests/blueprint_construction_material_escrow_e3d5c2a_test.tscn` — 16
+- `res://tests/playable_construction_drone_e3d5c5x2_test.tscn` — 11
+- `res://tests/drone_storage_discovery_e3d5c5x3_test.tscn` — 12
+- `res://tests/drone_supplier_reservations_e3d5c5x4a_test.tscn` — 12
+- `res://tests/drone_return_reservations_e3d5c5x4b_test.tscn` — 14
+- `res://tests/prototype_construction_worker_drone_e3d5c4u_test.tscn` — 16
+- `res://tests/prototype_drone_worker_readiness_e3d5c4v_test.tscn` — 21
+- `res://tests/prototype_construction_drone_fleet_e3d5c4w_test.tscn` — 21
+- `res://tests/prototype_drone_battery_dock_e3d5c4x_test.tscn` — 20
+- `res://tests/prototype_construction_drone_reuse_e3d5c4y_test.tscn` — 20
+- `res://tests/prototype_construction_drone_tick_e3d5c4z_test.tscn` — 20
+- `res://tests/sandbox_construction_drone_bridge_e3d5c5a_test.tscn` — 20
+- `res://tests/drone_physical_pickup_e3d5c5x5a_test.tscn` — 12
+- `res://tests/blueprint_owned_readiness_e3d5c4r_test.tscn` — 18
+- `res://tests/drone_physical_delivery_e3d5c5x5b_test.tscn` — 13
+
+## Wave 3 — 15 suites / 204 expected sections
+
+- `res://tests/construction_readiness_coordinator_e3d5c3c1_test.tscn` — 18
+- `res://tests/drone_delivered_worker_e3d5c5x5c_test.tscn` — 16
+- `res://tests/drone_cancelled_cargo_recovery_e3d5c5x6_test.tscn` — 13
+- `res://tests/finite_construction_power_e3d5c3b2_test.tscn` — 18
+- `res://tests/drone_finite_hub_charging_e3d5c5x7a_test.tscn` — 13
+- `res://tests/drone_cargo_worker_reuse_e3d5c5x7b_test.tscn` — 16
+- `res://tests/drone_pre_pickup_cancellation_e3d5c5x7c1_test.tscn` — 12
+- `res://tests/drone_post_delivery_cancellation_e3d5c5x7c2_test.tscn` — 13
+- `res://tests/drone_lost_site_recovery_e3d5c5x7c3_test.tscn` — 14
+- `res://tests/drone_automatic_dispatch_e3d5c5x8a_test.tscn` — 14
+- `res://tests/drone_automatic_lifecycle_e3d5c5x8b_test.tscn` — 15
+- `res://tests/playable_automatic_construction_drone_stage_a_test.tscn` — 8
+- `res://tests/playable_automatic_construction_drone_stage_b_test.tscn` — 8
+- `res://tests/playable_automatic_construction_drone_stage_c_test.tscn` — 13
+- `res://tests/cancelled_site_custody_e3d5c6c_stage_a_test.tscn` — 13
+
+## Wave 4 — 15 suites / 184 expected sections
+
+- `res://tests/cancelled_site_physical_recovery_e3d5c6c_stage_b_test.tscn` — 13
+- `res://tests/playable_cancelled_site_recovery_e3d5c6c_stage_c_test.tscn` — 14
+- `res://tests/playable_unified_construction_e3d5c6d_stage_a_test.tscn` — 16
+- `res://tests/playable_drone_power_interruption_e3d5c6e_stage_a_test.tscn` — 14
+- `res://tests/specialized_drone_role_guards_e3d5c6f_stage_a_test.tscn` — 6
+- `res://tests/specialized_drone_handoff_e3d5c6f_stage_a_test.tscn` — 7
+- `res://tests/specialized_drone_single_owner_e3d5c6f_b1_test.tscn` — 9
+- `res://tests/specialized_drone_logistics_e3d5c6f_b2_test.tscn` — 9
+- `res://tests/specialized_drone_builder_e3d5c6f_b3_test.tscn` — 12
+- `res://tests/specialized_drone_pre_pickup_cancel_e3d5c6f_c1_test.tscn` — 12
+- `res://tests/specialized_drone_loaded_cancel_e3d5c6f_c2_test.tscn` — 16
+- `res://tests/specialized_drone_staging_recovery_e3d5c6f_c3_test.tscn` — 18
+- `res://tests/specialized_drone_builder_blackout_e3d5c6f_c4a_test.tscn` — 14
+- `res://tests/specialized_drone_builder_cancel_e3d5c6f_c4b_test.tscn` — 14
+- `res://tests/specialized_drone_battery_independent_e3d5c6f_c5p_b1_test.tscn` — 10
+
+## Wave 5 — 8 suites / 87 expected sections
+
+- `res://tests/specialized_drone_power_authorization_e3d5c6f_c5p_b2a_test.tscn` — 11
+- `res://tests/specialized_drone_empty_suspension_e3d5c6f_c5p_b2b1_test.tscn` — 12
+- `res://tests/specialized_drone_loaded_suspension_e3d5c6f_c5p_b2b2_test.tscn` — 15
+- `res://tests/specialized_drone_staged_custody_e3d5c6f_c5p_b2b3a_test.tscn` — 13
+- `res://tests/specialized_drone_powered_handoff_e3d5c6f_c5p_b2b3b_test.tscn` — 11
+- `res://tests/specialized_drone_construction_power_e3d5c6f_c5p_b2c_foundation_test.tscn` — 7
+- `res://tests/specialized_drone_construction_power_e3d5c6f_c5p_b2c_runtime_test.tscn` — 10
+- `res://tests/specialized_drone_construction_power_e3d5c6f_c5p_b2c_edge_test.tscn` — 8
+
+## Wave 6 — 13 suites / 137 expected sections
+
+- `res://tests/construction_job_test.tscn` — 14
+- `res://tests/construction_lifecycle_test.tscn` — 6
+- `res://tests/construction_site_test.tscn` — 4
+- `res://tests/universal_construction_site_test.tscn` — 15
+- `res://tests/blueprint_construction_slots_e3d5b_test.tscn` — 15
+- `res://tests/blueprint_construction_readiness_e3d5c1_test.tscn` — 15
+- `res://tests/playable_construction_logistics_e3d5c5w_test.tscn` — 13
+- `res://tests/playable_construction_power_e3d5c5x1_test.tscn` — 9
+- `res://tests/playable_construction_building_expansion_e3d5c6a_test.tscn` — 8
+- `res://tests/playable_construction_building_expansion_e3d5c6a_stage_b_test.tscn` — 12
+- `res://tests/playable_construction_building_expansion_e3d5c6a_stage_c_test.tscn` — 11
+- `res://tests/inventory_trasnfer_test.tscn` — 4
+- `res://tests/building_health_integration_test.tscn` — 11
+
+## Count provenance and scope
+
+- All 81 distinct paths verified present in tree c0976d075e31fbed8387c12300b64e20782d6e02 at 1a632a50c656864aa27fc87ab679213b18a12b66.
+- 61 / 812 from [accepted B2c compatibility manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_B2C_COMPATIBILITY.md), including separately accepted edge fixture.
+- Six B3 fixtures / 59 from their locally accepted isolated section counts; rerun all under the latest runtime to verify default-off earlier modes and C3 provenance.
+- Eight additional historical C5A suites / 92 from [C5A verification plan](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5_PLAN.md): rooted coverage, completed power structures, two direct-build suites, three building-expansion suites and inventory transfer.
+- Six supplemental suites / 69 checked against test source PASS groups or final summary: factory grid alignment 9, all buildings 5, construction duration 12, hub starter inventory 16, blueprint activation 16 connections, building health integration 11. These are outside the tracked C5A manifest; not new historical tracked acceptance.
+- On final acceptance, combined distinct gate remains 81 / 1032, since all six isolated B3 fixtures are included in the fresh denominator. No duplicate additions. Historical tracked 88 / 1153 stays distinct; previous supplemental 5 / 54 plus new supplemental 6 / 69 = 11 / 123 only upon fresh acceptance of their suites. Full C5P-C regression remains separate.
+- Wave 1 prioritizes new B3 behavior and foundational power/placement/direct-build/activation tests; Waves 2–5 preserve prior B2c wave grouping (edge appended to Wave 5); Wave 6 retains previous final B2c wave and added expansion, inventory and health suites.
