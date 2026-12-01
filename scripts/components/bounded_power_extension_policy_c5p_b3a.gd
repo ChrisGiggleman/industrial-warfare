@@ -1,0 +1,250 @@
+extends Node
+class_name BoundedPowerExtensionPolicyC5PB3A
+
+# B3-A: physical placement authorization only. No job, allocation, inventory,
+# worker, network mutation, or new power source. Never installed in Main.
+const SCOPE := "res://scenes/core/isolated_power_extension_c5p_b3.tscn"
+const HUB_SCENE := preload("res://scenes/buildings/prototype_main_hub.tscn")
+const POLE_SCENE := preload("res://scenes/buildings/prototype_power_pole.tscn")
+const POLE := preload("res://data/buildings/prototype_power_pole.tres")
+const INGOT := preload("res://data/items/test_ingot.tres")
+const LINK_EPSILON: float = 0.0001
+const PLACEMENT_INSET: float = 0.02
+const BLOCKER_MASK: int = 4
+
+@export var enable_bounded_power_extensions: bool = false
+var _latched: bool = false
+var _owner: WeakRef
+var _scope: WeakRef
+var _network: WeakRef
+var _hub: WeakRef
+var _hub_node: WeakRef
+var _hub_health: WeakRef
+var _scope_transform: Transform3D
+var _hub_transform: Transform3D
+var _hub_node_transform: Transform3D
+var _candidate_range: float = 0.0
+var _candidate_offset: Vector3 = Vector3.ZERO
+var _ticket: RefCounted
+var _pin: Dictionary = {}
+
+func _live(value: Variant) -> bool:
+	return is_instance_valid(value) and value is Node and value.is_inside_tree() and not value.is_queued_for_deletion()
+
+func _exact_scope(scope: Node3D) -> bool:
+	return _live(self) and _live(scope) and scope.scene_file_path == SCOPE and get_parent() == scope and scope.get_node_or_null("ExtensionPolicy") == self
+
+func _canonical(definition: BuildingDefinition) -> bool:
+	return is_instance_valid(definition) and definition == POLE and definition.building_scene == POLE_SCENE and definition.building_id == &"prototype_power_pole" and definition.footprint_tiles == Vector2i.ONE and definition.construction_seconds == 6.0 and ConstructionMaterialBill.get_costs(definition) == {INGOT: 2}
+
+func _registered_once(network: ConstructionPowerCoverageNetwork, node: ConstructionPowerNetworkNode) -> bool:
+	if not _live(network) or not _live(node):
+		return false
+	var count: int = 0
+	for entry: WeakRef in network._nodes:
+		if entry.get_ref() == node:
+			count += 1
+	return count == 1
+
+# Only completed scene instances directly in the isolated scope qualify.
+# A raw network node, preview, nested prototype, or foreign hub cannot anchor.
+# Electrical service/online flags are deliberately NOT physical proof.
+func _physical_node(scope: Node3D, hub: PrototypePowerStructure, network: ConstructionPowerCoverageNetwork, node: ConstructionPowerNetworkNode) -> bool:
+	if not _registered_once(network, node):
+		return false
+	var structure := node.get_parent() as PrototypePowerStructure
+	if not _live(structure) or structure.get_parent() != scope or structure.is_in_group("construction_preview") or structure.get_power_node() != node or not structure.global_transform.is_finite() or not node.global_transform.is_finite():
+		return false
+	if not is_finite(node.link_range) or node.link_range <= 0.0 or not is_finite(node.coverage_radius) or node.coverage_radius <= 0.0:
+		return false
+	var health: BuildingHealthComponent = structure.get_health()
+	if not _live(health) or health.get_parent() != structure or not health.is_intact():
+		return false
+	if structure == hub:
+		return structure.scene_file_path == HUB_SCENE.resource_path and structure.rated_generation > 0
+	return structure.scene_file_path == POLE_SCENE.resource_path and structure.rated_generation == 0
+
+func configure(owner: Node, hub: PrototypePowerStructure, network: ConstructionPowerCoverageNetwork) -> bool:
+	if _latched or not enable_bounded_power_extensions:
+		return false
+	var scope := get_parent() as Node3D
+	if not _exact_scope(scope) or not _live(owner) or owner != scope.get_node_or_null("ExtensionOwner") or owner.get_parent() != scope or not _live(hub) or hub != scope.get_node_or_null("MainHub") or hub.get_parent() != scope or not _live(network) or network != scope.get_node_or_null("PowerNetwork") or network.get_parent() != scope:
+		return false
+	if not scope.global_transform.is_finite() or not _canonical(POLE) or not _physical_node(scope, hub, network, hub.get_power_node()):
+		return false
+	# Read the actual canonical endpoint configuration without entering the
+	# prototype into the world, registering a node or running its _ready.
+	var prototype := POLE_SCENE.instantiate() as PrototypePowerStructure
+	if prototype == null:
+		return false
+	var candidate: ConstructionPowerNetworkNode = prototype.get_power_node()
+	var valid: bool = is_instance_valid(candidate) and is_finite(candidate.link_range) and candidate.link_range > 0.0 and candidate.position.is_finite() and prototype.rated_generation == 0
+	if valid:
+		_candidate_range = candidate.link_range
+		_candidate_offset = candidate.position
+	prototype.free()
+	if not valid:
+		return false
+	_owner = weakref(owner)
+	_scope = weakref(scope)
+	_network = weakref(network)
+	_hub = weakref(hub)
+	_hub_node = weakref(hub.get_power_node())
+	_hub_health = weakref(hub.get_health())
+	_scope_transform = scope.global_transform
+	_hub_transform = hub.global_transform
+	_hub_node_transform = hub.get_power_node().global_transform
+	_latched = true
+	return true
+
+func is_latched() -> bool:
+	return _latched
+
+func _root_valid(owner: Node) -> bool:
+	if not _latched or not _live(owner) or _owner.get_ref() != owner:
+		return false
+	var scope := _scope.get_ref() as Node3D
+	var hub := _hub.get_ref() as PrototypePowerStructure
+	var network := _network.get_ref() as ConstructionPowerCoverageNetwork
+	var node := _hub_node.get_ref() as ConstructionPowerNetworkNode
+	if not _exact_scope(scope) or owner != scope.get_node_or_null("ExtensionOwner") or owner.get_parent() != scope or not scope.global_transform.is_equal_approx(_scope_transform) or not _live(hub) or hub != scope.get_node_or_null("MainHub") or not _live(network) or network != scope.get_node_or_null("PowerNetwork") or network.get_parent() != scope:
+		return false
+	return _physical_node(scope, hub, network, node) and hub.get_power_node() == node and hub.get_health() == _hub_health.get_ref() and hub.global_transform.is_equal_approx(_hub_transform) and node.global_transform.is_equal_approx(_hub_node_transform)
+
+func _distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+func _edge_once(network: ConstructionPowerCoverageNetwork, a: ConstructionPowerNetworkNode, b: ConstructionPowerNetworkNode) -> bool:
+	var count: int = 0
+	for edge: Dictionary in network._edges:
+		var left: Variant = edge["a"].get_ref()
+		var right: Variant = edge["b"].get_ref()
+		if (left == a and right == b) or (left == b and right == a):
+			count += 1
+	return count == 1
+
+# Independent physical root traversal, never a replacement for the existing
+# energized or operational component queries. No inferred links from overlap.
+func _rooted_nodes(owner: Node) -> Array[ConstructionPowerNetworkNode]:
+	var result: Array[ConstructionPowerNetworkNode] = []
+	if not _root_valid(owner):
+		return result
+	var scope := _scope.get_ref() as Node3D
+	var hub := _hub.get_ref() as PrototypePowerStructure
+	var network := _network.get_ref() as ConstructionPowerCoverageNetwork
+	var root := _hub_node.get_ref() as ConstructionPowerNetworkNode
+	var pending: Array[ConstructionPowerNetworkNode] = [root]
+	while not pending.is_empty():
+		var current: ConstructionPowerNetworkNode = pending.pop_front()
+		if result.has(current) or not _physical_node(scope, hub, network, current):
+			continue
+		result.append(current)
+		for edge: Dictionary in network._edges:
+			var left := edge["a"].get_ref() as ConstructionPowerNetworkNode
+			var right := edge["b"].get_ref() as ConstructionPowerNetworkNode
+			var next: ConstructionPowerNetworkNode = null
+			if left == current:
+				next = right
+			elif right == current:
+				next = left
+			if next == null or next == current or result.has(next) or pending.has(next) or not _physical_node(scope, hub, network, next):
+				continue
+			if not _edge_once(network, current, next):
+				continue
+			if _distance(current.global_position, next.global_position) <= minf(current.link_range, next.link_range) + LINK_EPSILON:
+				pending.append(next)
+	return result
+
+func _turns(placement: Transform3D) -> int:
+	if not placement.is_finite():
+		return -1
+	for turns: int in range(4):
+		if placement.basis.is_equal_approx(Basis(Vector3.UP, float(turns) * PI / 2.0)):
+			return turns
+	return -1
+
+# Mirrors WorldInteraction._blueprint_placement_clear's existing grid,
+# reserved-footprint and layer-3 physics blocker checks. No caller-supplied
+# "clear" boolean. B3-A creates no site, so no self-exclusion is allowed.
+func _placement_reason(scope: Node3D, definition: BuildingDefinition, placement: Transform3D) -> StringName:
+	var turns: int = _turns(placement)
+	if turns < 0 or absf(placement.origin.y - scope.global_position.y) > PLACEMENT_INSET:
+		return &"invalid_geometry"
+	var footprint: Vector2i = FactoryGrid.rotated_footprint(definition.footprint_tiles, turns)
+	var origin: Vector3 = FactoryGrid.snap_building_origin(placement.origin, footprint)
+	if _distance(origin, placement.origin) > PLACEMENT_INSET:
+		return &"off_grid"
+	for candidate: Node in get_tree().get_nodes_in_group("construction_sites"):
+		var site := candidate as ConstructionSite
+		if not _live(site) or not scope.is_ancestor_of(site):
+			continue
+		var other_turns: int = _turns(site.global_transform)
+		if other_turns < 0 or site.footprint.x <= 0 or site.footprint.y <= 0:
+			return &"invalid_occupied_geometry"
+		var other: Vector2i = FactoryGrid.rotated_footprint(site.footprint, other_turns)
+		if absf(site.global_position.x - placement.origin.x) < float(other.x + footprint.x) * 0.5 - PLACEMENT_INSET and absf(site.global_position.z - placement.origin.z) < float(other.y + footprint.y) * 0.5 - PLACEMENT_INSET:
+			return &"occupied_site"
+	var world: World3D = scope.get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return &"physics_unavailable"
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(float(footprint.x) - 0.04, 0.56, float(footprint.y) - 0.04)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, placement.origin + Vector3.UP * 0.3)
+	query.collision_mask = BLOCKER_MASK
+	if not world.direct_space_state.intersect_shape(query, 1).is_empty():
+		return &"occupied_body"
+	return &"clear"
+
+func _rejected(reason: StringName) -> Dictionary:
+	return {"allowed": false, "reason": reason, "anchor": null}
+
+func _anchor_reaches(node: ConstructionPowerNetworkNode, placement: Transform3D) -> bool:
+	return _distance(node.global_position, placement * _candidate_offset) <= minf(node.link_range, _candidate_range) + LINK_EPSILON
+
+# Preview is read-only and confers no job or work permission. Stable
+# tie-break by the existing instance identity, independent of edge order.
+func preview(owner: Node, definition: BuildingDefinition, placement: Transform3D) -> Dictionary:
+	if not _root_valid(owner):
+		return _rejected(&"invalid_authority")
+	if not _canonical(definition):
+		return _rejected(&"ineligible_definition")
+	var reason: StringName = _placement_reason(_scope.get_ref() as Node3D, definition, placement)
+	if reason != &"clear":
+		return _rejected(reason)
+	var best: ConstructionPowerNetworkNode = null
+	var best_distance: float = INF
+	for node: ConstructionPowerNetworkNode in _rooted_nodes(owner):
+		if not _anchor_reaches(node, placement):
+			continue
+		var distance: float = _distance(node.global_position, placement * _candidate_offset)
+		if best == null or distance < best_distance - LINK_EPSILON or (absf(distance - best_distance) <= LINK_EPSILON and node.get_instance_id() < best.get_instance_id()):
+			best = node
+			best_distance = distance
+	if best == null:
+		return _rejected(&"no_rooted_anchor")
+	return {"allowed": true, "reason": &"eligible_extension", "anchor": best.get_parent(), "node": best, "distance": best_distance, "limit": minf(best.link_range, _candidate_range)}
+
+# Single placement admission only; no blueprint creation, job configuration,
+# or reusable exemption. Later B3 stages must explicitly consume this proof.
+func admit(owner: Node, definition: BuildingDefinition, placement: Transform3D) -> RefCounted:
+	if _ticket != null:
+		return null
+	var observation: Dictionary = preview(owner, definition, placement)
+	if not bool(observation["allowed"]):
+		return null
+	var anchor: PrototypePowerStructure = observation["anchor"]
+	var node: ConstructionPowerNetworkNode = observation["node"]
+	_ticket = RefCounted.new()
+	_pin = {"definition": definition, "placement": placement, "anchor": weakref(anchor), "node": weakref(node), "health": weakref(anchor.get_health()), "anchor_transform": anchor.global_transform, "node_transform": node.global_transform}
+	return _ticket
+
+func revalidate(owner: Node, ticket: RefCounted, definition: BuildingDefinition, placement: Transform3D) -> bool:
+	if ticket == null or ticket != _ticket or _pin.is_empty() or not _root_valid(owner) or not _canonical(definition) or definition != _pin["definition"] or not placement.is_finite() or placement != _pin["placement"]:
+		return false
+	var anchor := _pin["anchor"].get_ref() as PrototypePowerStructure
+	var node := _pin["node"].get_ref() as ConstructionPowerNetworkNode
+	if not _live(anchor) or not _live(node) or anchor.get_power_node() != node or anchor.get_health() != _pin["health"].get_ref() or not anchor.global_transform.is_equal_approx(_pin["anchor_transform"]) or not node.global_transform.is_equal_approx(_pin["node_transform"]):
+		return false
+	return _rooted_nodes(owner).has(node) and _anchor_reaches(node, placement) and _placement_reason(_scope.get_ref() as Node3D, definition, placement) == &"clear"
