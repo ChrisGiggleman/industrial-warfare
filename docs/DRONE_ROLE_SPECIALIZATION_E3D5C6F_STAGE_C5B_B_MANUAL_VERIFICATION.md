@@ -1,5 +1,7 @@
 # C5B-B — Interactive bounded power extension manual verification
 
+2026-12-02: Developer confirmed C5B-B preliminary interactive manual verification all 12/12 groups M01–M12 and required subtrials passed locally in Godot. PRELIMINARY MANUAL ACCEPTED separately; expected pulled checkpoint 92ffac1 (runtime/smoke unchanged from 4cacda8), actual local HEAD, raw logs and screenshots not independently supplied or inspected. C5B-A manual 12/12 remains separately accepted; combined preliminary manual 24 groups, not automated counts. C5P-C fresh regression 99/1276 closed, A isolated 1/14 and B isolated 1/14 separately accepted; combined distinct automated inventory remains 101/1304, not a fresh 101-suite regression. C5B-C targeted compatibility proposal/manifest prepared, NOT RUN and awaiting explicit approval: 62 unique suites / 765 expected sections across four waves (15/189, 15/156, 16/217, 16/203), including both smokes 2/28 and 60/737 selected from accepted 99-suite CSV; 39/539 omitted from fresh targeted rerun but retained as accepted historical coverage. Actual diff confirms only eight new A/B runtime/test files, no shared runtime or existing tests changed. Final combined manual proposal: rerun both 12-group checklists with required subtrials after compatibility and one separate cross-scenario isolation launch trial I01; no new automated count. Fresh progress 0/62 and 0/765. [C5B-C proposal and manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_C_COMPATIBILITY.md); [new CSV](../tools/specialized_drones_e3d5c6f_c5b_c_targeted_compatibility.csv). Main remains 7763828; no gameplay, previous test/CSV/manifest, project default or A checklist edits. C5B-D read-only readiness review and Main integration remain separately gated; repair and demolition excluded.
+
 2026-12-02: Developer confirmed all 14/14 labeled isolated smoke sections A–N passed locally in Godot. Expected pulled feature checkpoint bf54f0fd026395b60332e92c31765251ba720af3 (runtime/smoke checkpoint 4cacda8817e72a1d7244e3ee1f40298dac481f1d); actual local HEAD, raw logs and screenshots were not independently supplied or inspected. This checklist is prepared, NOT RUN. C5B-A manual 12/12 remains separately accepted. No change to accepted regression manifests or gameplay.
 
 ## Launch and evidence
@@ -12,22 +14,22 @@
 - At first-mission recovery_deposit (stock 8, cargo 2, historical consumed 0) driver auto-pauses; for normal cancellation resume/step to recovered without blocking. For capacity test M10 keep paused and use Block recovery at 8, Step, Restore capacity to 10, Step. At built_wait_link the driver also auto-pauses; restore service then Step/Resume. Generator-off alone does not disable operational endpoints; no ordinary Press parking rules should be imposed on extension construction.
 - Record screenshots/observations of key phases, real drone markers, actual relay/links and HUD. If failure, capture actual HEAD, scenario/subtrial, phase, action, fault/diagnostic, Sync, candidate and rejection, job/progress, stock/capacity/reserved, cargo/staged/held/committed/historical, workers, nodes/edges/energized, provenance and Godot Output/Debugger before discarding or restarting. No deliberate debugger tampering or foreign anchor injection in manual UI; covered by existing smoke/regression where applicable.
 
-## Manual scenarios (12 groups, all pending)
+## Manual scenarios (12/12 groups accepted locally)
 
 | ID | Scenario | Status |
 |---|---|---|
-| M01 | Initial presentation, actual placement preview and control gating | Pending |
-| M02 | Pause/step, physical delivery, escrow and normal completion | Pending |
-| M03 | Service-disabled construction and deferred linking | Pending |
-| M04 | Generator-only outage and existing physical link | Pending |
-| M05 | Sequential x6/14/22 chain, third cancellation and retry | Pending |
-| M06 | Eligible placement with insufficient inventory | Pending |
-| M07 | Pre-pickup cancellation and settled retirement | Pending |
-| M08 | Loaded cargo cancellation during outage | Pending |
-| M09 | Staged and sealed cancellation (two fresh subtrials) | Pending |
-| M10 | Blocked final deposit and restored capacity | Pending |
-| M11 | Builder cancellation with partial progress and physical return | Pending |
-| M12 | Explicit discard confirmation and fresh isolated relaunch | Pending |
+| M01 | Initial presentation, actual placement preview and control gating | Accepted locally |
+| M02 | Pause/step, physical delivery, escrow and normal completion | Accepted locally |
+| M03 | Service-disabled construction and deferred linking | Accepted locally |
+| M04 | Generator-only outage and existing physical link | Accepted locally |
+| M05 | Sequential x6/14/22 chain, third cancellation and retry | Accepted locally |
+| M06 | Eligible placement with insufficient inventory | Accepted locally |
+| M07 | Pre-pickup cancellation and settled retirement | Accepted locally |
+| M08 | Loaded cargo cancellation during outage | Accepted locally |
+| M09 | Staged and sealed cancellation (two fresh subtrials) | Accepted locally |
+| M10 | Blocked final deposit and restored capacity | Accepted locally |
+| M11 | Builder cancellation with partial progress and physical return | Accepted locally |
+| M12 | Explicit discard confirmation and fresh isolated relaunch | Accepted locally |
 
 ### M01 — Initial presentation, actual preview and control gating
 Fresh F6. Observe actual hub at x0, non-colliding ground/ticks, fixed camera, blue logistics and orange builder markers at separate berths, readable scrollable HUD and usable controls. Idle, Sync true, stock 10/10, reservation/cargo/staged/held/committed/historical/workers 0, both at berth, generator/service true, nodes/edges/energized 1/0/1, provenance 0. Cancel/Next/Step/Resume/Block/Restore disabled. Select x0: occupied_body, red, Build disabled. x6: eligible, hub anchor, distance 6/8, green, dashed proposed link only; x8 eligible at 8/8; x9 and x14 rejected no_rooted_anchor. Verify no node/link/stock change from preview. Check spinbox and shortcut buttons, zoom/readability by inspection (no new camera controls expected). Any overlap/occlusion or unresponsive control is a manual defect.
@@ -68,4 +70,4 @@ Fresh, build x6 and pick up two ingots, pause while loaded (stock 8, cargo 2). C
 
 ## Acceptance and next boundary
 
-All 12 groups and all stated required subtrials must pass locally. Record actual commit, deviations and any evidence. Smoke acceptance is separate: C5P-C 99 suites / 1276 expected sections + C5B-A 1/14 + C5B-B 1/14 = 101 distinct accepted automated suites / 1304 expected sections; not a fresh 101-suite regression. C5B-A 12 manual groups accepted separately; B manual remains pending until developer reports. After manual acceptance, prepare a scoped C5B-C combined compatibility proposal/manifest for review; do not implement C5B-C or change Main, shared gameplay, accepted tests, repair or demolition in this checklist.
+All 12 groups and all stated required subtrials must pass locally. Record actual commit, deviations and any evidence. Smoke acceptance is separate: C5P-C 99 suites / 1276 expected sections + C5B-A 1/14 + C5B-B 1/14 = 101 distinct accepted automated suites / 1304 expected sections; not a fresh 101-suite regression. C5B-A 12 manual groups accepted separately; B preliminary manual now accepted 12/12 including required subtrials. C5B-C combined compatibility proposal/manifest prepared for review; final combined manual gate remains pending; do not implement C5B-C or change Main, shared gameplay, accepted tests, repair or demolition in this checklist.
