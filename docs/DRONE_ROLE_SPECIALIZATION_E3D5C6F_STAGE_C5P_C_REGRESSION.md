@@ -1,5 +1,7 @@
 # C5P-C — Full fresh regression verification
 
+2026-12-01: Developer confirmed C5P-C full fresh regression Wave 4 all 13/13 F6 scenes passed locally in Godot against 161 manifest-expected sections. Waves 1–4 now accepted: fresh C5P-C progress 73/99 suites and 997/1276 expected sections, completing the original C5A inventory within the new fresh gate. Expected runtime 1a632a5 plus documentation checkpoints; Wave 4 checkpoint 0c3cf5d; local HEAD and individual logs not independently inspected, and no assistant Godot execution performed. Historical tracked acceptance remains 88 suites / 1153 expected sections; supplemental legacy acceptance remains 11 suites / 123 expected sections separately. C5P-B3-D remains CLOSED / ACCEPTED at 81/1032, not counted again as fresh C5P-C verification. Wave 5 ready: 15 suites / 156 expected sections covering newer C5P implementation; on successful local verification and acceptance cumulative 88/99 and 1153/1276. Final Wave 6 pending (11/123 supplemental). No gameplay, existing tests, manifest inventory, prior regression records or Main changes in this acceptance. No repair or demolition implementation. C5B interactive specialized drone sandbox and Main integration readiness review remain gated. [C5P-C full fresh regression manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_C_REGRESSION.md).
+
 2026-12-01: Developer confirmed C5P-C full fresh regression Wave 3 all 20/20 F6 scenes passed locally in Godot against 258 manifest-expected sections. Waves 1–3 now accepted: fresh C5P-C progress 60/99 suites and 836/1276 expected sections. Expected runtime 1a632a5 plus documentation checkpoints; Wave 3 checkpoint ea0a61a; local HEAD and individual logs not independently inspected, and no assistant Godot execution performed. Historical tracked acceptance remains 88 suites / 1153 expected sections; supplemental legacy acceptance remains 11 suites / 123 expected sections separately. C5P-B3-D remains CLOSED / ACCEPTED at 81/1032, not counted again as fresh C5P-C verification. Wave 4 ready: 13 suites / 161 expected sections; on successful local verification and acceptance cumulative 73/99 and 997/1276, completing the original C5A inventory within the new fresh gate. Waves 5–6 pending (15/156, 11/123). No gameplay, existing tests, manifest inventory, prior regression records or Main changes in this acceptance. No repair or demolition implementation. C5B interactive specialized drone sandbox and Main integration readiness review remain gated. [C5P-C full fresh regression manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_C_REGRESSION.md).
 
 2026-12-01: Developer confirmed C5P-C full fresh regression Wave 2 all 20/20 F6 scenes passed locally in Godot against 333 manifest-expected sections. Waves 1–2 now accepted: fresh C5P-C progress 40/99 suites and 578/1276 expected sections. Expected runtime 1a632a5 plus documentation checkpoints; Wave 2 checkpoint 0ababda; local HEAD and individual logs not independently inspected, and no assistant Godot execution performed. Historical tracked acceptance remains 88 suites / 1153 expected sections; supplemental legacy acceptance remains 11 suites / 123 expected sections separately. C5P-B3-D remains CLOSED / ACCEPTED at 81/1032, not counted again as fresh C5P-C verification. Wave 3 ready: 20 suites / 258 expected sections; on successful local verification and acceptance cumulative 60/99 and 836/1276. Waves 4–6 pending (13/161, 15/156, 11/123). No gameplay, existing tests, manifest inventory, prior regression records or Main changes in this acceptance. No repair or demolition implementation. C5B interactive specialized drone sandbox and Main integration readiness review remain gated. [C5P-C full fresh regression manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5P_C_REGRESSION.md).
@@ -24,15 +26,15 @@ This gate covers the entire accepted tracked and supplemental regression invento
 
 Pull feature/e3d5c6f-stage-a-role-contracts, confirm the documentation checkpoint and runtime lineage 1a632a5, and run each scene with F6 in Godot 4.6.2 Stable. Wait for the final summary and frame-based recovery. Stop on any parser, runtime or assertion failure; report exact scene, failed section, output and local HEAD. Record developer-local results wave by wave. Do not silently mix runtime revisions; any changes require review and rerun of impacted coverage. No independent assistant Godot execution or inspection of local logs. C5P-C is not complete until all 99/1276 are freshly accepted. C5B interactive/manual gate and Main integration readiness review are separate and pending.
 
-Fresh progress: 60/99 suites and 836/1276 expected sections accepted in C5P-C.
+Fresh progress: 73/99 suites and 997/1276 expected sections accepted in C5P-C.
 
 | Wave | Suites | Expected sections | Cumulative suites | Cumulative sections | Status |
 |---|---:|---:|---:|---:|---|
 | 1 | 20 | 245 | 20/99 | 245/1276 | Accepted locally |
 | 2 | 20 | 333 | 40/99 | 578/1276 | Accepted locally |
 | 3 | 20 | 258 | 60/99 | 836/1276 | Accepted locally |
-| 4 | 13 | 161 | 73/99 | 997/1276 | Ready |
-| 5 | 15 | 156 | 88/99 | 1153/1276 | Pending |
+| 4 | 13 | 161 | 73/99 | 997/1276 | Accepted locally |
+| 5 | 15 | 156 | 88/99 | 1153/1276 | Ready |
 | 6 | 11 | 123 | 99/99 | 1276/1276 | Pending |
 
 ## Wave 1 — 20 suites / 245 expected sections
