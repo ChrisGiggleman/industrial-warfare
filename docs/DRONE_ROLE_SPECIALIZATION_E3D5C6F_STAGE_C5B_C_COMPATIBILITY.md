@@ -1,6 +1,8 @@
 # C5B-C — Combined targeted compatibility and manual acceptance proposal
 
-Status: PROPOSED / NOT RUN / awaiting explicit approval. Review checkpoint 92ffac1a35d9eadfd58c17910ae7fa8adc711aeb; unchanged C5B-A accepted runtime/smoke 96860a9 and C5B-B accepted runtime/smoke 4cacda8817e72a1d7244e3ee1f40298dac481f1d. Developer confirmed both preliminary manual checklists passed locally, 12/12 each including required subtrials. This gate does not create new automated fixtures, combine worlds or change runtime. No new verification claimed.
+2026-12-02: Developer explicitly APPROVED C5B-C only as scoped in DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_C_COMPATIBILITY.md: targeted 62 distinct F6 suites / 765 manifest-expected sections across four waves (15/189, 15/156, 16/217, 16/203), followed by fresh final combined manual verification of both 12-group checklists and required subtrials plus I01 cross-scenario isolation (25 groups). Approved pre-execution checkpoint 571488ac6cf761a270c4873fb38951990a4f8ae2; original runtime/smoke checkpoints 96860a9 (A) and 4cacda8 (B) remain unchanged. Wave 1 READY for developer-local F6 execution, NOT RUN; fresh progress 0/62 suites, 0/765 sections, final manual 0/25. Other waves pending sequential acceptance. Existing C5P-C full fresh regression 99/1276, A and B isolated 1/14 each, combined distinct accepted automated inventory 101/1304, and separately accepted preliminary manual 24/24 preserved; 39/539 omitted from this targeted rerun retain previous acceptance. B3-D 81/1032 overlaps, not additive. Pin actual local HEAD/clean tree, stop between F6 scenes, report failures and exact manifest counts. Intentional smoke N fault warnings require corresponding PASS and final summary; stop on unexpected errors. No code, tests, historical manifests, CSV, Main (7763828) or project-default changes; no new verification claimed, no assistant Godot execution. Stop for separate explicit approval before any shared runtime change, C5B-D or Main integration. [Approved C5B-C manifest](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_C_COMPATIBILITY.md).
+
+Status: APPROVED / NOT RUN / Wave 1 ready. Review checkpoint 92ffac1a35d9eadfd58c17910ae7fa8adc711aeb; unchanged C5B-A accepted runtime/smoke 96860a9 and C5B-B accepted runtime/smoke 4cacda8817e72a1d7244e3ee1f40298dac481f1d. Developer confirmed both preliminary manual checklists passed locally, 12/12 each including required subtrials. This gate does not create new automated fixtures, combine worlds or change runtime. No new verification claimed.
 
 ## Evidence and scope
 
@@ -12,15 +14,15 @@ Status: PROPOSED / NOT RUN / awaiting explicit approval. Review checkpoint 92ffa
 
 ## Proposed fresh targeted manifest
 
-[Machine-readable CSV](../tools/specialized_drones_e3d5c6f_c5b_c_targeted_compatibility.csv) contains 62 unique F6 scenes / 765 expected sections; 60 older suites / 737 plus both new smokes 2/28. Remaining 39 older suites / 539 are not rerun by this targeted gate: their previously accepted results remain valid at unchanged shared runtime. No claim of fresh full 101-suite regression. All scene names are exact accepted CSV names or actual new smoke files; prepend res://tests/ to launch. Original typo inventory_trasnfer_test.tscn preserved. All fresh progress begins 0/62 suites and 0/765 sections, pending approval.
+[Machine-readable CSV](../tools/specialized_drones_e3d5c6f_c5b_c_targeted_compatibility.csv) contains 62 unique F6 scenes / 765 expected sections; 60 older suites / 737 plus both new smokes 2/28. Remaining 39 older suites / 539 are not rerun by this targeted gate: their previously accepted results remain valid at unchanged shared runtime. No claim of fresh full 101-suite regression. All scene names are exact accepted CSV names or actual new smoke files; prepend res://tests/ to launch. Original typo inventory_trasnfer_test.tscn preserved. Fresh progress is 0/62 suites and 0/765 sections; approval recorded, no local runs reported.
 
 | Wave | Focus | Suites | Expected sections | Status |
 |---|---|---:|---:|---|
-| 1 | Both wrapper smokes and specialized ownership/custody | 15 | 189 | Proposed |
-| 2 | C5P power authorization and bounded extension implementation | 15 | 156 | Proposed |
-| 3 | Inventory, logistics, escrow and legacy drone compatibility | 16 | 217 | Proposed |
-| 4 | Power topology, cancellation, construction and grid contracts | 16 | 203 | Proposed |
-| Total | Fresh targeted rerun | 62 | 765 | Proposed |
+| 1 | Both wrapper smokes and specialized ownership/custody | 15 | 189 | Ready / unrun |
+| 2 | C5P power authorization and bounded extension implementation | 15 | 156 | Pending |
+| 3 | Inventory, logistics, escrow and legacy drone compatibility | 16 | 217 | Pending |
+| 4 | Power topology, cancellation, construction and grid contracts | 16 | 203 | Pending |
+| Total | Fresh targeted rerun | 62 | 765 | Approved / unrun |
 
 ### Wave 1 — Both wrapper smokes and specialized ownership/custody
 
@@ -164,4 +166,4 @@ No new gameplay, repair/demolition, generation/resources, concurrent scopes, sha
 
 ## Approval boundary
 
-Approve C5B-C targeted verification only as scoped here: 62 unique suites / 765 expected sections across four waves, followed by the final combined manual gate of 24 checklist groups plus I01. Provide Wave 1 F6 Copy navigator only after approval; keep Main, runtime and all accepted tests unchanged. Do not begin C5B-D or integrate Main.
+Developer explicitly approved C5B-C targeted verification only as scoped here: 62 unique suites / 765 expected sections across four waves, followed by the final combined manual gate of 24 checklist groups plus I01. Wave 1 F6 Copy navigator authorized; keep Main, runtime and all accepted tests unchanged. Do not begin C5B-D or integrate Main.
