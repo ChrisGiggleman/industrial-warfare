@@ -1,6 +1,6 @@
 extends Node3D
 
-# C5B-B opt-in presentation only. The exact original extension owner is the
+# C5B-B opt-in presentation only. The exact original extension extension_owner is the
 # sole authority for site creation, work, completion, recovery and retirement.
 const SCOPE := preload("res://scenes/core/isolated_power_extension_c5p_b3.tscn")
 const POLE := preload("res://data/buildings/prototype_power_pole.tres")
@@ -17,7 +17,7 @@ const RECOVERY_RESULTS = [&"site_exit_wait", &"recovery_started", &"builder_retu
 
 @export var manual_driver: bool = false
 var scope: Node3D
-var owner: PowerExtensionOwnerC5PB3B
+var extension_owner: PowerExtensionOwnerC5PB3B
 var policy: BoundedPowerExtensionPolicyC5PB3A
 var hub: PrototypePowerStructure
 var network: ConstructionPowerCoverageNetwork
@@ -77,7 +77,7 @@ func _stop(reason: String) -> bool:
 func _prepare() -> bool:
 	scope = SCOPE.instantiate() as Node3D
 	add_child(scope)
-	owner = scope.get_node("ExtensionOwner") as PowerExtensionOwnerC5PB3B
+	extension_owner = scope.get_node("ExtensionOwner") as PowerExtensionOwnerC5PB3B
 	policy = scope.get_node("ExtensionPolicy") as BoundedPowerExtensionPolicyC5PB3A
 	hub = scope.get_node("MainHub") as PrototypePowerStructure
 	network = scope.get_node("PowerNetwork") as ConstructionPowerCoverageNetwork
@@ -85,24 +85,24 @@ func _prepare() -> bool:
 	if not network.register_node(hub.get_power_node()):
 		return _stop("Root registration failed")
 	policy.enable_bounded_power_extensions = true
-	if not policy.configure(owner, hub, network):
+	if not policy.configure(extension_owner, hub, network):
 		return _stop("Exact bounded placement policy failed")
 	stock.max_capacity = 10
 	if stock.get_total_amount() != 0 or stock.add_item(INGOT, 10) != 10:
 		return _stop("One-time fixture seed failed")
-	owner.enable_extension_logistics = true
-	owner.enable_extension_construction = true
-	owner.enable_extension_completion = true
-	owner.enable_extension_recovery = true
-	owner.enable_extension_sequential = true
-	if not owner.configure_logistics() or not owner._latched or not owner.construction_latched() or not owner.completion_latched() or not owner.recovery_latched() or not owner.sequential_latched() or not policy.is_latched():
+	extension_owner.enable_extension_logistics = true
+	extension_owner.enable_extension_construction = true
+	extension_owner.enable_extension_completion = true
+	extension_owner.enable_extension_recovery = true
+	extension_owner.enable_extension_sequential = true
+	if not extension_owner.configure_logistics() or not extension_owner._latched or not extension_owner.construction_latched() or not extension_owner.completion_latched() or not extension_owner.recovery_latched() or not extension_owner.sequential_latched() or not policy.is_latched():
 		return _stop("Extension prerequisite latches failed")
-	buffer = owner._buffer
-	logistics = owner._drone
-	builder = owner._builder
-	escrow = owner._escrow
-	scheduler = owner._scheduler
-	_owner_ref = weakref(owner)
+	buffer = extension_owner._buffer
+	logistics = extension_owner._drone
+	builder = extension_owner._builder
+	escrow = extension_owner._escrow
+	scheduler = extension_owner._scheduler
+	_owner_ref = weakref(extension_owner)
 	logistics_marker = _marker(logistics, Color(0.20, 0.62, 1.0), "LOGISTICS")
 	builder_marker = _marker(builder, Color(1.0, 0.50, 0.12), "BUILDER")
 	_world_label(hub, "HUB x0", Vector3(0, 3.4, 0))
@@ -128,7 +128,7 @@ func tick_owner() -> PowerExtensionOwnerC5PB3B:
 	if disposed or not _live(scope) or scope.scene_file_path != SCOPE.resource_path or scope.get_parent() != self or _owner_ref == null:
 		return null
 	var actual := _owner_ref.get_ref() as PowerExtensionOwnerC5PB3B
-	if not _live(actual) or actual != owner or scope.get_node_or_null("ExtensionOwner") != actual:
+	if not _live(actual) or actual != extension_owner or scope.get_node_or_null("ExtensionOwner") != actual:
 		return null
 	return actual
 
@@ -143,14 +143,14 @@ func placement() -> Transform3D:
 func preview() -> Dictionary:
 	if not synchronized or not _live(policy) or tick_owner() == null:
 		return {"allowed": false, "reason": &"geometry_pending", "anchor": null}
-	return policy.preview(owner, POLE, placement())
+	return policy.preview(extension_owner, POLE, placement())
 
 func _active() -> bool:
 	var phase := current_phase()
 	return phase in WORK or phase in COMPLETION or phase in RECOVERY
 
 func _capacity_allowed() -> bool:
-	return _capacity_window and current_phase() == &"recovery_deposit" and not running and _live(stock) and _live(logistics) and owner.historical_consumed_amount() == 0 and stock.get_amount(INGOT) == 8 and stock.get_reserved_amount(INGOT) == 0 and logistics.cargo_amount() == 2 and logistics.global_position == owner._home
+	return _capacity_window and current_phase() == &"recovery_deposit" and not running and _live(stock) and _live(logistics) and extension_owner.historical_consumed_amount() == 0 and stock.get_amount(INGOT) == 8 and stock.get_reserved_amount(INGOT) == 0 and logistics.cargo_amount() == 2 and logistics.global_position == extension_owner._home
 
 func can_request(command: StringName) -> bool:
 	if _driving or not _pending.is_empty():
@@ -165,7 +165,7 @@ func can_request(command: StringName) -> bool:
 		return command == &"pause" and running
 	match command:
 		&"build":
-			return current_phase() == &"idle" and stock.get_unreserved_amount(INGOT) >= owner.BILL and bool(preview().get("allowed", false))
+			return current_phase() == &"idle" and stock.get_unreserved_amount(INGOT) >= PowerExtensionOwnerC5PB3B.BILL and bool(preview().get("allowed", false))
 		&"pause":
 			return running
 		&"resume", &"step":
@@ -173,9 +173,9 @@ func can_request(command: StringName) -> bool:
 		&"generator", &"service":
 			return _live(hub)
 		&"cancel":
-			return current_phase() in WORK and _live(owner.site) and owner.job != null and owner.site.job == owner.job
+			return current_phase() in WORK and _live(extension_owner.site) and extension_owner.job != null and extension_owner.site.job == extension_owner.job
 		&"next":
-			return current_phase() in TERMINAL and owner._reset_ready(owner._ticket, owner.job)
+			return current_phase() in TERMINAL and extension_owner._reset_ready(extension_owner._ticket, extension_owner.job)
 		&"block":
 			return _capacity_allowed() and stock.max_capacity == 10
 		&"restore":
@@ -191,8 +191,8 @@ func request(command: StringName, expected_generation: int, expected_mission: in
 		return false
 	_pending = {"command": command, "generation": expected_generation, "mission": expected_mission, "x": selected_x}
 	if tick_owner() != null:
-		_pending["ticket"] = owner._ticket
-		_pending["job"] = owner.job
+		_pending["ticket"] = extension_owner._ticket
+		_pending["job"] = extension_owner.job
 	return true
 
 func _process(delta: float) -> void:
@@ -222,16 +222,16 @@ func _drive_impl(delta: float) -> bool:
 		if queued.generation != generation or queued.mission != mission_generation:
 			return true
 		var command: StringName = queued.command
-		if command != &"discard" and (tick_owner() == null or queued.get("ticket") != owner._ticket or queued.get("job") != owner.job):
+		if command != &"discard" and (tick_owner() == null or queued.get("ticket") != extension_owner._ticket or queued.get("job") != extension_owner.job):
 			if tick_owner() == null:
-				return _stop("Queued command lost its exact owner")
+				return _stop("Queued command lost its exact extension_owner")
 			return true
 		# Command frame never also runs the automatic lane.
 		return _execute(command, int(queued.x))
 	if disposed or not fault.is_empty():
 		return fault.is_empty()
 	if tick_owner() == null:
-		return _stop("Exact extension owner unavailable")
+		return _stop("Exact extension extension_owner unavailable")
 	if not synchronized or not running:
 		_accumulator = 0.0
 		return true
@@ -264,14 +264,14 @@ func _execute(command: StringName, selected_x: int) -> bool:
 			if not synchronized or current_phase() != &"idle":
 				return true
 			var result: Dictionary = preview()
-			if not bool(result.get("allowed", false)) or stock.get_unreserved_amount(INGOT) < owner.BILL:
+			if not bool(result.get("allowed", false)) or stock.get_unreserved_amount(INGOT) < PowerExtensionOwnerC5PB3B.BILL:
 				last_action = &"admission_denied"
 				return true
-			if not owner.begin(placement()):
-				if owner.phase == &"idle" and owner._ticket == null and owner.job == null:
+			if not extension_owner.begin(placement()):
+				if extension_owner.phase == &"idle" and extension_owner._ticket == null and extension_owner.job == null:
 					last_action = &"admission_denied"
 					return true
-				return _stop("Partial or rejected mission admission: %s" % owner.diagnostic)
+				return _stop("Partial or rejected mission admission: %s" % extension_owner.diagnostic)
 			mission_generation += 1
 			_capacity_window = false
 			running = false # Deliberately allow pre-pickup cancellation.
@@ -297,17 +297,17 @@ func _execute(command: StringName, selected_x: int) -> bool:
 			hub.set_service_enabled(not hub.service_enabled)
 			last_action = &"service_toggled"
 		&"cancel":
-			if current_phase() not in WORK or not owner.cancel_extension():
-				return _stop("Cancellation rejected: %s" % owner.diagnostic)
+			if current_phase() not in WORK or not extension_owner.cancel_extension():
+				return _stop("Cancellation rejected: %s" % extension_owner.diagnostic)
 			last_action = &"cancel_requested"
 			if current_phase() == &"cancelled":
 				running = false
 			_sync_geometry()
 		&"next":
-			if not synchronized or not owner._reset_ready(owner._ticket, owner.job):
+			if not synchronized or not extension_owner._reset_ready(extension_owner._ticket, extension_owner.job):
 				return _stop("Guarded retirement no longer ready")
-			if not owner.reset_for_next_mission(owner._ticket, owner.job):
-				return _stop("Guarded retirement failed: %s" % owner.diagnostic)
+			if not extension_owner.reset_for_next_mission(extension_owner._ticket, extension_owner.job):
+				return _stop("Guarded retirement failed: %s" % extension_owner.diagnostic)
 			mission_generation += 1
 			running = false
 			_accumulator = 0.0
@@ -325,7 +325,7 @@ func _execute(command: StringName, selected_x: int) -> bool:
 func _quantum() -> bool:
 	var actual := tick_owner()
 	if actual == null or not synchronized or not actual._identity():
-		return _stop("Tick owner or scope identity invalid")
+		return _stop("Tick extension_owner or scope identity invalid")
 	var phase: StringName = actual.phase
 	var l: Vector3 = logistics.global_position
 	var b: Vector3 = builder.global_position
@@ -367,25 +367,25 @@ func _quantum() -> bool:
 func _check_invariants() -> bool:
 	if tick_owner() == null or not _live(stock) or not _live(buffer) or not _live(escrow) or not _live(scheduler) or not _live(logistics) or not _live(builder) or not _live(network) or not _live(policy) or not _live(hub):
 		return _stop("Custody service unavailable")
-	var total: int = stock.get_amount(INGOT) + buffer.get_amount(INGOT) + logistics.cargo_amount() + builder.cargo_amount() + escrow.held_amount() + escrow.committed_amount() + owner.historical_consumed_amount()
-	if total != 10 or builder.cargo_amount() != 0 or scheduler.active_count() > 1 or owner.phase == &"quarantine":
-		return _stop("Custody/worker invariant failed: total=%s diagnostic=%s" % [total, owner.diagnostic])
+	var total: int = stock.get_amount(INGOT) + buffer.get_amount(INGOT) + logistics.cargo_amount() + builder.cargo_amount() + escrow.held_amount() + escrow.committed_amount() + extension_owner.historical_consumed_amount()
+	if total != 10 or builder.cargo_amount() != 0 or scheduler.active_count() > 1 or extension_owner.phase == &"quarantine":
+		return _stop("Custody/worker invariant failed: total=%s diagnostic=%s" % [total, extension_owner.diagnostic])
 	return true
 
 func telemetry() -> Dictionary:
 	var t: Dictionary = {"phase": current_phase(), "action": last_action, "fault": fault, "running": running, "synchronized": synchronized, "generation": generation, "mission_generation": mission_generation, "candidate": candidate_x}
 	if tick_owner() == null:
 		return t
-	t["owner"] = String(owner.name)
-	t["diagnostic"] = owner.diagnostic
-	t["registered"] = owner._completion_registered
-	t["linked"] = owner._completion_linked
-	t["missions"] = owner.completed_mission_count()
-	t["archived_missions"] = owner._mission_history.size()
-	t["historical"] = owner.historical_consumed_amount()
-	if owner.job != null:
-		t["job_state"] = ConstructionJob.State.keys()[owner.job.state]
-		t["progress"] = owner.job.get_progress()
+	t["owner"] = String(extension_owner.name)
+	t["diagnostic"] = extension_owner.diagnostic
+	t["registered"] = extension_owner._completion_registered
+	t["linked"] = extension_owner._completion_linked
+	t["missions"] = extension_owner.completed_mission_count()
+	t["archived_missions"] = extension_owner._mission_history.size()
+	t["historical"] = extension_owner.historical_consumed_amount()
+	if extension_owner.job != null:
+		t["job_state"] = ConstructionJob.State.keys()[extension_owner.job.state]
+		t["progress"] = extension_owner.job.get_progress()
 	if _live(stock):
 		t["stock"] = stock.get_amount(INGOT)
 		t["capacity"] = stock.max_capacity
@@ -401,11 +401,11 @@ func telemetry() -> Dictionary:
 	if _live(logistics):
 		t["logistics_cargo"] = logistics.cargo_amount()
 		t["logistics_position"] = logistics.global_position
-		t["logistics_at_berth"] = logistics.global_position == owner._home
+		t["logistics_at_berth"] = logistics.global_position == extension_owner._home
 	if _live(builder):
 		t["builder_cargo"] = builder.cargo_amount()
 		t["builder_position"] = builder.global_position
-		t["builder_at_berth"] = builder.global_position == owner._builder_home
+		t["builder_at_berth"] = builder.global_position == extension_owner._builder_home
 	if _live(hub):
 		t["generator"] = hub.generator_enabled
 		t["service"] = hub.service_enabled
