@@ -74,6 +74,8 @@ func _until(target: StringName, limit: int = 2500) -> void:
 			return
 		assert(w.fault.is_empty() and w.can_request(&"step"), "Cannot reach %s from %s: %s" % [target, w.current_phase(), w.fault])
 		await _step()
+		if i % 50 == 49:
+			await get_tree().process_frame
 	assert(false, "Timed out reaching %s from %s" % [target, w.current_phase()])
 
 func _next() -> void:
@@ -81,13 +83,26 @@ func _next() -> void:
 	var old_ticket: RefCounted = w.extension_owner._ticket
 	var old_mission: int = w.mission_generation
 	var before: Dictionary = w.telemetry()
-	_command(&"next")
+	assert(w.request(&"next", w.generation, w.mission_generation))
+	var stale: Dictionary = w._pending.duplicate()
+	assert(w.manual_frame(0.0) and w.fault.is_empty())
+	_conserved()
 	assert(w.current_phase() == &"idle" and w.extension_owner.job == null and w.extension_owner._ticket == null)
 	assert(w.mission_generation == old_mission + 1)
 	assert(not w.request(&"build", w.generation, old_mission))
 	assert(w.telemetry().stock == before.stock and w.telemetry().nodes == before.nodes and w.telemetry().edges == before.edges)
 	assert(w.telemetry().historical == before.historical + before.committed and w.telemetry().committed == 0)
 	assert(not w.extension_owner.reset_for_next_mission(old_ticket, old_job))
+	# Inject the already consumed queue record to verify both stale stamp
+	# and stale exact job/ticket rejection without touching live custody.
+	var count: int = w.quanta
+	w._pending = stale.duplicate()
+	assert(w.manual_frame(0.0) and w.current_phase() == &"idle" and w.quanta == count)
+	stale["generation"] = w.generation
+	stale["mission"] = w.mission_generation
+	w._pending = stale
+	assert(w.manual_frame(0.0) and w.current_phase() == &"idle" and w.quanta == count)
+	_conserved()
 
 func _complete(x: int) -> void:
 	await _build(x)
@@ -226,6 +241,13 @@ func _checks() -> void:
 	assert(w.current_phase() == &"completed_docked" and w.telemetry().edges == 1 and w.telemetry().provenance == 1)
 	_next()
 	assert(w.preview().allowed)
+	# Generator-off is not the same as service-disabled endpoints.
+	_command(&"generator")
+	await _complete(14)
+	assert(w.telemetry().linked and w.telemetry().nodes == 3 and w.telemetry().edges == 2 and w.telemetry().energized == 0)
+	_next()
+	_command(&"generator")
+	assert(w.telemetry().energized == 3)
 	print("PASS H: service-disabled physical completion, deferred link, no early reuse, restoration")
 
 	await _fresh()
