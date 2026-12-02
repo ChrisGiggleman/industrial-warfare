@@ -1,5 +1,7 @@
 # C5B-C — Final combined interactive manual verification
 
+2026-12-02: Developer confirmed C5B-C final combined interactive manual verification all 25/25 scenario groups passed locally in Godot, including all 24 A/B checklist groups, all required subtrials and cross-scenario isolation I01. FINAL MANUAL ACCEPTED; C5B-C CLOSED / ACCEPTED, with automated targeted compatibility 62/62 distinct suites and 765/765 manifest-expected sections across four waves separately closed. Expected pulled manual checkpoint a7b8836, approved pre-execution checkpoint 571488a; actual local HEAD, clean tree, raw logs, screenshots and individual observations not independently supplied or inspected; no assistant Godot execution. Prior preliminary manual 24/24 remains separately accepted; C5P-C 99/1276 and C5B-A/B isolated 1/14 each remain separately accepted, combined distinct accepted automated inventory 101/1304 unchanged. Targeted 62/765 and B3-D 81/1032 overlap inventory, not additive; 39/539 omitted from targeted rerun retain prior acceptance. I01 confirms sequential isolated launches by developer report, not concurrent shared-grid gameplay or production readiness. [C5B-D read-only Main integration readiness review proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_D_READINESS_REVIEW_PLAN.md) created at cecc850, PROPOSED / NOT STARTED, awaiting separate explicit approval. Proposed D1–D6 source/diff, Main ownership/entry points, isolated contracts, shared-world gaps, staged integration/test impact and readiness decision report only; no D audit findings or implementation claimed. No gameplay, existing tests, historical manifests, CSV, project defaults or Main (7763828) changes. No repair, demolition, shared runtime changes, PR or merge. Separate approval required for D review and for any subsequent implementation.
+
 2026-12-02: Developer confirmed Wave 4 all 16/16 F6 scenes passed locally against 203 manifest-expected sections. C5B-C automated targeted compatibility CLOSED / ACCEPTED 62/62 suites and 765/765 expected sections; four waves 15/189, 15/156, 16/217, 16/203. Expected local Wave 4 checkpoint 0cb0fd1; approved code checkpoint 571488a; actual local HEAD/logs/screenshots not independently supplied or inspected. Final manual gate READY / NOT RUN, 0/25 groups. Prior preliminary A/B 24/24 and distinct automated inventory 101/1304 remain separately accepted. This is not a fresh full 101-suite regression.
 
 ## Procedure and acceptance
@@ -8,14 +10,14 @@ Follow the [approved compatibility scope](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAG
 
 | Final gate | Groups | Status |
 |---|---:|---|
-| A ordinary Press | 12 | Pending |
-| B bounded power extension | 12 | Pending |
-| I01 cross-scenario isolation | 1 | Pending |
-| Total | 25 | 0/25 |
+| A ordinary Press | 12 | Accepted locally |
+| B bounded power extension | 12 | Accepted locally |
+| I01 cross-scenario isolation | 1 | Accepted locally |
+| Total | 25 | 25/25 accepted locally |
 
 ## A — Ordinary Press (12 groups)
 
-Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_A_MANUAL_VERIFICATION.md); reproduced below with final-gate identifiers and pending status. Preliminary acceptance is not a pass for this gate.
+Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_A_MANUAL_VERIFICATION.md); reproduced below with final-gate identifiers and accepted status. Preliminary acceptance is not a pass for this gate.
 
 ### Launch and evidence
 
@@ -28,22 +30,22 @@ Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE
 - Common complete settlement: c4_complete, job COMPLETE, 100%, stock 10/20, Building present true, both at berth, zero cargo/staged/held/active workers/reserved/return space; New settled scenario enabled. Common cancelled settlement: c1_complete, c2_complete or c3_complete as appropriate, job CANCELLED, stock 15/20, Building present false, both at berth, zero cargo/staged/held/active workers/reserved/return space; progress may retain its value at cancellation. Terminal power fields may read unavailable because the site is gone.
 - A normal power interruption is not a wrapper STOP fault. Stop on unexpected error, stuck phase, wrong stock, lost cargo, missing/incorrect visuals or unexplained diagnostic. Capture phase, owner, Last action, power reason, progress, stock, cargo, staged/held, worker count, diagnostics, screenshots, debugger/Output and local HEAD. Do not discard failed scope until evidence captured. No deliberate owner-metadata tampering in manual UI testing; this was covered by smoke N.
 
-### Final A scenario groups (0/12; pending fresh local rerun)
+### Final A scenario groups (12/12 accepted locally)
 
 | ID | Scenario | Status |
 |---|---|---|
-| A-M01 | Initial scene, visibility, control gating and pause/step | Pending final rerun |
-| A-M02 | Normal construction and settled reset | Pending final rerun |
-| A-M03 | Pre-dispatch power wait and empty logistics blackout | Pending final rerun |
-| A-M04 | Loaded logistics service blackout | Pending final rerun |
-| A-M05 | Staged/escrow blackout and power-qualified handoff | Pending final rerun |
-| A-M06 | Builder outbound blackout and early restoration | Pending final rerun |
-| A-M07 | Active construction blackout and same-job resumption | Pending final rerun |
-| A-M08 | Pre-pickup cancellation (reserved and parked) | Pending final rerun |
-| A-M09 | Loaded cancellation (outbound and parked) | Pending final rerun |
-| A-M10 | Staged and sealed escrow cancellation | Pending final rerun |
-| A-M11 | Active/parked builder cancellation and blocked recovery | Pending final rerun |
-| A-M12 | Completion return during outage and explicit discard | Pending final rerun |
+| A-M01 | Initial scene, visibility, control gating and pause/step | Accepted locally |
+| A-M02 | Normal construction and settled reset | Accepted locally |
+| A-M03 | Pre-dispatch power wait and empty logistics blackout | Accepted locally |
+| A-M04 | Loaded logistics service blackout | Accepted locally |
+| A-M05 | Staged/escrow blackout and power-qualified handoff | Accepted locally |
+| A-M06 | Builder outbound blackout and early restoration | Accepted locally |
+| A-M07 | Active construction blackout and same-job resumption | Accepted locally |
+| A-M08 | Pre-pickup cancellation (reserved and parked) | Accepted locally |
+| A-M09 | Loaded cancellation (outbound and parked) | Accepted locally |
+| A-M10 | Staged and sealed escrow cancellation | Accepted locally |
+| A-M11 | Active/parked builder cancellation and blocked recovery | Accepted locally |
+| A-M12 | Completion return during outage and explicit discard | Accepted locally |
 
 #### A-M01 — Initial scene, visibility, control gating and pause/step
 Launch fresh F6. Observe hub, storage, relay, Press site, blue logistics and orange builder markers/labels, fixed camera, readable/scrollable HUD and usable buttons. Verify c1_ready, stock 15/20, zero cargo/staged/held/workers/progress, both at berth, forecast available, actual allocation not ready; Start enabled, Cancel and New settled scenario disabled. Start then Pause; record phase/positions/progress, wait a few seconds, confirm no driver motion or work. Step until c1_outbound and verify a bounded real movement increment and blue marker tracks drone; orange stays at berth. Resume or finish/reset for next trial. Visual occlusion, unreadable UI, misplaced labels or broken control are manual defects, not automatically accepted by smoke.
@@ -85,7 +87,7 @@ Fresh trial; pause at c4_complete_return, verify stock 10, completed Press, held
 
 ## B — Bounded power extension (12 groups)
 
-Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_B_MANUAL_VERIFICATION.md); reproduced below with final-gate identifiers and pending status. Preliminary acceptance is not a pass for this gate.
+Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_B_MANUAL_VERIFICATION.md); reproduced below with final-gate identifiers and accepted status. Preliminary acceptance is not a pass for this gate.
 
 ### Launch and evidence
 
@@ -97,22 +99,22 @@ Source: [accepted preliminary checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE
 - At first-mission recovery_deposit (stock 8, cargo 2, historical consumed 0) driver auto-pauses; for normal cancellation resume/step to recovered without blocking. For capacity test M10 keep paused and use Block recovery at 8, Step, Restore capacity to 10, Step. At built_wait_link the driver also auto-pauses; restore service then Step/Resume. Generator-off alone does not disable operational endpoints; no ordinary Press parking rules should be imposed on extension construction.
 - Record screenshots/observations of key phases, real drone markers, actual relay/links and HUD. If failure, capture actual HEAD, scenario/subtrial, phase, action, fault/diagnostic, Sync, candidate and rejection, job/progress, stock/capacity/reserved, cargo/staged/held/committed/historical, workers, nodes/edges/energized, provenance and Godot Output/Debugger before discarding or restarting. No deliberate debugger tampering or foreign anchor injection in manual UI; covered by existing smoke/regression where applicable.
 
-### Final B scenario groups (0/12; pending fresh local rerun)
+### Final B scenario groups (12/12 accepted locally)
 
 | ID | Scenario | Status |
 |---|---|---|
-| B-M01 | Initial presentation, actual placement preview and control gating | Pending final rerun |
-| B-M02 | Pause/step, physical delivery, escrow and normal completion | Pending final rerun |
-| B-M03 | Service-disabled construction and deferred linking | Pending final rerun |
-| B-M04 | Generator-only outage and existing physical link | Pending final rerun |
-| B-M05 | Sequential x6/14/22 chain, third cancellation and retry | Pending final rerun |
-| B-M06 | Eligible placement with insufficient inventory | Pending final rerun |
-| B-M07 | Pre-pickup cancellation and settled retirement | Pending final rerun |
-| B-M08 | Loaded cargo cancellation during outage | Pending final rerun |
-| B-M09 | Staged and sealed cancellation (two fresh subtrials) | Pending final rerun |
-| B-M10 | Blocked final deposit and restored capacity | Pending final rerun |
-| B-M11 | Builder cancellation with partial progress and physical return | Pending final rerun |
-| B-M12 | Explicit discard confirmation and fresh isolated relaunch | Pending final rerun |
+| B-M01 | Initial presentation, actual placement preview and control gating | Accepted locally |
+| B-M02 | Pause/step, physical delivery, escrow and normal completion | Accepted locally |
+| B-M03 | Service-disabled construction and deferred linking | Accepted locally |
+| B-M04 | Generator-only outage and existing physical link | Accepted locally |
+| B-M05 | Sequential x6/14/22 chain, third cancellation and retry | Accepted locally |
+| B-M06 | Eligible placement with insufficient inventory | Accepted locally |
+| B-M07 | Pre-pickup cancellation and settled retirement | Accepted locally |
+| B-M08 | Loaded cargo cancellation during outage | Accepted locally |
+| B-M09 | Staged and sealed cancellation (two fresh subtrials) | Accepted locally |
+| B-M10 | Blocked final deposit and restored capacity | Accepted locally |
+| B-M11 | Builder cancellation with partial progress and physical return | Accepted locally |
+| B-M12 | Explicit discard confirmation and fresh isolated relaunch | Accepted locally |
 
 #### B-M01 — Initial presentation, actual preview and control gating
 Fresh F6. Observe actual hub at x0, non-colliding ground/ticks, fixed camera, blue logistics and orange builder markers at separate berths, readable scrollable HUD and usable controls. Idle, Sync true, stock 10/10, reservation/cargo/staged/held/committed/historical/workers 0, both at berth, generator/service true, nodes/edges/energized 1/0/1, provenance 0. Cancel/Next/Step/Resume/Block/Restore disabled. Select x0: occupied_body, red, Build disabled. x6: eligible, hub anchor, distance 6/8, green, dashed proposed link only; x8 eligible at 8/8; x9 and x14 rejected no_rooted_anchor. Verify no node/link/stock change from preview. Check spinbox and shortcut buttons, zoom/readability by inspection (no new camera controls expected). Any overlap/occlusion or unresponsive control is a manual defect.
@@ -152,7 +154,7 @@ Fresh. Build x6, step to building, advance several work steps (progress strictly
 Fresh, build x6 and pick up two ingots, pause while loaded (stock 8, cargo 2). Click Discard test world... and dismiss the confirmation; world/custody remains intact, no refund. Open again and confirm; entire isolated scope disappears, phase unavailable, action discarded_no_refund, no further Build/Next/Step/Resume, no claim of returned stock. Stop and relaunch F6, initial fresh stock 10, zero cargo, one hub/no links, no old job/poles; this is a new world, not mission retirement. Main not launched or modified.
 
 
-## I01 — Cross-scenario isolation (pending)
+## I01 — Cross-scenario isolation (accepted locally)
 
 1. Launch A via F6. Verify c1_ready, 15/20 stock, authorized queued Press, two original berths, no cargo/escrow or active worker. Finish a normal construction (common complete settlement) or explicitly discard as specified in A-M12. Stop F6 entirely.
 2. Launch B via F6. Verify idle / Sync true, 10/10 stock, original hub at x0, nodes/edges/energized 1/0/1, both original B berths, no relay, cargo, historical consumption or inherited Press job. Build x6 normally, complete and retire (stock 8, historical 2, nodes/edges 2/1); verify B state actually changed. Stop F6 entirely.
