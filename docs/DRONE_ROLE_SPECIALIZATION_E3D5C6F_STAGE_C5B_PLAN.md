@@ -1,5 +1,7 @@
 # E3d5c6f C5B — Interactive specialized drone verification sandbox (proposed)
 
+2026-12-01: SUPERSEDED for implementation by [revised C5B proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_REVISED_PLAN.md). Original proposal retained below as historical reference; charging behavior, scope, staged implementation and baseline are outdated. Revised proposal requires explicit approval; no gameplay implementation or manual acceptance. C5P-C developer-local full fresh regression now accepted 99/1276.
+
 2026-11-26: Developer confirmed C5A Wave 4 13/13 F6 scenes passed locally in Godot against 161 manifest-expected sections. Waves 1–3 previously accepted 20/245, 20/333, 20/258. C5A FRESH FULL REGRESSION ACCEPTED: 73/73 unique suites and 997/997 manifest-expected sections (20+20+20+13; 245+333+258+161). Supersedes B4 fresh 68/923; cumulative unique accepted baseline remains 73/997. Runtime revision expected C4B implementation bed2c8dd4189d5fc1c2a9572134e5ef761a1723c plus documentation checkpoints; local HEAD and individual assertion logs not independently inspected. C5B interactive sandbox implementation proposal ready for explicit approval; smoke and manual checks PENDING. Main, existing runtime, accepted scenes/tests, manifest, local edits and draft PR #1 preserved; no merge.
 
 ## Scope and constraints
