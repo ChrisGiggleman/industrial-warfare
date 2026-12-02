@@ -1,5 +1,7 @@
 # C5B-A — Interactive ordinary Press manual verification
 
+2026-12-02: Developer confirmed C5B-A preliminary interactive manual gameplay verification all 12/12 scenario groups M01–M12 and their subtrials passed locally in Godot. Manual ACCEPTED separately; actual local HEAD, individual screenshots and logs not independently supplied/inspected. Expected manual checkpoint 7d74b9d (runtime and smoke unchanged from 96860a9). C5B-A isolated smoke remains accepted 1 suite / 14 labeled sections, C5P-C full fresh remains closed 99/1276 (88/1153 tracked and 11/123 supplemental separately); combined distinct accepted automated inventory 100/1290, not a fresh 100-suite regression. Manual scenarios are not automated counts. C5B-B targeted read-only source review and separate relay sandbox proposal prepared, NOT IMPLEMENTED or RUN; explicit approval required. Proposed separate opt-in scene/controller and isolated smoke, preserving A unchanged. No gameplay, existing tests, regression inventories, project defaults or Main changes. C5B-C combined compatibility/manual gate and C5B-D integration readiness review remain pending. No repair, demolition or new power generation types. [C5B-B scoped proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_B_PLAN.md).
+
 2026-12-02: Developer confirmed corrected C5B-A isolated F6 smoke all 14/14 labeled sections A–N passed locally in Godot against 96860a9. C5B-A isolated smoke ACCEPTED (1 distinct new suite / 14 expected sections); corrected staged-recovery movement bound confirmed by developer-local rerun. C5P-C full fresh 99/1276 remains CLOSED / ACCEPTED, historical tracked 88/1153 and supplemental 11/123 preserved separately; B3-D 81/1032 remains a separate overlapping gate. Combined distinct accepted inventory 100 suites / 1290 expected sections, not a new full fresh regression. No assistant Godot execution or independent local logs/HEAD inspection. Manual C5B-A interactive verification prepared, NOT RUN: 12 checklist scenarios, separately recorded from automated coverage; use actual opt-in scene F6 and real controls/HUD, capture evidence of visual presentation, physical custody/blackout/cancellation, terminal settlement and reset. No code, existing tests, regression manifests, CSV, project defaults or Main changes in this acceptance. C5B-B remains pending separate approval; C5B-C combined compatibility/manual gate and C5B-D readiness review remain pending. [C5B-A manual verification checklist](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_A_MANUAL_VERIFICATION.md).
 
 ## Launch and evidence
@@ -13,22 +15,22 @@
 - Common complete settlement: c4_complete, job COMPLETE, 100%, stock 10/20, Building present true, both at berth, zero cargo/staged/held/active workers/reserved/return space; New settled scenario enabled. Common cancelled settlement: c1_complete, c2_complete or c3_complete as appropriate, job CANCELLED, stock 15/20, Building present false, both at berth, zero cargo/staged/held/active workers/reserved/return space; progress may retain its value at cancellation. Terminal power fields may read unavailable because the site is gone.
 - A normal power interruption is not a wrapper STOP fault. Stop on unexpected error, stuck phase, wrong stock, lost cargo, missing/incorrect visuals or unexplained diagnostic. Capture phase, owner, Last action, power reason, progress, stock, cargo, staged/held, worker count, diagnostics, screenshots, debugger/Output and local HEAD. Do not discard failed scope until evidence captured. No deliberate owner-metadata tampering in manual UI testing; this was covered by smoke N.
 
-## Manual scenarios (0/12 accepted)
+## Manual scenarios (12/12 accepted locally)
 
 | ID | Scenario | Status |
 |---|---|---|
-| M01 | Initial scene, visibility, control gating and pause/step | Pending |
-| M02 | Normal construction and settled reset | Pending |
-| M03 | Pre-dispatch power wait and empty logistics blackout | Pending |
-| M04 | Loaded logistics service blackout | Pending |
-| M05 | Staged/escrow blackout and power-qualified handoff | Pending |
-| M06 | Builder outbound blackout and early restoration | Pending |
-| M07 | Active construction blackout and same-job resumption | Pending |
-| M08 | Pre-pickup cancellation (reserved and parked) | Pending |
-| M09 | Loaded cancellation (outbound and parked) | Pending |
-| M10 | Staged and sealed escrow cancellation | Pending |
-| M11 | Active/parked builder cancellation and blocked recovery | Pending |
-| M12 | Completion return during outage and explicit discard | Pending |
+| M01 | Initial scene, visibility, control gating and pause/step | Accepted locally |
+| M02 | Normal construction and settled reset | Accepted locally |
+| M03 | Pre-dispatch power wait and empty logistics blackout | Accepted locally |
+| M04 | Loaded logistics service blackout | Accepted locally |
+| M05 | Staged/escrow blackout and power-qualified handoff | Accepted locally |
+| M06 | Builder outbound blackout and early restoration | Accepted locally |
+| M07 | Active construction blackout and same-job resumption | Accepted locally |
+| M08 | Pre-pickup cancellation (reserved and parked) | Accepted locally |
+| M09 | Loaded cancellation (outbound and parked) | Accepted locally |
+| M10 | Staged and sealed escrow cancellation | Accepted locally |
+| M11 | Active/parked builder cancellation and blocked recovery | Accepted locally |
+| M12 | Completion return during outage and explicit discard | Accepted locally |
 
 ### M01 — Initial scene, visibility, control gating and pause/step
 Launch fresh F6. Observe hub, storage, relay, Press site, blue logistics and orange builder markers/labels, fixed camera, readable/scrollable HUD and usable buttons. Verify c1_ready, stock 15/20, zero cargo/staged/held/workers/progress, both at berth, forecast available, actual allocation not ready; Start enabled, Cancel and New settled scenario disabled. Start then Pause; record phase/positions/progress, wait a few seconds, confirm no driver motion or work. Step until c1_outbound and verify a bounded real movement increment and blue marker tracks drone; orange stays at berth. Resume or finish/reset for next trial. Visual occlusion, unreadable UI, misplaced labels or broken control are manual defects, not automatically accepted by smoke.
@@ -68,4 +70,4 @@ Fresh trial; pause at c4_complete_return, verify stock 10, completed Press, held
 
 ## Manual acceptance boundary
 
-Submit 12/12 only when every scenario and all listed subtrials pass in local UI. Record partial pass/fail if any differ. Automated 14/14 remains accepted separately; no manual pass asserted in this commit. This is preliminary C5B-A manual acceptance only, not the combined C5B-C gate, no production integration and no implicit C5B-B approval. After acceptance record evidence in GitHub, prepare scoped C5B-B proposal for explicit approval. Shared-runtime fixes require separate approval; do not weaken accepted guards. Repair/demolition and Main integration remain excluded.
+Submit 12/12 only when every scenario and all listed subtrials pass in local UI. Record partial pass/fail if any differ. Automated 14/14 remains accepted separately; all 12 manual scenario groups and their subtrials are now accepted on developer report. Individual evidence and local HEAD were not independently inspected. This is preliminary C5B-A manual acceptance only, not the combined C5B-C gate, no production integration and no implicit C5B-B approval. After acceptance record evidence in GitHub, prepare scoped C5B-B proposal for explicit approval. Shared-runtime fixes require separate approval; do not weaken accepted guards. Repair/demolition and Main integration remain excluded.
