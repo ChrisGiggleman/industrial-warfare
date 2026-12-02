@@ -44,9 +44,23 @@ func _step() -> void:
 	var l: Vector3 = w.logistics.global_position
 	var b: Vector3 = w.builder.global_position
 	var count: int = w.quanta
+	var phase_before: StringName = w.current_phase()
+	var state_before: int = w.logistics.get_flight_state()
+	var owner_before: Node = w.tick_owner()
 	_command(&"step")
 	assert(w.quanta - count <= 1 and w.last_frame_quanta <= 1)
-	assert(w.logistics.global_position.distance_to(l) <= 0.20004 and w.builder.global_position.distance_to(b) <= 0.20004)
+	# The accepted C3 transport uses 10 units/s, not the normal 2.
+	# Admit the larger bound only for its exact owner, phase, physical
+	# flight state and corresponding returned movement action.
+	var recovery_motion: bool = owner_before == w.b2 and phase_before == &"c3_recovery" and (
+		(state_before == Flight.STAGED_TO_SITE and w.last_action == &"site_flight")
+		or (state_before == Flight.STAGED_TO_STORAGE and w.last_action == &"storage_flight")
+		or (state_before == Flight.STAGED_HOME and w.last_action == &"home_flight")
+	)
+	var logistics_limit: float = 1.00004 if recovery_motion else 0.20004
+	var logistics_distance: float = w.logistics.global_position.distance_to(l)
+	var builder_distance: float = w.builder.global_position.distance_to(b)
+	assert(logistics_distance <= logistics_limit and builder_distance <= 0.20004, "Motion bound: phase %s -> %s, state %s, action %s, logistics %.6f / %.6f, builder %.6f / 0.20004" % [phase_before, w.current_phase(), Flight.keys()[state_before], w.last_action, logistics_distance, logistics_limit, builder_distance])
 	_conserved()
 
 func _to_phase(target: StringName) -> void:
