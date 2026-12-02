@@ -1,6 +1,6 @@
 extends Node3D
 
-# C5B-B opt-in presentation only. The exact original extension extension_owner is the
+# C5B-B opt-in presentation only. The exact original extension owner is the
 # sole authority for site creation, work, completion, recovery and retirement.
 const SCOPE := preload("res://scenes/core/isolated_power_extension_c5p_b3.tscn")
 const POLE := preload("res://data/buildings/prototype_power_pole.tres")
@@ -132,6 +132,11 @@ func tick_owner() -> PowerExtensionOwnerC5PB3B:
 		return null
 	return actual
 
+func _services_live() -> bool:
+	if tick_owner() == null or not _live(stock) or not _live(buffer) or not _live(escrow) or not _live(scheduler) or not _live(logistics) or not _live(builder) or not _live(network) or not _live(policy) or not _live(hub):
+		return false
+	return scope.get_node_or_null("MainHub") == hub and scope.get_node_or_null("PowerNetwork") == network and scope.get_node_or_null("ExtensionPolicy") == policy and scope.get_node_or_null("ExtensionLogisticsDrone") == logistics and scope.get_node_or_null("ExtensionBuilderDrone") == builder and scope.get_node_or_null("ExtensionStagedBuffer") == buffer and scope.get_node_or_null("ExtensionEscrow") == escrow and scope.get_node_or_null("ExtensionSlotScheduler") == scheduler and hub.get_node_or_null("InventoryComponent") == stock and extension_owner._stock == stock and extension_owner._buffer == buffer and extension_owner._drone == logistics and extension_owner._builder == builder and extension_owner._escrow == escrow and extension_owner._scheduler == scheduler and extension_owner._hub == hub and extension_owner._network == network and extension_owner._policy == policy
+
 func current_phase() -> StringName:
 	var actual := tick_owner()
 	return actual.phase if actual != null else &"unavailable"
@@ -157,7 +162,7 @@ func can_request(command: StringName) -> bool:
 		return false
 	if command == &"discard":
 		return not disposed and _live(scope)
-	if disposed or not fault.is_empty() or tick_owner() == null:
+	if disposed or not fault.is_empty() or not _services_live():
 		return false
 	if command == &"select":
 		return true
@@ -224,14 +229,16 @@ func _drive_impl(delta: float) -> bool:
 		var command: StringName = queued.command
 		if command != &"discard" and (tick_owner() == null or queued.get("ticket") != extension_owner._ticket or queued.get("job") != extension_owner.job):
 			if tick_owner() == null:
-				return _stop("Queued command lost its exact extension_owner")
+				return _stop("Queued command lost its exact owner")
 			return true
+		if command != &"discard" and (not _services_live() or not extension_owner._identity()):
+			return _stop("Command lost its exact scope or services")
 		# Command frame never also runs the automatic lane.
 		return _execute(command, int(queued.x))
 	if disposed or not fault.is_empty():
 		return fault.is_empty()
-	if tick_owner() == null:
-		return _stop("Exact extension extension_owner unavailable")
+	if not _services_live():
+		return _stop("Exact extension owner or service unavailable")
 	if not synchronized or not running:
 		_accumulator = 0.0
 		return true
@@ -324,7 +331,7 @@ func _execute(command: StringName, selected_x: int) -> bool:
 
 func _quantum() -> bool:
 	var actual := tick_owner()
-	if actual == null or not synchronized or not actual._identity():
+	if actual == null or not synchronized or not _services_live() or not actual._identity():
 		return _stop("Tick extension_owner or scope identity invalid")
 	var phase: StringName = actual.phase
 	var l: Vector3 = logistics.global_position
@@ -365,7 +372,7 @@ func _quantum() -> bool:
 	return true
 
 func _check_invariants() -> bool:
-	if tick_owner() == null or not _live(stock) or not _live(buffer) or not _live(escrow) or not _live(scheduler) or not _live(logistics) or not _live(builder) or not _live(network) or not _live(policy) or not _live(hub):
+	if not _services_live():
 		return _stop("Custody service unavailable")
 	var total: int = stock.get_amount(INGOT) + buffer.get_amount(INGOT) + logistics.cargo_amount() + builder.cargo_amount() + escrow.held_amount() + escrow.committed_amount() + extension_owner.historical_consumed_amount()
 	if total != 10 or builder.cargo_amount() != 0 or scheduler.active_count() > 1 or extension_owner.phase == &"quarantine":
@@ -413,7 +420,16 @@ func telemetry() -> Dictionary:
 	if _live(network):
 		t["nodes"] = network._nodes.size()
 		t["edges"] = network._edges.size()
-		t["energized"] = network.get_energized_nodes().size()
+		var energized_nodes: Array[ConstructionPowerNetworkNode] = network.get_energized_nodes()
+		t["energized"] = energized_nodes.size()
+		var node_positions: PackedStringArray = []
+		for ref: WeakRef in network._nodes:
+			var node := ref.get_ref() as ConstructionPowerNetworkNode
+			if _live(node):
+				node_positions.append("x%.1f:%s" % [node.global_position.x, "ON" if energized_nodes.has(node) else "OFF"])
+			else:
+				node_positions.append("unavailable")
+		t["node_states"] = " ".join(node_positions)
 	if _live(policy):
 		t["provenance"] = policy.completed_relay_count()
 	if t.has_all(["stock", "staged", "held", "committed", "historical", "logistics_cargo", "builder_cargo"]):
@@ -531,10 +547,14 @@ func _create_presentation() -> void:
 		shortcut.text = str(x)
 		shortcuts.add_child(shortcut)
 		shortcut.pressed.connect(_select_candidate.bind(x))
+	var controls := GridContainer.new()
+	controls.columns = 2
+	stack.add_child(controls)
 	for pair: Array in [[&"build", "Build extension (paused)"], [&"pause", "Pause"], [&"resume", "Resume"], [&"step", "Step 0.1 s"], [&"generator", "Toggle generator"], [&"service", "Toggle hub service"], [&"cancel", "Cancel extension"], [&"block", "Block recovery at 8"], [&"restore", "Restore capacity to 10"], [&"next", "Next Extension"], [&"discard", "Discard test world..."]]:
 		var button := Button.new()
 		button.text = pair[1]
-		stack.add_child(button)
+		controls.add_child(button)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var command: StringName = pair[0]
 		button.pressed.connect(_ui_request.bind(command))
 		_buttons[command] = button
@@ -614,7 +634,8 @@ func _refresh_hud() -> void:
 		"Job: %s | Progress: %s" % [t.get("job_state", "none"), t.get("progress", "unavailable")],
 		"Generator: %s | Service: %s | Output: %s" % [t.get("generator", "unavailable"), t.get("service", "unavailable"), t.get("generation_units", "unavailable")],
 		"Nodes / edges / energized: %s / %s / %s" % [t.get("nodes", "?"), t.get("edges", "?"), t.get("energized", "?")],
-		"Registered / linked: %s / %s | Provenance: %s" % [t.get("registered", "?"), t.get("linked", "?"), t.get("provenance", "?")],
+		"Registered nodes: %s" % t.get("node_states", "unavailable"),
+		"Current relay registered / linked: %s / %s | Provenance: %s" % [t.get("registered", "?"), t.get("linked", "?"), t.get("provenance", "?")],
 		"Missions / archived: %s / %s" % [t.get("missions", "?"), t.get("archived_missions", "?")],
 		"Stock / capacity: %s / %s | Reserved: %s" % [t.get("stock", "?"), t.get("capacity", "?"), t.get("reserved", "?")],
 		"Staged / held / committed: %s / %s / %s" % [t.get("staged", "?"), t.get("held", "?"), t.get("committed", "?")],
