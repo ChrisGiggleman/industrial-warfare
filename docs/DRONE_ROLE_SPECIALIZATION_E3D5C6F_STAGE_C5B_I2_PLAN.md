@@ -1,12 +1,18 @@
 # I2 — Ordinary construction integration architecture and staged implementation proposal
 
-2026-12-02. I2A IMPLEMENTED / MANUAL ACCEPTED / ISOLATED CONFIRMATION AND TARGETED APPROVAL PENDING; all later stages require separate explicit approval. Pinned source and I1 verification checkpoint 77a4afcfa76f23412f4dc535859fc7be9d3480a7; Main 7763828e076ec2663fa614fc7d927eff567723d3. Developer confirmed I1 targeted compatibility 10/10 existing suites and 124/124 manifest-expected sections; I1 isolated 14/14 and manual 6/6 separately accepted. [I1 closeout](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I1_PLAN.md), [C5B-D source review](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_D_READINESS_REVIEW.md). Prior 101/1304 plus I1 1/14 = 102 distinct accepted suites / 1318 sections; I1 targeted 10/124, C5B-C 62/765 and B3-D 81/1032 overlap, not additive. Prior 24 preliminary, 25 final C5B-C and six I1 manual groups remain separate. No Godot execution by assistant; local acceptance developer-reported. This proposal is documentation only, not a runtime authorization.
+2026-12-02. I2A IMPLEMENTED / ISOLATED AND MANUAL ACCEPTED / TARGETED APPROVED AND READY; all later stages require separate explicit approval. Pinned source and I1 verification checkpoint 77a4afcfa76f23412f4dc535859fc7be9d3480a7; Main 7763828e076ec2663fa614fc7d927eff567723d3. Developer confirmed I1 targeted compatibility 10/10 existing suites and 124/124 manifest-expected sections; I1 isolated 14/14 and manual 6/6 separately accepted. [I1 closeout](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I1_PLAN.md), [C5B-D source review](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_D_READINESS_REVIEW.md). Prior 101/1304 plus I1 1/14 = 102 distinct accepted suites / 1318 sections; I1 targeted 10/124, C5B-C 62/765 and B3-D 81/1032 overlap, not additive. Prior 24 preliminary, 25 final C5B-C and six I1 manual groups remain separate. No Godot execution by assistant; local acceptance developer-reported. This proposal is documentation only, not a runtime authorization.
 
 ## I2A implementation handoff — 2026-12-02
 
-Developer explicitly approved section 4 only. Status: I2A IMPLEMENTED / MANUAL ACCEPTED / ISOLATED CONFIRMATION AND TARGETED APPROVAL PENDING; I2B1/B2/C, I3/I4 and Main integration not authorized. Preimplementation checkpoint a0dca6e7e89047023ccb2940ab49dc0c9416ac39, runtime and smoke checkpoint fb860e1e950cd11075f797544e4bee1c5b4f3e27. Five new files only plus this documentation update. Main 7763828e076ec2663fa614fc7d927eff567723d3, I1 and all previous runtime/tests/manifests unchanged. No Godot execution/compile by assistant. See separate developer-local acceptance record below.
+Developer explicitly approved section 4 only. Status: I2A IMPLEMENTED / ISOLATED AND MANUAL ACCEPTED / TARGETED APPROVED AND READY; I2B1/B2/C, I3/I4 and Main integration not authorized. Preimplementation checkpoint a0dca6e7e89047023ccb2940ab49dc0c9416ac39, runtime and smoke checkpoint fb860e1e950cd11075f797544e4bee1c5b4f3e27. Five new files only plus this documentation update. Main 7763828e076ec2663fa614fc7d927eff567723d3, I1 and all previous runtime/tests/manifests unchanged. No Godot execution/compile by assistant. See separate developer-local acceptance record below.
 
-## I2A developer-local manual acceptance — 2026-12-02
+## I2A isolated smoke acceptance and targeted compatibility approval — 2026-12-02
+
+- **Isolated smoke ACCEPTED: 1 distinct suite / 15 of 15 labeled sections A–O.** Developer explicitly confirmed all passed locally in Godot. Expected runtime/smoke checkpoint fb860e1 and expected pulled implementation checkpoint 965ee88; actual local HEAD, clean tree and full smoke Output/Debugger logs not independently supplied or inspected. No assistant Godot execution. The earlier checklist-only status is superseded by this explicit confirmation.
+- Distinct accepted automated inventory is now **103 suites / 1333 expected sections** (previous 102/1318 plus new I2A 1/15), not a new full fresh regression. Preserve earlier 101/1304, C5P-C 99/1276, overlapping C5P-B3-D 81/1032, C5B-C 62/765 and I1 targeted 10/124. Manual acceptance remains separate: 24 preliminary, 25 final C5B-C, six I1 and eight I2A groups.
+- Developer explicitly **APPROVED** the scoped targeted rerun below: 14 existing suites / 155 manifest-expected sections, single wave, READY / NOT RUN, fresh 0/14 and 0/155. Approval checkpoint 5e21a84bb4d8a63c586988ac93e6ba265155483e. No additional distinct suite from this rerun. I2A remains open pending targeted acceptance. I2B1/B2/C, I3/I4, shared runtime changes, PR, merge and Main integration not authorized. Main 7763828 unchanged. Documentation-only update.
+
+## I2A developer-local manual acceptance — 2026-12-02 (historical record; smoke and targeted status superseded above)
 
 - **Interactive manual: ACCEPTED 8/8 scenario groups M01–M08**, developer explicitly confirmed all passed locally in Godot. All scenario substeps were also marked checked in the interactive checklist. Expected pulled checkpoint 965ee88; runtime/test checkpoint fb860e1. Actual local HEAD, clean tree, complete Output/Debugger logs and individual manual observations not independently supplied or inspected; no assistant Godot execution.
 - Isolated F6 smoke: all 15/15 A–O boxes marked passed in developer's interactive checklist. No separate isolated acceptance submission or final smoke Output provided in the current conversation; record checklist-reported result separately, pending explicit confirmation for formal acceptance. Do not treat the manual submission as an automated test result. Existing distinct accepted automated inventory remains 102 suites / 1318 expected sections until isolated smoke is separately confirmed; then 103/1333, not a new fresh full regression.
@@ -20,27 +26,27 @@ Developer explicitly approved section 4 only. Status: I2A IMPLEMENTED / MANUAL A
 - [Interaction adapter](../scripts/ui/main_ordinary_construction_interaction_c5b_i2.gd) extends the original world_interaction.gd. Actual base input routes P/E/X and placement through overridden methods; static comparison checked 16 overridden method names, parameter types, defaults and return types. Real cursor refresh on every Press blueprint commit, actual preview and footprint validation, calls base _create_blueprint_site to build real site. Normal Press denied even with missing authority or stale valid flag. Other eight normal definitions delegate base placement, unsupported blueprints denied. Bulk, timed Storage, straight/route and old direct-build adapter paths closed. No inherited file edits, no additional simulation loop; inherited preview process only. Output provides authoritative action denial reason; existing Blueprint Mode HUD/real site PLANNED 0% label retained. No new runtime HUD/control panel.
 - [Smoke script](../tests/main_ordinary_construction_planning_c5b_i2a_test.gd) and [F6 scene](../tests/main_ordinary_construction_planning_c5b_i2a_test.tscn) instantiate actual inherited scene in test root. Direct geometry/creation seam uses actual services; missing ghost stale flag tested; actual cursor movement/preview, keyboard routing and current_scene placement require manual F6. Normal Storage isolated commit delegates actual inherited current_scene path to test root, manually tested in actual world later. Fault injections in smoke only. Static repository tree confirmed all resource paths present and 15 labels; no Godot parser or runtime validation available.
 
-### Isolated local F6 smoke — 1 new suite / 15 labeled sections (15/15 checklist-marked passed; separate acceptance confirmation pending)
+### Isolated local F6 smoke — 1 new suite / 15 labeled sections (15/15 accepted locally)
 
 Pull latest feature branch, record git log -1 --oneline and git status --short. Run res://tests/main_ordinary_construction_planning_c5b_i2a_test.tscn with F6 in Godot 4.6.2 Stable, F8 after summary. Expected PASS A–O and I2A PLANNING SMOKE: 15/15 labeled sections passed. Deliberate denial/invalid-startup observations and raw legacy authorization in O are test-only; require corresponding PASS, no unexpected errors/assertions.
 
-| ID | Expected section |
-|---|---|
-| A | Actual inherited Main and exact I2A adapter; Main/I1 remain default-off |
-| B | Instant Press denied even with a stale valid flag |
-| C | Blueprint toggle and read-only preview; missing ghost cannot commit |
-| D | Off-grid, rotated/scaled, unsupported floor, occupied and port-linked candidates denied |
-| E | Unsupported planning and alternate creation paths closed |
-| F | Actual original definition-driven site/job and reserved footprint |
-| G | One-plan limit and E/bulk denial; no work after real frames |
-| H | Only original unclaimed plan cancelled; slot held until real exit and frame sync |
-| I | Rotated second plan and retirement in same world without reset |
-| J | No seed, claims, cargo, movement, allocations or construction driver |
-| K | Other normal-mode building delegates to actual legacy commit |
-| L | Disabled startup and late configuration cannot authorize planning |
-| M | Missing authority cannot fall back to instant Press |
-| N | Duplicate authority and foreign adapter rejected |
-| O | Unexpected raw job transition quarantines original world; no replacement |
+| ID | Expected section | Status |
+|---|---|---|
+| A | Actual inherited Main and exact I2A adapter; Main/I1 remain default-off | Accepted locally |
+| B | Instant Press denied even with a stale valid flag | Accepted locally |
+| C | Blueprint toggle and read-only preview; missing ghost cannot commit | Accepted locally |
+| D | Off-grid, rotated/scaled, unsupported floor, occupied and port-linked candidates denied | Accepted locally |
+| E | Unsupported planning and alternate creation paths closed | Accepted locally |
+| F | Actual original definition-driven site/job and reserved footprint | Accepted locally |
+| G | One-plan limit and E/bulk denial; no work after real frames | Accepted locally |
+| H | Only original unclaimed plan cancelled; slot held until real exit and frame sync | Accepted locally |
+| I | Rotated second plan and retirement in same world without reset | Accepted locally |
+| J | No seed, claims, cargo, movement, allocations or construction driver | Accepted locally |
+| K | Other normal-mode building delegates to actual legacy commit | Accepted locally |
+| L | Disabled startup and late configuration cannot authorize planning | Accepted locally |
+| M | Missing authority cannot fall back to instant Press | Accepted locally |
+| N | Duplicate authority and foreign adapter rejected | Accepted locally |
+| O | Unexpected raw job transition quarantines original world; no replacement | Accepted locally |
 
 ### Manual F6 — 8 scenario groups (8/8 accepted locally)
 
@@ -57,9 +63,9 @@ Run res://scenes/core/playable_main_ordinary_construction_c5b_i2.tscn directly w
 | M07 | Toggle P off while still in B. Select Test Storage; valid normal clear placement instantly creates actual Storage using legacy path; no drone movement. M catalog and normal hotbar/rotation remain. Existing zombie may target/destroy player-built Storage and salvage remains legacy behavior. No new demolition tests. | Accepted locally |
 | M08 | F8 and fresh F6. No prior plan/placed Storage, original hub/roles and empty inventory, one root/no edges, planning available; no stale owner or job. No Main F5 launch. | Accepted locally |
 
-### Scoped I2A targeted compatibility proposal — PROPOSED / NOT RUN
+### Scoped I2A targeted compatibility — APPROVED / READY / NOT RUN
 
-Prerequisites: formal confirmation of the isolated A–O 15/15 smoke result and explicit approval of this targeted gate. Manual 8/8 accepted. Proposed one wave: 14 distinct **existing** suites / 155 expected sections; fresh 0/14 and 0/155. This selection is the same candidate set as the implementation handoff, with exact paths and source counts now verified. The new I2A smoke is a separate acceptance gate, not included in the 14. Reruns overlap the accepted automated inventory; do not add them to it.
+Prerequisites satisfied: developer confirmed isolated A–O 15/15 and manual 8/8; explicit approval of this targeted gate recorded above. Approved one wave: 14 distinct **existing** suites / 155 expected sections; fresh 0/14 and 0/155. This selection is the same candidate set as the implementation handoff, with exact paths and source counts now verified. The new I2A smoke is a separate acceptance gate, not included in the 14. Reruns overlap the accepted automated inventory; do not add them to it.
 
 Basis: compare a0dca6e...965ee88 confirms only five added I2A runtime/fixture files and updated I2 document, no shared runtime edits. Complete recursive Git tree at 965ee88 verified all 14 exact test scenes present. C5P-C historical counts from tools/specialized_drones_e3d5c6f_c5p_c_99_suite_regression.csv (blob 11e52268e57de55de7cea1221d5a6f367e8607c5); two C5B smoke counts from tools/specialized_drones_e3d5c6f_c5b_c_targeted_compatibility.csv (blob f41c13170e09b31ef387e3b76293f81ceaa49011); I1 smoke 14 labels A–N verified from existing test and accepted I1 plan. Selection targets hub inventory, real network, grid/placement, original job/site lifecycle, role/ownership guards and the previous three opt-in smoke fixtures. Risk-based, not exhaustive dependency or full fresh regression. No new CSV or historical manifest modifications.
 
@@ -81,7 +87,7 @@ Basis: compare a0dca6e...965ee88 confirms only five added I2A runtime/fixture fi
 | 14 | main_construction_foundation_c5b_i1_test.tscn | 14 | I1 accepted isolated smoke | Pending |
 | Total | 14 unique suites | 155 | Existing inventory | 0/14 |
 
-After approval, pull latest feature branch; record actual git log -1 --oneline and git status --short; run each listed scene individually using F6, F8 between scenes, verify expected final summary and no unexpected errors/assertion failures. Preserve intentional original spelling inventory_trasnfer_test. Known deliberate negative scenarios/warnings acceptable only with their expected PASS labels and successful suite summary. Stop on unexpected failures; report exact scene, local HEAD and error evidence. Do not modify any tests to force acceptance. Shared runtime changes require separate approval and reassessment of fresh regression scope. After all 14 pass locally, record targeted acceptance separately and close I2A only; prepare a separate source-grounded I2B1 implementation proposal for approval, not implementation. No Main launch/merge, PR, stock provisioning, movement or active job authorization.
+Approval recorded. Pull latest feature branch; record actual git log -1 --oneline and git status --short; run each listed scene individually using F6, F8 between scenes, verify expected final summary and no unexpected errors/assertion failures. Preserve intentional original spelling inventory_trasnfer_test. Known deliberate negative scenarios/warnings acceptable only with their expected PASS labels and successful suite summary. Stop on unexpected failures; report exact scene, local HEAD and error evidence. Do not modify any tests to force acceptance. Shared runtime changes require separate approval and reassessment of fresh regression scope. After all 14 pass locally, record targeted acceptance separately and close I2A only; prepare a separate source-grounded I2B1 implementation proposal for approval, not implementation. No Main launch/merge, PR, stock provisioning, movement or active job authorization.
 
 ## 1. Source-grounded constraints
 
