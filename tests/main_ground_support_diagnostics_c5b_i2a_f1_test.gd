@@ -39,13 +39,13 @@ func _v(v: Vector3) -> Array:
 func _transform(t: Transform3D) -> Dictionary:
 	return {"origin": _v(t.origin), "x": _v(t.basis.x), "y": _v(t.basis.y), "z": _v(t.basis.z)}
 
-func _emit(kind: String, data: Dictionary, show: bool = false) -> void:
+func _emit(kind: String, data: Dictionary, show_in_output: bool = false) -> void:
 	var row := {"kind": kind, "scope": _scope_label, "trial": _trial, "phase": _phase, "physics_frame": Engine.get_physics_frames(), "data": data}
 	# Full precision JSON, vectors represented by numeric components, IDs by strings.
 	var line := JSON.stringify(row, "", true, true)
 	if _report != null:
 		_report.store_line(line)
-	if show:
+	if show_in_output:
 		print("F1-B0 ", line)
 
 func _problem(reason: String) -> void:
@@ -69,13 +69,13 @@ func _owners(co: CollisionObject3D) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not is_instance_valid(co):
 		return result
-	for owner: int in co.get_shape_owners():
-		for i: int in range(co.shape_owner_get_shape_count(owner)):
-			var shape := co.shape_owner_get_shape(owner, i)
-			result.append({"owner_id": owner, "index": co.shape_owner_get_shape_index(owner, i),
-				"owner": _identity(co.shape_owner_get_owner(owner)), "disabled": co.is_shape_owner_disabled(owner),
+	for shape_owner_id: int in co.get_shape_owners():
+		for i: int in range(co.shape_owner_get_shape_count(shape_owner_id)):
+			var shape := co.shape_owner_get_shape(shape_owner_id, i)
+			result.append({"owner_id": shape_owner_id, "index": co.shape_owner_get_shape_index(shape_owner_id, i),
+				"owner": _identity(co.shape_owner_get_owner(shape_owner_id)), "disabled": co.is_shape_owner_disabled(shape_owner_id),
 				"shape_id": str(shape.get_instance_id()), "shape_rid": str(shape.get_rid()), "shape_class": shape.get_class(),
-				"owner_transform": _transform(co.shape_owner_get_transform(owner))})
+				"owner_transform": _transform(co.shape_owner_get_transform(shape_owner_id))})
 	return result
 
 func _top_at(point: Vector3) -> Variant:
@@ -119,11 +119,11 @@ func _ray(label: String, mode: String, start: Vector3, end: Vector3, candidate_y
 		var normal: Vector3 = hit.normal
 		var shape_index: int = hit.shape
 		var mapped: Dictionary = {}
-		for owner: Dictionary in _owners(co):
-			if owner.index == shape_index:
-				mapped = owner
+		for owner_record: Dictionary in _owners(co):
+			if owner_record.index == shape_index:
+				mapped = owner_record
 				break
-		var identity_ok := is_instance_valid(_collision) and is_instance_valid(co) and co == _body and hit.collider_id == _body.get_instance_id() and hit.rid == _body.get_rid() and mapped.get("owner", {}).get("id", "") == str(_collision.get_instance_id()) and is_instance_valid(_collision.shape) and mapped.get("shape_id", "") == str(_collision.shape.get_instance_id()) and not mapped.get("disabled", true) and not _collision.disabled
+		var identity_ok: bool = is_instance_valid(_collision) and is_instance_valid(co) and co == _body and hit.collider_id == _body.get_instance_id() and hit.rid == _body.get_rid() and mapped.get("owner", {}).get("id", "") == str(_collision.get_instance_id()) and is_instance_valid(_collision.shape) and mapped.get("shape_id", "") == str(_collision.shape.get_instance_id()) and not mapped.get("disabled", true) and not _collision.disabled
 		var live_top: Variant = _top_at(pos)
 		var segment := end - start
 		var fraction := (pos - start).dot(segment) / segment.length_squared()
