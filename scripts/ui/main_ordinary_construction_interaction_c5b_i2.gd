@@ -124,6 +124,9 @@ func _create_blueprint_site(definition: BuildingDefinition, placement: Transform
 		return null
 	if not authority.admit_planned_site(site, ticket, self):
 		authority.abort_plan(ticket, self)
+		# An unexpected enrollment failure is a terminal planning fault for
+		# this disposable verification world, even if rollback is clean.
+		authority._quarantined = true
 		# Only the freshly created, unclaimed PLANNED site can be rolled back.
 		# Unexpected external mutation is not erased or treated as settlement.
 		if site.job != null and site.job.state == ConstructionJob.State.PLANNED and site.get_parent() == get_parent() and site._reserved_belts.is_empty() and not site.job._power_available and not site.job._materials_available and not site.job._workers_available and site.job.get_progress() == 0.0:
