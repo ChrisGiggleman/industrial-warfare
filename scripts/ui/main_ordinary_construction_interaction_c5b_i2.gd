@@ -1,0 +1,180 @@
+extends "res://scripts/world_interaction.gd"
+class_name MainOrdinaryConstructionInteractionC5BI2
+
+const I2_SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2.tscn"
+const I2_PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
+var i2_last_result: StringName = &"not_attempted"
+
+func _i2_scope() -> bool:
+	var root := get_parent()
+	return is_instance_valid(root) and root.scene_file_path == I2_SCOPE and root.get_node_or_null("WorldInteraction") == self
+
+func _i2_owner() -> MainOrdinaryConstructionAuthorityC5BI2:
+	if not _i2_scope():
+		return null
+	var authority := get_parent().get_node_or_null("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2
+	return authority if is_instance_valid(authority) and not authority.is_queued_for_deletion() else null
+
+func _i2_result(reason: StringName) -> void:
+	i2_last_result = reason
+	print("I2A PLANNING: ", reason)
+
+func _i2_is_press(definition: BuildingDefinition) -> bool:
+	# Also block an alternate resource with the same ID or scene from
+	# becoming an instant Press through the normal placement path.
+	return is_instance_valid(definition) and (definition == I2_PRESS or definition.building_id == I2_PRESS.building_id or definition.building_scene == I2_PRESS.building_scene)
+
+func _ready() -> void:
+	if not _i2_scope():
+		enable_blueprint_planning = false
+	# No auxiliary route/queue/priority services are installed by this adapter.
+	enable_timed_storage_construction = false
+	enable_planned_storage_conveyor_snap = false
+	enable_blueprint_route_tool = false
+	enable_blueprint_area_selection = false
+	enable_blueprint_construction_priorities = false
+	enable_blueprint_click_inspection = false
+	blueprint_sandbox_debug_requirements = false
+	enable_connected_conveyor_blueprints = false
+	enable_connected_storage_blueprints = false
+	super._ready()
+
+func _toggle_blueprint_mode() -> bool:
+	if not _i2_scope():
+		return false
+	return super._toggle_blueprint_mode()
+
+func _try_place_object() -> void:
+	if not _i2_scope():
+		# This opt-in adapter never provides a specialized route elsewhere.
+		_i2_result(&"foreign_scope")
+		return
+	if not placement_mode_active or demolition_mode_active:
+		return
+	var definition := _get_selected_building_definition()
+	if blueprint_mode_active:
+		_commit_blueprint_from_preview()
+		return
+	if _i2_is_press(definition):
+		_i2_result(&"press_requires_blueprint_mode_P")
+		return
+	# Existing normal-mode non-Press path is unchanged. No plan fallback.
+	super._try_place_object()
+
+func _update_placement_preview() -> void:
+	super._update_placement_preview()
+	if not _i2_scope():
+		return
+	var definition := _get_selected_building_definition()
+	var deny := false
+	if blueprint_mode_active:
+		var authority := _i2_owner()
+		deny = definition != I2_PRESS or authority == null or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt)
+		if not deny and placement_is_valid:
+			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
+	elif _i2_is_press(definition):
+		deny = true
+	if deny:
+		placement_is_valid = false
+		if ghost_material != null:
+			ghost_material.albedo_color = Color(invalid_placement_color.r, invalid_placement_color.g, invalid_placement_color.b, PLACEMENT_GHOST_ALPHA)
+
+func _commit_blueprint_from_preview() -> void:
+	if not _i2_scope() or not enable_blueprint_planning or not placement_mode_active or not blueprint_mode_active or demolition_mode_active:
+		_i2_result(&"planning_not_enabled")
+		return
+	var definition := _get_selected_building_definition()
+	if definition != I2_PRESS:
+		_i2_result(&"unsupported_blueprint_definition")
+		return
+	var authority := _i2_owner()
+	if authority == null:
+		_i2_result(&"authority_unavailable")
+		return
+	var snapshot := authority.preflight_snapshot()
+	if not snapshot.can_plan:
+		_i2_result(snapshot.reason)
+		return
+	if not is_instance_valid(placement_ghost) or placement_ghost.is_queued_for_deletion() or placement_ghost.scene_file_path != I2_PRESS.building_scene.resource_path or not is_instance_valid(camera) or not camera.is_inside_tree():
+		_i2_result(&"invalid_preview")
+		return
+	# Fresh mouse ray and collision pass. Never trust the last green ghost.
+	placement_is_valid = false
+	_update_placement_preview()
+	if not placement_is_valid or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt) or not _is_placement_clear():
+		_i2_result(&"invalid_or_blocked_preview")
+		return
+	_create_blueprint_site(definition, placement_ghost.global_transform)
+
+func _create_blueprint_site(definition: BuildingDefinition, placement: Transform3D) -> ConstructionSite:
+	var authority := _i2_owner()
+	if authority == null or not enable_blueprint_planning or not placement_mode_active or not blueprint_mode_active or demolition_mode_active:
+		_i2_result(&"authority_or_planning_unavailable")
+		return null
+	var ticket := authority.begin_plan(definition, placement, self)
+	if ticket == null:
+		_i2_result(&"plan_admission_denied")
+		return null
+	# The inherited creation helper constructs the actual definition-driven
+	# site and independently revalidates its footprint. No synthetic job.
+	var site := super._create_blueprint_site(definition, placement)
+	if not is_instance_valid(site):
+		authority.abort_plan(ticket, self)
+		_i2_result(&"site_creation_rejected")
+		return null
+	if not authority.admit_planned_site(site, ticket, self):
+		authority.abort_plan(ticket, self)
+		# Only the freshly created, unclaimed PLANNED site can be rolled back.
+		# Unexpected external mutation is not erased or treated as settlement.
+		if site.job != null and site.job.state == ConstructionJob.State.PLANNED and site.get_parent() == get_parent() and site._reserved_belts.is_empty() and not site.job._power_available and not site.job._materials_available and not site.job._workers_available and site.job.get_progress() == 0.0:
+			site.set_process(false)
+			site.set_physics_process(false)
+			site.job.cancel()
+		else:
+			authority._quarantined = true
+			site.set_process(false)
+			site.set_physics_process(false)
+		_i2_result(&"site_enrollment_rejected")
+		return null
+	_i2_result(&"planned")
+	return site
+
+func _authorize_blueprint_site(_site: ConstructionSite) -> bool:
+	_i2_result(&"I2A_execution_not_enabled")
+	return false
+
+func _authorize_all_blueprint_sites() -> int:
+	_i2_result(&"I2A_execution_not_enabled")
+	return 0
+
+func _authorize_selected_blueprint_sites() -> int:
+	_i2_result(&"I2A_execution_not_enabled")
+	return 0
+
+func _cancel_blueprint_site(site: ConstructionSite) -> bool:
+	var authority := _i2_owner()
+	if authority == null or not authority.cancel_planned_site(site, self):
+		_i2_result(&"cancel_denied")
+		return false
+	_i2_result(&"cancel_waiting_for_site_exit")
+	return true
+
+# Explicitly close alternate inherited creation routes even if called
+# directly on the adapter; their normal legacy callers are flag-disabled.
+func _create_straight_conveyor_blueprint(_definition: BuildingDefinition, _placement: Transform3D) -> ConstructionSite:
+	return null
+
+func _commit_blueprint_route_tiles(_tiles: Array[Transform3D], _definition: BuildingDefinition, _start_target: Dictionary = {}, _end_target: Dictionary = {}) -> int:
+	return 0
+
+func _place_timed_storage_site(_definition: BuildingDefinition, _placement_transform: Transform3D) -> ConstructionSite:
+	return null
+
+func _commit_planned_storage_belt(_site: ConstructionSite, _input_side: bool, _placement_transform: Transform3D) -> ConveyorSegment:
+	return null
+
+func _direct_build_site_at(_definition: BuildingDefinition, _placement: Transform3D) -> ConstructionSite:
+	return null
+
+func _commit_direct_build_from_preview() -> ConstructionSite:
+	return null
