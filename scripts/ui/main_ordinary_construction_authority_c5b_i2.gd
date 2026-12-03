@@ -96,7 +96,7 @@ func _initialize() -> void:
 func _named(world: Node3D) -> Dictionary:
 	return {
 		"world": world,
-		"controller": world.get_node_or_null("ConstructionFoundation"),
+		"controller": world.get_node_or_null("OrdinaryConstructionAuthority"),
 		"hub": world.get_node_or_null("MainHub"),
 		"network": world.get_node_or_null("PowerNetwork"),
 		"allocator": world.get_node_or_null("PowerAllocator"),
@@ -276,7 +276,7 @@ func _foundation_snapshot(allowed_site: ConstructionSite = null) -> Dictionary:
 	var power_node := nodes.power_node as ConstructionPowerNetworkNode
 	if network._nodes.size() != 1 or network._nodes[0].get_ref() != power_node or not network._edges.is_empty() or allocator._network != network or not allocator._requests.is_empty() or not allocator.get_allocations().is_empty():
 		return _snapshot_base(&"unexpected_network_or_allocation")
-	var result := _snapshot_base(&"ready_inert")
+	var result := _snapshot_base(&"ready_planning")
 	result.ready = true
 	result["registered_nodes"] = network._nodes.size()
 	result["edges"] = network._edges.size()
