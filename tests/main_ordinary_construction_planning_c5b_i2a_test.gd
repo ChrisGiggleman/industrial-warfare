@@ -92,7 +92,7 @@ func _checks() -> void:
 	i1.free()
 	await _attach()
 	var s := authority.preflight_snapshot()
-	assert(s.ready and s.can_plan and not s.active_authorization, str(s))
+	assert(s.ready and s.reason == &"ready_planning" and s.can_plan and not s.active_authorization, str(s))
 	assert(s.registered_nodes == 1 and s.edges == 0 and s.energized_nodes == 1 and s.available_nameplate == 12 and s.allocation_requests == 0 and s.stock == 0 and s.capacity == 40)
 	assert(wi.camera == world.get_node("CameraRig/Camera3D") and wi.build_hud == world.get_node("BuildHUD"))
 	assert(not wi.blueprint_sandbox_debug_requirements and not wi.enable_blueprint_route_tool and not wi.enable_blueprint_area_selection and not wi.enable_blueprint_construction_priorities and not wi.enable_connected_storage_blueprints)
