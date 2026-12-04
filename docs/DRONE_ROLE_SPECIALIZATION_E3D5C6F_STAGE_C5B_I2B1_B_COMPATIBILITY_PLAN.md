@@ -1,5 +1,9 @@
 # I2B1-B — Original A fresh compatibility rerun
 
+## Latest compatibility approval — ready for developer-local rerun
+
+2026-12-03: Developer explicitly APPROVED the I2B1-B fresh compatibility rerun of the original unchanged I2B1-A guarded ownership smoke only. READY / NOT RUN: 0/1 existing suites, 0/16 expected sections, pinned runtime 6e18948cbbeed82e61842ac606c9105a06172818. Exact F6 res://tests/main_ordinary_construction_guarded_ownership_c5b_i2b1a_test.tscn; expected footer I2B1-A GUARDED OWNERSHIP SMOKE: 16/16 labeled sections passed. [Approved compatibility protocol](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B1_B_COMPATIBILITY_PLAN.md). Original A fixture identities unchanged, no gameplay changes authorized. Developer-local B 16/16 and original A 16/16 historical acceptance remain separate; distinct accepted inventory 105/1365 unchanged, no double counting. This approval supersedes prior pending-approval wording, not historical acceptance records. No new runtime results, no assistant Godot execution, no manual or full regression claim. Stop for developer-local rerun confirmation; no I2B1-C/D, I2B2/C, PR or merge. Main 7763828 and existing tests, scenes, historical manifests, project settings and CSV preserved. Use clean detached verification worktree at B runtime, not original A or docs-only HEAD.
+
 2026-12-03. PROPOSED / AWAITING EXPLICIT APPROVAL / NOT RUN. Developer-local B isolated smoke accepted 16/16 at 6e18948cbbeed82e61842ac606c9105a06172818. Distinct accepted inventory 105/1365; A original isolated acceptance 16/16 at 9639d738524709ca930dcbad82012594319cf070 retained. Protected Main 7763828e076ec2663fa614fc7d927eff567723d3. [B plan](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B1_B_PLAN.md). No runtime edits required or authorized.
 
 ## Scope and reason
