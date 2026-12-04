@@ -6,6 +6,17 @@ class_name MainOrdinaryConstructionAuthorityC5BI2B
 @export var enable_foundation: bool = false
 # Set before tree entry only by the exact B F6 fixture.
 @export var enable_reservation_verification: bool = false
+@export var enable_physical_logistics_verification: bool = false
+const C_VERIFICATION_SCOPE := "res://tests/main_ordinary_construction_physical_logistics_c5b_i2b1c_test.tscn"
+const C_VERIFICATION_SCRIPT := "res://tests/main_ordinary_construction_physical_logistics_c5b_i2b1c_test.gd"
+var _c_mode: bool = false
+var _c_launched: bool = false
+var _c_busy: bool = false
+var _c_action: StringName = &""
+var _c_permit_open: bool = false
+var _c_controller_ref: WeakRef
+var _c_stage_ref: WeakRef
+var c_last_result: StringName = &"not_attempted"
 const B_VERIFICATION_SCOPE := "res://tests/main_ordinary_construction_material_reservation_c5b_i2b1b_test.tscn"
 const B_VERIFICATION_SCRIPT := "res://tests/main_ordinary_construction_material_reservation_c5b_i2b1b_test.gd"
 var _b_mode: bool = false
@@ -87,6 +98,7 @@ var _authorized_unclaimed: bool = false
 
 func _ready() -> void:
 	_b_mode = enable_reservation_verification
+	_c_mode = enable_physical_logistics_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -113,7 +125,7 @@ func _initialize() -> void:
 		if not enable_foundation or not _exact_scope() or _attempted:
 			return
 	_geometry_ready = true
-	if enable_reservation_verification != _b_mode or (_b_mode and not _b_context()):
+	if not _modes_match() or (_b_mode and not _reservation_context()):
 		_attempted = true
 		_initial_reason = &"invalid_reservation_context"
 		return
@@ -176,12 +188,20 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var counts: Dictionary = {"hub": 0, "network": 0, "allocator": 0, "drone": 0, "controller": 0}
 	var helper_count: int = 0
 	var dock_count: int = 0
+	var c_controller_count: int = 0
+	var c_stage_count: int = 0
 	for candidate: Node in world.find_children("*", "", true, false):
 		if not _live(candidate):
 			continue
 		var script: Script = candidate.get_script() as Script
 		if script != null and script.resource_path in COMPETING_SCRIPTS:
 			return &"competing_authority"
+		if candidate is MainConstructionLogisticsC5BI2B:
+			c_controller_count += 1
+		if candidate is MainConstructionStagingC5BI2B:
+			c_stage_count += 1
+		if _c_mode and (candidate is BlueprintConstructionMaterialStaging or candidate is BlueprintConstructionStagingInputPort):
+			return &"competing_staging"
 		if _b_mode:
 			if candidate is MainConstructionReservationsC5BI2B:
 				helper_count += 1
@@ -205,8 +225,31 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 		return &"duplicate_or_missing_authority"
 	if not world.global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)):
 		return &"invalid_hub_transform"
-	if not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET) or not _drone_inert(builder, HUB_POSITION + BUILDER_OFFSET):
+	if not _drone_inert(builder, HUB_POSITION + BUILDER_OFFSET):
 		return &"drone_not_inert"
+	if _c_mode:
+		var c := world.get_node_or_null("PhysicalLogisticsVerification") as MainConstructionLogisticsC5BI2B
+		var stage := world.get_node_or_null("PhysicalStagingVerification") as MainConstructionStagingC5BI2B
+		if c_controller_count != 1 or c_stage_count != 1 or not _live(c) or not _live(stage) or not c.exact_context():
+			return &"invalid_physical_services"
+		if _c_controller_ref != null and (_c_controller_ref.get_ref() != c or _c_stage_ref.get_ref() != stage):
+			return &"physical_service_identity_changed"
+		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + BUILDER_OFFSET)):
+			return &"invalid_physical_role_guard"
+		if not _c_launched:
+			if logistics._i2b_c_logistics_latched or not logistics.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + LOGISTICS_OFFSET)) or not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET) or not c.pristine(self, stage):
+				return &"physical_services_not_pristine"
+		else:
+			if not _c_custody_valid(allowed_site):
+				return &"physical_custody_invalid"
+			for flag: String in DRONE_FLAGS:
+				if logistics.get(flag) != false:
+					return &"legacy_drone_flag_changed"
+			if logistics._battery_configured or logistics._c5p_automated or logistics._c5p_builder_runtime_latched or logistics._pickup_token != null or logistics._return_token != null or logistics._charging_owner != null or logistics._charging_token != null or logistics._assignment_job != null or logistics._site_ref != null:
+				return &"legacy_drone_binding"
+	else:
+		if c_controller_count != 0 or c_stage_count != 0 or not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET):
+			return &"drone_not_inert"
 	if network.is_processing() or network.is_physics_processing() or allocator.is_processing() or allocator.is_physics_processing():
 		return &"competing_tick"
 	var node := hub.get_power_node()
@@ -275,7 +318,7 @@ func _placement_clear(nodes: Dictionary) -> bool:
 	return physics.intersect_shape(query, 1).is_empty()
 
 func configure_foundation() -> bool:
-	if _attempted or not enable_foundation or not _exact_scope() or not _geometry_ready or enable_reservation_verification != _b_mode or (_b_mode and not _b_context()):
+	if _attempted or not enable_foundation or not _exact_scope() or not _geometry_ready or not _modes_match() or (_b_mode and not _reservation_context()):
 		return false
 	_attempted = true
 	var nodes := _named(_scope())
@@ -301,6 +344,9 @@ func configure_foundation() -> bool:
 	for key: String in nodes:
 		_refs[key] = weakref(nodes[key])
 	_latched = true
+	if _c_mode:
+		_c_controller_ref = weakref(_scope().get_node("PhysicalLogisticsVerification"))
+		_c_stage_ref = weakref(_scope().get_node("PhysicalStagingVerification"))
 	if _b_mode:
 		var hub := nodes.hub as PrototypePowerStructure
 		var helper := _scope().get_node("ReservationVerification") as MainConstructionReservationsC5BI2B
@@ -332,7 +378,7 @@ func _foundation_snapshot(allowed_site: ConstructionSite = null) -> Dictionary:
 		return _snapshot_base(&"foreign_scope")
 	if not _latched:
 		return _snapshot_base(_initial_reason)
-	if enable_reservation_verification != _b_mode or (_b_mode and (not _b_context() or not _b_seeded)):
+	if not _modes_match() or (_b_mode and (not _reservation_context() or not _b_seeded)):
 		return _snapshot_base(&"invalid_reservation_context")
 	var nodes := _named(_scope())
 	var reason := _composition_reason(nodes, allowed_site)
@@ -424,6 +470,11 @@ func preflight_snapshot() -> Dictionary:
 	result["progress"] = _job.get_progress() if _job != null else 0.0
 	result["can_plan"] = false
 	result["reservation_mode"] = _b_mode
+	result["physical_mode"] = _c_mode
+	if _c_mode:
+		var c := _c_controller()
+		result["physical"] = c.snapshot() if _live(c) else {}
+		result["physical_reason"] = c_last_result
 	if _b_mode:
 		result["reservation_reason"] = b_last_result
 		result["reservation_geometry_ready"] = _b_geometry_ready
@@ -443,7 +494,9 @@ func preflight_snapshot() -> Dictionary:
 			result.reason = &"invalid_owned_plan"
 		else:
 			result.reason = (&"queued_reserved" if _b_mode else &"queued_unclaimed") if _authorized_unclaimed else &"planned_busy"
-			if _b_mode and not _b_busy and (_b_helper().has_claim() != _authorized_unclaimed or (_authorized_unclaimed and not _b_claim_matches())):
+			if _c_mode and _c_launched:
+				result.reason = &"queued_physical"
+			elif _b_mode and not _b_busy and (_b_helper().has_claim() != _authorized_unclaimed or (_authorized_unclaimed and not _b_claim_matches())):
 				result.ready = false
 				result.reason = &"invalid_owned_reservation"
 	else:
@@ -520,7 +573,7 @@ func _verification_context() -> bool:
 	return fixture_script != null and fixture_script.resource_path == "res://tests/main_ordinary_construction_guarded_ownership_c5b_i2b1a_test.gd"
 
 func authorize_unclaimed_for_verification(site: ConstructionSite, caller: Node) -> bool:
-	if _b_mode or enable_reservation_verification or not _caller_valid(caller) or not _verification_context() or site != _original_site() or _guard_action != &"" or _settling or _quarantined:
+	if _b_mode or enable_reservation_verification or enable_physical_logistics_verification or not _caller_valid(caller) or not _verification_context() or site != _original_site() or _guard_action != &"" or _settling or _quarantined:
 		return false
 	var snapshot := preflight_snapshot()
 	if not snapshot.ready or snapshot.reason != &"planned_busy":
@@ -532,6 +585,8 @@ func authorize_unclaimed_for_verification(site: ConstructionSite, caller: Node) 
 	return not _quarantined
 
 func cancel_planned_site(site: ConstructionSite, caller: Node) -> bool:
+	if _c_mode and (_c_launched or _c_busy):
+		return false
 	if _b_mode:
 		return _b_cancel(site, caller)
 	if not _caller_valid(caller) or _guard_action != &"" or _settling or _quarantined or site != _original_site() or _job == null:
@@ -577,7 +632,7 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 		if _settling or _authorized_unclaimed or not job.i2b_guard_matches(self, token):
 			return false
 		if _b_mode:
-			if not _b_busy or not _b_context() or not _b_claim_matches() or not _b_live_admission(site):
+			if not _b_busy or not _reservation_context() or not _b_claim_matches() or not _b_live_admission(site):
 				return false
 			if _b_deny_queue_once:
 				_b_deny_queue_once = false
@@ -585,10 +640,10 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 		elif not _verification_context():
 			return false
 	elif action == &"cancel":
-		if not _settling or not job.i2b_guard_matches(self, token):
+		if (_c_mode and _c_launched) or not _settling or not job.i2b_guard_matches(self, token):
 			return false
 		if _b_mode:
-			if not _b_busy or not _b_context() or _b_helper().has_claim():
+			if not _b_busy or not _reservation_context() or _b_helper().has_claim():
 				return false
 		elif _authorized_unclaimed and not _verification_context():
 			return false
@@ -651,10 +706,13 @@ func _exit_tree() -> void:
 	_guard_action = &""
 	_b_helper_action = &""
 	_b_busy = false
+	_c_action = &""
+	_c_permit_open = false
+	_c_busy = false
 
 # I2B1-B — separate, exact reservation fixture. A branch above is retained.
 func _b_context() -> bool:
-	if not _b_mode or not enable_reservation_verification or not _exact_scope():
+	if _c_mode or enable_physical_logistics_verification or not _b_mode or not enable_reservation_verification or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
 	if not _live(current) or current.scene_file_path != B_VERIFICATION_SCOPE or _scope().get_parent() != current:
@@ -666,18 +724,20 @@ func _b_helper() -> MainConstructionReservationsC5BI2B:
 	return _b_helper_ref.get_ref() as MainConstructionReservationsC5BI2B if _b_helper_ref != null else null
 
 func i2b_take_reservation_permit(helper: Node, action: StringName) -> bool:
-	if not _b_context() or not _latched or not _b_busy or _quarantined or _exiting or action not in [&"seed", &"reserve", &"release", &"withdraw"] or _b_helper_action != action or helper != _b_helper() or not _live(helper):
+	if not _reservation_context() or not _latched or not _b_busy or _quarantined or _exiting or action not in [&"seed", &"reserve", &"release", &"withdraw", &"pickup"] or _b_helper_action != action or helper != _b_helper() or not _live(helper):
+		return false
+	if action == &"pickup" and (not _c_context() or not _c_launched or not _c_busy or _c_action != &"collect" or not _live(_c_controller()) or not _c_controller().pickup_authorized()):
 		return false
 	_b_helper_action = &""
 	return true
 
 func _b_sync_geometry(id: int, generation: RefCounted) -> void:
 	for i: int in range(2):
-		if not _b_context() or _exiting:
+		if not _reservation_context() or _exiting:
 			return
 		await get_tree().physics_frame
 		await get_tree().process_frame
-	if _b_context() and not _quarantined and not _settling and id == _plan_id and generation == _guard_token and _live(_original_site()):
+	if _reservation_context() and not _quarantined and not _settling and id == _plan_id and generation == _guard_token and _live(_original_site()):
 		_b_geometry_ready = true
 
 func _b_bill_matches(site: ConstructionSite) -> bool:
@@ -703,7 +763,7 @@ func _b_geometry(site: ConstructionSite) -> bool:
 	return _placement_clear(nodes) and _plan_geometry(_plan_transform, body)
 
 func _b_live_admission(site: ConstructionSite) -> bool:
-	if not _b_context() or not _b_bill_matches(site) or not _b_geometry(site):
+	if not _reservation_context() or not _b_bill_matches(site) or not _b_geometry(site):
 		return false
 	var hub := (_refs["hub"] as WeakRef).get_ref() as PrototypePowerStructure
 	var network := (_refs["network"] as WeakRef).get_ref() as ConstructionPowerCoverageNetwork
@@ -740,14 +800,23 @@ func _b_release(site: ConstructionSite) -> bool:
 	return ok and consumed and not _b_helper().has_claim()
 
 func deny_next_b_queue_for_verification(caller: Node) -> bool:
+	if _c_mode:
+		return false
 	# A denial-only fault seam in the exact fixture; cannot grant anything.
-	if not _b_context() or not _caller_valid(caller) or _b_busy or _quarantined or _settling or _job == null or _authorized_unclaimed:
+	if not _reservation_context() or not _caller_valid(caller) or _b_busy or _quarantined or _settling or _job == null or _authorized_unclaimed:
 		return false
 	_b_deny_queue_once = true
 	return true
 
 func reserve_and_queue_for_verification(site: ConstructionSite, caller: Node) -> bool:
-	if not _b_context() or not _caller_valid(caller) or _b_busy or _settling or _quarantined or _guard_action != &"" or site != _original_site() or _job == null or _authorized_unclaimed:
+	if _c_mode:
+		return false
+	return _reserve_and_queue(site, caller)
+
+func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
+	if _c_launched or _c_busy:
+		return false
+	if not _reservation_context() or not _caller_valid(caller) or _b_busy or _settling or _quarantined or _guard_action != &"" or site != _original_site() or _job == null or _authorized_unclaimed:
 		return false
 	if not _b_integrity(site):
 		return false
@@ -788,7 +857,9 @@ func reserve_and_queue_for_verification(site: ConstructionSite, caller: Node) ->
 	return true
 
 func _b_cancel(site: ConstructionSite, caller: Node) -> bool:
-	if not _b_context() or not _caller_valid(caller) or _b_busy or _guard_action != &"" or _settling or _quarantined or site != _original_site() or _job == null:
+	if _c_launched or _c_busy:
+		return false
+	if not _reservation_context() or not _caller_valid(caller) or _b_busy or _guard_action != &"" or _settling or _quarantined or site != _original_site() or _job == null:
 		return false
 	if not _b_integrity(site):
 		return false
@@ -812,7 +883,9 @@ func _b_cancel(site: ConstructionSite, caller: Node) -> bool:
 	return true
 
 func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
-	if not _b_context() or not _caller_valid(caller) or _b_busy or _settling or _quarantined or _guard_action != &"" or not _b_integrity(_original_site()):
+	if _c_mode:
+		return false
+	if not _reservation_context() or not _caller_valid(caller) or _b_busy or _settling or _quarantined or _guard_action != &"" or not _b_integrity(_original_site()):
 		return false
 	var s := preflight_snapshot()
 	if not s.ready or s.reason not in [&"ready_planning", &"planned_busy", &"queued_reserved"]:
@@ -827,3 +900,103 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 		_quarantined = true
 		return false
 	return ok and consumed
+
+# I2B1-C: exact new fixture only; never a general player or B entry point.
+func _modes_match() -> bool:
+	return enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+
+func _c_context() -> bool:
+	if not _c_mode or not _modes_match() or not _exact_scope():
+		return false
+	var current := get_tree().current_scene
+	if not _live(current) or current.scene_file_path != C_VERIFICATION_SCOPE or _scope().get_parent() != current:
+		return false
+	var script := current.get_script() as Script
+	return script != null and script.resource_path == C_VERIFICATION_SCRIPT
+
+func _reservation_context() -> bool:
+	return _c_context() if _c_mode else _b_context()
+
+func _c_controller() -> MainConstructionLogisticsC5BI2B:
+	return _c_controller_ref.get_ref() as MainConstructionLogisticsC5BI2B if _c_controller_ref != null else null
+
+func _c_stage() -> MainConstructionStagingC5BI2B:
+	return _c_stage_ref.get_ref() as MainConstructionStagingC5BI2B if _c_stage_ref != null else null
+
+func _c_worker() -> PrototypeConstructionWorkerDrone:
+	return (_refs["logistics"] as WeakRef).get_ref() as PrototypeConstructionWorkerDrone if _refs.has("logistics") else null
+
+func _c_fixture_caller(caller: Node) -> bool:
+	return _c_context() and _live(caller) and caller == get_tree().current_scene
+
+func _c_custody_valid(site: ConstructionSite) -> bool:
+	if not _c_context() or not _c_launched or not _live(site) or site != _original_site() or _job == null or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or not _site_pristine(site, _job, _plan_transform, ConstructionJob.State.QUEUED) or not _b_bill_matches(site) or not _live(_c_controller()) or not _live(_c_stage()) or _b_dock_ref == null:
+		return false
+	return _c_controller().valid_custody(self, _c_worker(), site, _job, _guard_token, _b_dock_ref.get_ref() as PrototypeDroneStorageDock, _c_stage(), _b_bill.item, _b_bill.amount, _b_helper())
+
+func reserve_and_queue_c_for_verification(site: ConstructionSite, caller: Node) -> bool:
+	if not _c_fixture_caller(caller) or _c_launched or _c_busy or not _refs.has("interaction"):
+		return false
+	return _reserve_and_queue(site, (_refs["interaction"] as WeakRef).get_ref() as Node)
+
+func i2b_take_logistics_permit(controller: Node, action: StringName) -> bool:
+	if not _c_context() or not _c_busy or not _c_permit_open or _c_action != action or not _live(controller) or controller != _c_controller() or _quarantined or _exiting:
+		return false
+	_c_permit_open = false
+	return true
+
+func i2b_c_debit(controller: Node) -> bool:
+	# Invoked only synchronously from the original worker's consumed
+	# collect permit. No second debit, caller-supplied source or item.
+	if not _c_context() or not _c_launched or not _c_busy or _c_action != &"collect" or _c_permit_open or _quarantined or _b_busy or not _live(controller) or controller != _c_controller() or not _c_controller().pickup_authorized() or not _b_claim_matches():
+		return false
+	_b_busy = true
+	_b_helper_action = &"pickup"
+	var debited := _b_helper().consume_original_c(self, _original_site(), _job, _guard_token, _b_bill.item, _b_bill.amount)
+	var consumed := _b_helper_action == &""
+	_b_helper_action = &""
+	_b_busy = false
+	# A successful physical debit must be reported to the worker for cargo
+	# custody even if a later invariant fails; the outer action quarantines.
+	if debited and not consumed:
+		_quarantined = true
+	return debited
+
+func physical_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _c_fixture_caller(caller) or _exiting or _c_busy or _b_busy or _quarantined or _settling or site != _original_site() or not _authorized_unclaimed or _guard_action != &"":
+		return false
+	var s := preflight_snapshot()
+	if not s.ready or not _live(_c_controller()) or not _live(_c_stage()):
+		_quarantined = true
+		c_last_result = &"physical_integrity_fault"
+		return false
+	# In the launched scope, a power/geometry failure observed by any
+	# explicit request locks the mission, even if the requested action is
+	# inappropriate for its phase. No autonomous monitoring or resume.
+	if _c_launched and not _b_live_admission(site):
+		_quarantined = true
+		c_last_result = &"physical_admission_denied"
+		return false
+	if not _c_controller().can_action(action, delta) or (action == &"launch" and _c_launched) or (action != &"launch" and not _c_launched):
+		return false
+	if not _c_launched and not _b_live_admission(site):
+		c_last_result = &"physical_admission_denied"
+		if _c_launched:
+			_quarantined = true
+		return false
+	_c_busy = true
+	_c_action = action
+	_c_permit_open = true
+	if action == &"launch":
+		_c_launched = true
+	var ok := _c_controller().run_action(self, action, delta, _c_worker(), site, _job, _guard_token, _b_dock_ref.get_ref() as PrototypeDroneStorageDock, _c_stage(), _b_bill.item, _b_bill.amount)
+	var consumed := not _c_permit_open
+	_c_permit_open = false
+	_c_action = &""
+	_c_busy = false
+	if not ok or not consumed or _quarantined or not _c_custody_valid(site) or not preflight_snapshot().ready:
+		_quarantined = true
+		c_last_result = &"physical_action_quarantined"
+		return false
+	c_last_result = _c_controller().phase
+	return true

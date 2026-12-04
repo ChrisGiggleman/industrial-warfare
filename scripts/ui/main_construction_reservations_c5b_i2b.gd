@@ -23,6 +23,8 @@ var _claim_job: ConstructionJob
 var _claim_generation: RefCounted
 var _claim_item: ItemDefinition
 var _claim_amount: int = 0
+var _picked_amount: int = 0
+var _picked_receipt: Dictionary = {}
 
 func _ready() -> void:
 	set_process(false)
@@ -35,7 +37,7 @@ func _owner_valid(owner: Node) -> bool:
 	if not enable_reservation_verification or not _live(self) or not _live(owner) or not _live(get_parent()) or owner.get_parent() != get_parent() or get_parent().get_node_or_null("OrdinaryConstructionAuthority") != owner or get_parent().get_node_or_null("ReservationVerification") != self:
 		return false
 	var script := owner.get_script() as Script
-	return script != null and script.resource_path == OWNER_SCRIPT and bool(owner.call("_b_context")) and not is_processing() and not is_physics_processing()
+	return script != null and script.resource_path == OWNER_SCRIPT and bool(owner.call("_reservation_context")) and not is_processing() and not is_physics_processing()
 
 func _take(owner: Node, action: StringName) -> bool:
 	return _owner_valid(owner) and bool(owner.call("i2b_take_reservation_permit", self, action))
@@ -84,7 +86,12 @@ func valid_ledger() -> bool:
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
 	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims or not inventory._drone_return_claims.is_empty():
 		return false
-	if _expected_stock != 15 - _withdrawn or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+	if _expected_stock != 15 - _withdrawn - _picked_amount or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+		return false
+	if _picked_amount != 0:
+		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != _expected_revision or _claim_token != null:
+			return false
+	elif not _picked_receipt.is_empty():
 		return false
 	if _claim_token == null:
 		return inventory._drone_stock_claims.is_empty() and _claim_amount == 0 and _claim_job == null and _claim_generation == null and _claim_site == null and _claim_item == null
@@ -97,7 +104,7 @@ func matches_claim(site: ConstructionSite, job: ConstructionJob, generation: Ref
 	return valid_ledger() and _claim_token != null and _live(site) and _claim_site.get_ref() == site and site.job == job and _claim_job == job and _claim_generation == generation and generation != null and _claim_item == item and _claim_amount == amount
 
 func reserve_original(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
-	if not valid_ledger() or _owner_ref.get_ref() != owner or _claim_token != null or not _live(site) or site.get_parent() != get_parent() or site.job != job or job == null or job.state != ConstructionJob.State.PLANNED or not job.i2b_guard_matches(owner, generation):
+	if not valid_ledger() or _picked_amount != 0 or _owner_ref.get_ref() != owner or _claim_token != null or not _live(site) or site.get_parent() != get_parent() or site.job != job or job == null or job.state != ConstructionJob.State.PLANNED or not job.i2b_guard_matches(owner, generation):
 		return false
 	var bill := read_bill(site.target_definition)
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
@@ -146,4 +153,31 @@ func withdraw_fixture_stock(owner: Node, amount: int) -> bool:
 
 func snapshot() -> Dictionary:
 	var inventory := stock()
-	return {"ledger_valid": valid_ledger(), "seeded": _seeded, "withdrawn": _withdrawn, "expected_stock": _expected_stock, "expected_revision": _expected_revision, "physical": inventory.get_total_amount() if _live(inventory) else -1, "reserved": inventory.get_reserved_amount(INGOT) if _live(inventory) else -1, "unreserved": inventory.get_unreserved_amount(INGOT) if _live(inventory) else -1, "revision": inventory.get_mutation_revision() if _live(inventory) else -1, "owned_claim": _claim_amount}
+	return {"ledger_valid": valid_ledger(), "seeded": _seeded, "withdrawn": _withdrawn, "expected_stock": _expected_stock, "expected_revision": _expected_revision, "physical": inventory.get_total_amount() if _live(inventory) else -1, "reserved": inventory.get_reserved_amount(INGOT) if _live(inventory) else -1, "unreserved": inventory.get_unreserved_amount(INGOT) if _live(inventory) else -1, "revision": inventory.get_mutation_revision() if _live(inventory) else -1, "owned_claim": _claim_amount, "picked": _picked_amount}
+
+# C-only exact original claim debit. Keep provenance after consumption.
+func consume_original_c(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("_c_context")) or _picked_amount != 0 or not matches_claim(site, job, generation, item, amount) or job.state != ConstructionJob.State.QUEUED or not job.i2b_guard_matches(owner, generation):
+		return false
+	if not _take(owner, &"pickup"):
+		return false
+	if not stock().consume_drone_stock_claim(_claim_token, item, amount):
+		return false
+	_picked_receipt = {"site": weakref(site), "job": job, "generation": generation, "item": item, "amount": amount, "source": _stock_ref, "dock": _dock_ref, "stock_token": _claim_token, "source_revision": _expected_revision + 1}
+	_picked_amount = amount
+	_expected_stock -= amount
+	_expected_revision += 1
+	_claim_token = null
+	_claim_site = null
+	_claim_job = null
+	_claim_generation = null
+	_claim_item = null
+	_claim_amount = 0
+	# True means actual debit happened, even if a subsequent ledger proof
+	# fails. Caller must preserve real cargo and quarantine on bad proof.
+	return true
+
+func matches_picked(site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
+	if not valid_ledger() or _picked_receipt.is_empty() or _picked_amount != amount or amount <= 0 or not _live(site):
+		return false
+	return _picked_receipt.site.get_ref() == site and site.job == job and _picked_receipt.job == job and _picked_receipt.generation == generation and generation != null and _picked_receipt.item == item and _picked_receipt.amount == amount and _picked_receipt.source.get_ref() == stock() and _picked_receipt.dock.get_ref() == _dock_ref.get_ref()
