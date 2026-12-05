@@ -9,6 +9,10 @@ class_name MainOrdinaryConstructionAuthorityC5BI2B
 @export var enable_physical_logistics_verification: bool = false
 const C_VERIFICATION_SCOPE := "res://tests/main_ordinary_construction_physical_logistics_c5b_i2b1c_test.tscn"
 const C_VERIFICATION_SCRIPT := "res://tests/main_ordinary_construction_physical_logistics_c5b_i2b1c_test.gd"
+@export var enable_physical_return_verification: bool = false
+var _d_mode: bool = false
+const D_SCOPE := "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn"
+const D_SCRIPT := "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd"
 var _c_mode: bool = false
 var _c_launched: bool = false
 var _c_busy: bool = false
@@ -99,6 +103,7 @@ var _authorized_unclaimed: bool = false
 func _ready() -> void:
 	_b_mode = enable_reservation_verification
 	_c_mode = enable_physical_logistics_verification
+	_d_mode = enable_physical_return_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -471,6 +476,8 @@ func preflight_snapshot() -> Dictionary:
 	result["can_plan"] = false
 	result["reservation_mode"] = _b_mode
 	result["physical_mode"] = _c_mode
+	if _d_mode:
+		result["physical_return_mode"] = _d_context()
 	if _c_mode:
 		var c := _c_controller()
 		result["physical"] = c.snapshot() if _live(c) else {}
@@ -724,7 +731,7 @@ func _b_helper() -> MainConstructionReservationsC5BI2B:
 	return _b_helper_ref.get_ref() as MainConstructionReservationsC5BI2B if _b_helper_ref != null else null
 
 func i2b_take_reservation_permit(helper: Node, action: StringName) -> bool:
-	if not _reservation_context() or not _latched or not _b_busy or _quarantined or _exiting or action not in [&"seed", &"reserve", &"release", &"withdraw", &"pickup"] or _b_helper_action != action or helper != _b_helper() or not _live(helper):
+	if not _reservation_context() or not _latched or not _b_busy or _quarantined or _exiting or (action not in [&"seed", &"reserve", &"release", &"withdraw", &"pickup"] and not (_d_context() and action in [&"d_reserve", &"d_release", &"d_deposit", &"d_aux_add", &"d_aux_remove"])) or _b_helper_action != action or helper != _b_helper() or not _live(helper):
 		return false
 	if action == &"pickup" and (not _c_context() or not _c_launched or not _c_busy or _c_action != &"collect" or not _live(_c_controller()) or not _c_controller().pickup_authorized()):
 		return false
@@ -903,16 +910,16 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
-	if not _live(current) or current.scene_file_path != C_VERIFICATION_SCOPE or _scope().get_parent() != current:
+	if not _live(current) or current.scene_file_path != (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE) or _scope().get_parent() != current:
 		return false
 	var script := current.get_script() as Script
-	return script != null and script.resource_path == C_VERIFICATION_SCRIPT
+	return script != null and script.resource_path == (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT)
 
 func _reservation_context() -> bool:
 	return _c_context() if _c_mode else _b_context()
@@ -1000,3 +1007,32 @@ func physical_action_for_verification(site: ConstructionSite, caller: Node, acti
 		return false
 	c_last_result = _c_controller().phase
 	return true
+
+# D shares the proven C outbound path, but only the separately latched fixture
+# may request recovery actions. No player cancellation or job state changes.
+func _d_context() -> bool:
+	return _d_mode and _c_context()
+
+func i2b_d_inventory(controller: Node, action: StringName) -> bool:
+	if not _d_context() or not _c_busy or _c_permit_open or _quarantined or _b_busy or not _live(controller) or controller != _c_controller() or not controller.call("d_inventory_authorized", action):
+		return false
+	_b_busy = true
+	_b_helper_action = action
+	var ok := false
+	match action:
+		&"release":
+			ok = _b_helper().release_original(self, _original_site(), _job, _guard_token, _b_bill.item, _b_bill.amount)
+		&"d_reserve":
+			ok = _b_helper().d_reserve(self, _original_site(), _job, _guard_token, _b_bill.item, _b_bill.amount)
+		&"d_release":
+			ok = _b_helper().d_release_return(self, _b_bill.item, _b_bill.amount)
+		&"d_deposit":
+			ok = _b_helper().d_deposit(self, _b_bill.item, _b_bill.amount)
+		&"d_aux_add", &"d_aux_remove":
+			ok = _b_helper().d_aux(self, action)
+	var consumed := _b_helper_action == &""
+	_b_helper_action = &""
+	_b_busy = false
+	if ok and not consumed:
+		_quarantined = true
+	return ok

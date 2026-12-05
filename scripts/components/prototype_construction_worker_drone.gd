@@ -1920,16 +1920,16 @@ func _i2b_c_scope() -> bool:
 	if root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self:
 		return false
 	var fixture := get_tree().current_scene
-	if not _delivery_live(fixture) or fixture.scene_file_path != I2B_C_FIXTURE or root.get_parent() != fixture:
+	if not _delivery_live(fixture) or fixture.scene_file_path not in [I2B_C_FIXTURE, "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn"] or root.get_parent() != fixture:
 		return false
 	var script := fixture.get_script() as Script
-	if script == null or script.resource_path != I2B_C_FIXTURE_SCRIPT:
+	if script == null or script.resource_path != (I2B_C_FIXTURE_SCRIPT if fixture.scene_file_path == I2B_C_FIXTURE else "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd"):
 		return false
 	var authority := root.get_node_or_null("OrdinaryConstructionAuthority")
 	if not _delivery_live(authority):
 		return false
 	var authority_script := authority.get_script() as Script
-	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true
+	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE)
 
 func _i2b_c_legacy_blocked() -> bool:
 	return _i2b_c_scope_latched or _i2b_c_logistics_latched or _i2b_c_scope()
@@ -2000,6 +2000,50 @@ func i2b_c_unload(owner: Node, token: RefCounted, target: Vector3, item: ItemDef
 	if _cargo_amount != 0:
 		_state = FlightState.CARGO_HELD
 		return false
+	_cargo_item = null
+	_state = FlightState.DELIVERED
+	return true
+
+func _i2b_d_take(owner: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
+	return _delivery_live(owner) and _i2b_c_owner_valid(owner) and bool(owner.call("d_context")) and _i2b_c_take(owner, token, action, target, delta)
+
+func i2b_d_begin(owner: Node, token: RefCounted, action: StringName, target: Vector3) -> bool:
+	if action == &"abort_empty":
+		if _state not in [FlightState.PICKUP_OUTBOUND, FlightState.AT_PICKUP] or _cargo_amount != 0 or _cargo_item != null:
+			return false
+	elif action == &"home":
+		if _state != FlightState.DELIVERED or _cargo_amount != 0 or _cargo_item != null:
+			return false
+	elif action == &"abort_loaded" or action == &"retry":
+		if _state not in [FlightState.CARGO_HELD, FlightState.DELIVERY_OUTBOUND, FlightState.AT_DELIVERY, FlightState.RECOVERY_WAIT] or _cargo_amount <= 0 or _cargo_item == null:
+			return false
+	elif action == &"release_return":
+		if _state not in [FlightState.RECOVERY_OUTBOUND, FlightState.AT_RECOVERY] or _cargo_amount <= 0 or _cargo_item == null:
+			return false
+	else:
+		return false
+	if not _i2b_d_take(owner, token, action, target, 0.0):
+		return false
+	if action in [&"abort_loaded", &"retry", &"release_return"]:
+		_state = FlightState.RECOVERY_OUTBOUND if bool(owner.call("d_has_return_claim")) else FlightState.RECOVERY_WAIT
+	else:
+		_state = FlightState.RECOVERY_HOME
+	return true
+
+func i2b_d_step(owner: Node, token: RefCounted, target: Vector3, delta: float) -> bool:
+	if _state not in [FlightState.RECOVERY_OUTBOUND, FlightState.RECOVERY_HOME] or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not _i2b_d_take(owner, token, &"step", target, delta):
+		return false
+	global_position = global_position.move_toward(target, 2.0 * delta)
+	if global_position.distance_to(target) <= 0.00001:
+		_state = FlightState.AT_RECOVERY if _state == FlightState.RECOVERY_OUTBOUND else FlightState.DOCKED
+	return true
+
+func i2b_d_deposit(owner: Node, token: RefCounted, target: Vector3, item: ItemDefinition, amount: int) -> bool:
+	if _state != FlightState.AT_RECOVERY or _cargo_item != item or _cargo_amount != amount or amount <= 0 or global_position.distance_to(target) > 0.00001 or not _i2b_d_take(owner, token, &"deposit", target, 0.0):
+		return false
+	if not bool(owner.call("d_credit_return", self, token, item, amount)):
+		return false
+	_cargo_amount = 0
 	_cargo_item = null
 	_state = FlightState.DELIVERED
 	return true

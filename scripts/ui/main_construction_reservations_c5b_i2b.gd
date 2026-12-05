@@ -51,7 +51,7 @@ func read_bill(definition: BuildingDefinition) -> Dictionary:
 	return {"line": line, "item": line.item, "amount": line.amount}
 
 func pristine_services(owner: Node, hub: PrototypePowerStructure, stock: InventoryComponent, dock: PrototypeDroneStorageDock) -> bool:
-	return _owner_valid(owner) and _live(hub) and _live(stock) and _live(dock) and hub.get_parent() == get_parent() and hub == get_parent().get_node_or_null("MainHub") and stock.get_parent() == hub and stock == hub.get_node_or_null("InventoryComponent") and dock.get_parent() == hub and dock == hub.get_node_or_null("ReservationPickupDock") and dock.transform.is_equal_approx(Transform3D(Basis.IDENTITY, DOCK_POSITION)) and dock.enable_isolated_dock and dock.allow_pickup and not dock.allow_returns and dock.minimum_retained == 0
+	return _owner_valid(owner) and _live(hub) and _live(stock) and _live(dock) and hub.get_parent() == get_parent() and hub == get_parent().get_node_or_null("MainHub") and stock.get_parent() == hub and stock == hub.get_node_or_null("InventoryComponent") and dock.get_parent() == hub and dock == hub.get_node_or_null("ReservationPickupDock") and dock.transform.is_equal_approx(Transform3D(Basis.IDENTITY, DOCK_POSITION)) and dock.enable_isolated_dock and dock.allow_pickup and dock.allow_returns == bool(owner.call("_d_context")) and dock.minimum_retained == 0
 
 func bind_and_seed(owner: Node, hub: PrototypePowerStructure, stock: InventoryComponent, dock: PrototypeDroneStorageDock) -> bool:
 	if _attempted or not pristine_services(owner, hub, stock, dock) or not dock.available or stock.max_capacity != 40 or stock.get_total_amount() != 0 or stock.get_mutation_revision() != 0 or stock.enable_isolated_drone_claims or stock.enable_isolated_drone_return_claims or not stock._drone_stock_claims.is_empty() or not stock._drone_return_claims.is_empty() or hub.has_meta(&"iw_prototype_starter_stock_seeded"):
@@ -69,6 +69,7 @@ func bind_and_seed(owner: Node, hub: PrototypePowerStructure, stock: InventoryCo
 	if not ok:
 		return false
 	stock.enable_isolated_drone_claims = true
+	stock.enable_isolated_drone_return_claims = bool(owner.call("_d_context"))
 	_expected_stock = 15
 	_expected_revision = 1
 	_seeded = true
@@ -84,12 +85,12 @@ func valid_ledger() -> bool:
 	var hub := _hub_ref.get_ref() as PrototypePowerStructure
 	var inventory := stock()
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
-	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims or not inventory._drone_return_claims.is_empty():
+	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims != bool(owner.call("_d_context")) or not _d_claim_valid(inventory):
 		return false
-	if _expected_stock != 15 - _withdrawn - _picked_amount or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+	if _expected_stock != 15 - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
 		return false
 	if _picked_amount != 0:
-		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != _expected_revision or _claim_token != null:
+		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != (_d_pickup_revision if bool(owner.call("_d_context")) else _expected_revision) or _claim_token != null:
 			return false
 	elif not _picked_receipt.is_empty():
 		return false
@@ -153,18 +154,35 @@ func withdraw_fixture_stock(owner: Node, amount: int) -> bool:
 
 func snapshot() -> Dictionary:
 	var inventory := stock()
-	return {"ledger_valid": valid_ledger(), "seeded": _seeded, "withdrawn": _withdrawn, "expected_stock": _expected_stock, "expected_revision": _expected_revision, "physical": inventory.get_total_amount() if _live(inventory) else -1, "reserved": inventory.get_reserved_amount(INGOT) if _live(inventory) else -1, "unreserved": inventory.get_unreserved_amount(INGOT) if _live(inventory) else -1, "revision": inventory.get_mutation_revision() if _live(inventory) else -1, "owned_claim": _claim_amount, "picked": _picked_amount}
+	var result := {"ledger_valid": valid_ledger(), "seeded": _seeded, "withdrawn": _withdrawn, "expected_stock": _expected_stock, "expected_revision": _expected_revision, "physical": inventory.get_total_amount() if _live(inventory) else -1, "reserved": inventory.get_reserved_amount(INGOT) if _live(inventory) else -1, "unreserved": inventory.get_unreserved_amount(INGOT) if _live(inventory) else -1, "revision": inventory.get_mutation_revision() if _live(inventory) else -1, "owned_claim": _claim_amount, "picked": _picked_amount}
+	if _owner_ref != null and _live(_owner_ref.get_ref()) and bool(_owner_ref.get_ref().call("_d_context")):
+		result["return_reserved"] = inventory.get_reserved_return_space() if _live(inventory) else -1
+		result["returned"] = _d_returned
+		result["aux_balance"] = _d_aux_balance
+	return result
 
 # C-only exact original claim debit. Keep provenance after consumption.
 func consume_original_c(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
 	if not _owner_valid(owner) or not bool(owner.call("_c_context")) or _picked_amount != 0 or not matches_claim(site, job, generation, item, amount) or job.state != ConstructionJob.State.QUEUED or not job.i2b_guard_matches(owner, generation):
 		return false
+	var d_lease: RefCounted = null
+	if bool(owner.call("_d_context")):
+		var controller := owner.call("_c_controller") as Node
+		if not _live(controller):
+			return false
+		d_lease = controller.get("_flight_token") as RefCounted
+		if d_lease == null:
+			return false
 	if not _take(owner, &"pickup"):
 		return false
 	if not stock().consume_drone_stock_claim(_claim_token, item, amount):
 		return false
 	_picked_receipt = {"site": weakref(site), "job": job, "generation": generation, "item": item, "amount": amount, "source": _stock_ref, "dock": _dock_ref, "stock_token": _claim_token, "source_revision": _expected_revision + 1}
 	_picked_amount = amount
+	if bool(owner.call("_d_context")):
+		_d_pickup_revision = _expected_revision + 1
+		_picked_receipt["flight_token"] = d_lease
+		_picked_receipt.make_read_only()
 	_expected_stock -= amount
 	_expected_revision += 1
 	_claim_token = null
@@ -181,3 +199,72 @@ func matches_picked(site: ConstructionSite, job: ConstructionJob, generation: Re
 	if not valid_ledger() or _picked_receipt.is_empty() or _picked_amount != amount or amount <= 0 or not _live(site):
 		return false
 	return _picked_receipt.site.get_ref() == site and site.job == job and _picked_receipt.job == job and _picked_receipt.generation == generation and generation != null and _picked_receipt.item == item and _picked_receipt.amount == amount and _picked_receipt.source.get_ref() == stock() and _picked_receipt.dock.get_ref() == _dock_ref.get_ref()
+
+var _d_released_return_tokens: Array[RefCounted] = []
+var _d_return_token: RefCounted
+var _d_returned: int = 0
+var _d_pickup_revision: int = 0
+var _d_return_receipt: Dictionary = {}
+var _d_aux_balance: int = 0
+var _d_aux_added: bool = false
+var _d_aux_removed: bool = false
+
+func _d_claim_valid(inventory: InventoryComponent) -> bool:
+	if not inventory.enable_isolated_drone_return_claims and (_d_return_token != null or _d_returned != 0 or _d_aux_balance != 0 or not _d_return_receipt.is_empty() or not _d_released_return_tokens.is_empty()):
+		return false
+	if _d_return_token == null:
+		return inventory._drone_return_claims.is_empty()
+	return inventory._drone_return_claims.size() == 1 and inventory.has_drone_return_claim(_d_return_token, INGOT, _picked_amount) and _d_returned == 0 and _d_return_token not in _d_released_return_tokens
+
+func d_reserve(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not matches_picked(site, job, generation, item, amount) or _d_return_token != null or _d_returned != 0 or not _take(owner, &"d_reserve"):
+		return false
+	var token := RefCounted.new()
+	if not stock().reserve_drone_return_space(token, item, amount):
+		return false
+	_d_return_token = token
+	return true
+
+func d_deposit(owner: Node, item: ItemDefinition, amount: int) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token == null or _d_returned != 0 or item != INGOT or amount != _picked_amount or not _picked_receipt.has("flight_token") or _picked_receipt.flight_token == null or not _take(owner, &"d_deposit"):
+		return false
+	if not stock().consume_drone_return_claim(_d_return_token, item, amount):
+		return false
+	_d_return_receipt = {"flight_token": _picked_receipt.flight_token, "pickup_token": _picked_receipt.stock_token, "return_token": _d_return_token, "job": _picked_receipt.job, "generation": _picked_receipt.generation, "source": _stock_ref, "dock": _dock_ref, "item": item, "amount": amount, "credit_revision": _expected_revision + 1}
+	_d_return_receipt.make_read_only()
+	_d_return_token = null
+	_d_returned = amount
+	_expected_stock += amount
+	_expected_revision += 1
+	# True reports actual credit even if the outer proof subsequently fails.
+	return true
+
+func d_aux(owner: Node, action: StringName) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token != null or _d_returned != 0 or _picked_amount != 5 or not _take(owner, action):
+		return false
+	if action == &"d_aux_add" and not _d_aux_added and _expected_stock == 10:
+		var accepted := stock().add_item(INGOT, 26)
+		_d_aux_balance += accepted
+		_expected_stock += accepted
+		if accepted > 0:
+			_expected_revision += 1
+		_d_aux_added = true
+		return accepted == 26
+	if action == &"d_aux_remove" and _d_aux_added and not _d_aux_removed and _expected_stock == 36:
+		if not stock().remove_item(INGOT, 1):
+			return false
+		_d_aux_balance -= 1
+		_expected_stock -= 1
+		_expected_revision += 1
+		_d_aux_removed = true
+		return true
+	return false
+
+func d_release_return(owner: Node, item: ItemDefinition, amount: int) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token == null or _d_returned != 0 or item != INGOT or amount != _picked_amount or not _take(owner, &"d_release"):
+		return false
+	if not stock().has_drone_return_claim(_d_return_token, item, amount) or not stock().release_drone_return_space(_d_return_token):
+		return false
+	_d_released_return_tokens.append(_d_return_token)
+	_d_return_token = null
+	return true
