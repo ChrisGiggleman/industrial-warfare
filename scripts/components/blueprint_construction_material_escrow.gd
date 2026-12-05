@@ -14,6 +14,11 @@ var _next_id: int = 1
 
 
 func reserve(site: ConstructionSite, source: InventoryComponent, costs: Dictionary) -> int:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		if self != b2._c2_escrow or not is_instance_valid(site) or site != b2.site or source != b2.buffer or costs != ConstructionMaterialBill.get_costs(site.target_definition) or not b2.c5p_staged_permitted(&"seal", scope.get_node_or_null("LogisticsDrone") as PrototypeConstructionWorkerDrone):
+			return 0
 	if not _queued(site) or not _live(source) or not _valid_costs(costs):
 		return 0
 	if reservation_for(site) != 0:
@@ -52,6 +57,21 @@ func reserve(site: ConstructionSite, source: InventoryComponent, costs: Dictiona
 # Refund the entire escrow or keep it intact for later recovery.
 # An alternative inventory is allowed when the source has filled/vanished.
 func recover_to(id: int, destination: InventoryComponent = null) -> bool:
+	var scope := get_parent()
+	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
+	if is_instance_valid(b2) and b2.c5p_staged_mode():
+		if self != b2._c2_escrow or id != b2._c3_escrow_id or b2._c1_job == null or b2._c1_job.state != ConstructionJob.State.CANCELLED or b2._c3_ticket <= 0 or (destination != null and destination != b2.buffer) or not b2._c5p_staged_receiver_pinned() or not is_instance_valid(b2._c3_audit) or not b2._c3_audit._records.has(b2._c3_ticket) or not _records.has(id):
+			return false
+		# B2c: an external cancellation signal is not a controlled handback.
+		# Preserve the original ledger until the named builder actually
+		# authorizes cancellation, or the existing C3 owner takes custody.
+		if b2.c5p_construction_ticks() and b2.phase == &"c4_builder_owned":
+			var builder_controller := scope.get_node_or_null("B3BuilderController") as SpecializedDroneBuilderE3d5c6fB3
+			if not is_instance_valid(builder_controller) or builder_controller.is_queued_for_deletion() or not builder_controller._c5p_runtime_latched or not builder_controller._c5p_busy or builder_controller._c5p_action != &"cancel" or builder_controller.original_job != b2._c1_job or builder_controller.escrow_id != id or not builder_controller._c5p_physical_identity():
+				return false
+		var proof: Dictionary = b2._c3_audit._records[b2._c3_ticket]
+		if proof["original_job"] != b2._c1_job or proof["original_site_id"] != b2._c5p_staged_site_id or proof["buffer"].get_ref() != b2.buffer or int(proof["escrow_id"]) != id or _records[id]["source"].get_ref() != b2.buffer:
+			return false
 	if not _records.has(id):
 		return false
 	var record: Dictionary = _records[id]

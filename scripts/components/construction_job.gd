@@ -39,6 +39,69 @@ var _workers_available: bool = false
 
 var _lifecycle: ConstructionLifecycle = ConstructionLifecycle.new()
 
+# B2c exact-job guard. Once admitted, loss of the controller cannot reopen
+# direct readiness grants or the legacy work timer. The first implementation
+# checkpoint keeps the lock closed until the coupled action guards exist.
+# I2B1-A: separate permanent latch for the original ordinary job. No
+# readiness or work grant exists in this milestone. Loss of owner cannot
+# restore legacy public mutation paths. RefCounted identity is per job.
+var _i2b_guard_latched: bool = false
+var _i2b_guard_owner: WeakRef
+var _i2b_guard_token: RefCounted
+
+func _i2b_live_owner(owner: Node) -> bool:
+	if not is_instance_valid(owner) or not owner.is_inside_tree() or owner.is_queued_for_deletion():
+		return false
+	var root := owner.get_parent()
+	var script := owner.get_script() as Script
+	return is_instance_valid(root) and root.is_inside_tree() and not root.is_queued_for_deletion() and root.scene_file_path == "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.tscn" and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd"
+
+func _i2b_unclaimed() -> bool:
+	return _configured and _requires_power and _requires_materials and _requires_workers and not _power_available and not _materials_available and not _workers_available and _lifecycle.state == ConstructionLifecycle.State.PLANNED and get_progress() == 0.0
+
+func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
+	if _i2b_guard_latched or _c5p_builder_guard_latched or state != State.PLANNED or not _i2b_unclaimed() or token == null or not _i2b_live_owner(owner):
+		return false
+	if not bool(owner.call("i2b_take_job_permit", self, token, &"latch")):
+		return false
+	_i2b_guard_owner = weakref(owner)
+	_i2b_guard_token = token
+	_i2b_guard_latched = true
+	return true
+
+func i2b_guard_matches(owner: Node, token: RefCounted) -> bool:
+	return _i2b_guard_latched and token != null and token == _i2b_guard_token and _i2b_guard_owner != null and _i2b_live_owner(owner) and _i2b_guard_owner.get_ref() == owner
+
+func i2b_authorize_unclaimed(owner: Node, token: RefCounted) -> bool:
+	if not i2b_guard_matches(owner, token) or state != State.PLANNED or not _i2b_unclaimed():
+		return false
+	if not bool(owner.call("i2b_take_job_permit", self, token, &"queue")):
+		return false
+	# All three requirements remain unavailable; lifecycle never starts.
+	_set_state(State.QUEUED)
+	return state == State.QUEUED
+
+func i2b_cancel_unclaimed(owner: Node, token: RefCounted) -> bool:
+	if not i2b_guard_matches(owner, token) or state not in [State.PLANNED, State.QUEUED] or not _i2b_unclaimed():
+		return false
+	if not bool(owner.call("i2b_take_job_permit", self, token, &"cancel")):
+		return false
+	_set_state(State.CANCELLED)
+	job_cancelled.emit()
+	return state == State.CANCELLED
+
+var _c5p_builder_guard_latched: bool = false
+var _c5p_builder_guard_owner: WeakRef
+
+func latch_c5p_builder_guard(controller: Node) -> bool:
+	if _i2b_guard_latched or _c5p_builder_guard_latched or state != State.QUEUED or not is_instance_valid(controller) or not controller.is_inside_tree() or controller.is_queued_for_deletion():
+		return false
+	if not controller is SpecializedDroneBuilderE3d5c6fB3 or not controller.c5p_guard_latch_authorized(self):
+		return false
+	_c5p_builder_guard_owner = weakref(controller)
+	_c5p_builder_guard_latched = true
+	return true
+
 
 func _init() -> void:
 	_lifecycle.construction_completed.connect(_on_lifecycle_completed)
@@ -69,7 +132,7 @@ func configure(
 # Priority changes never modify authorization, availability, or progress.
 # A queued job may be reprioritized; an active job is already assigned work.
 func set_priority(new_priority: int) -> bool:
-	if not _configured:
+	if _i2b_guard_latched or not _configured:
 		return false
 	if state not in [State.PLANNED, State.QUEUED]:
 		return false
@@ -99,7 +162,7 @@ static func priority_name(value: int) -> String:
 
 
 func authorize() -> bool:
-	if not _configured or state != State.PLANNED:
+	if _i2b_guard_latched or not _configured or state != State.PLANNED:
 		return false
 
 	_set_state(State.QUEUED)
@@ -118,7 +181,10 @@ func set_availability(
 	materials_available: bool,
 	workers_available: bool
 ) -> bool:
-	if state == State.COMPLETE or state == State.CANCELLED:
+	if _i2b_guard_latched or state == State.COMPLETE or state == State.CANCELLED:
+		return false
+
+	if _c5p_builder_guard_latched and power_available and materials_available and workers_available:
 		return false
 
 	_power_available = power_available
@@ -164,19 +230,19 @@ func _refresh_readiness() -> void:
 # =============================================================================
 
 func advance(delta: float) -> void:
-	if state != State.CONSTRUCTING:
+	if _i2b_guard_latched or _c5p_builder_guard_latched or state != State.CONSTRUCTING:
 		return
 	_lifecycle.advance(delta)
 
 
 func set_work_multiplier(multiplier: float) -> bool:
-	if not _configured or state == State.COMPLETE or state == State.CANCELLED:
+	if _i2b_guard_latched or _c5p_builder_guard_latched or not _configured or state == State.COMPLETE or state == State.CANCELLED:
 		return false
 	return _lifecycle.set_work_multiplier(multiplier)
 
 
 func cancel() -> bool:
-	if state == State.COMPLETE or state == State.CANCELLED:
+	if _i2b_guard_latched or state == State.COMPLETE or state == State.CANCELLED:
 		return false
 
 	# This model owns no delivered materials or placed entities. The future
@@ -210,3 +276,28 @@ func _set_state(next_state: State) -> void:
 		return
 	state = next_state
 	state_changed.emit(next_state)
+
+
+# A guarded job still receives its worker grant exclusively through its
+# original scheduler. Normal readiness revocation is always available.
+func c5p_grant_builder_slot(scheduler: Node) -> bool:
+	if _i2b_guard_latched or not _c5p_builder_guard_latched or _c5p_builder_guard_owner == null or state not in [State.QUEUED, State.PAUSED]:
+		return false
+	var controller := _c5p_builder_guard_owner.get_ref() as SpecializedDroneBuilderE3d5c6fB3
+	if not is_instance_valid(controller) or not controller.c5p_take_slot_grant(self, scheduler):
+		return false
+	_power_available = true
+	_materials_available = true
+	_workers_available = true
+	_refresh_readiness()
+	return state == State.CONSTRUCTING
+
+# Direct advance() stays closed even inside a signal callback. The named
+# owner consumes a one-shot permit before the lifecycle emits any signals.
+func c5p_advance_builder(controller: Node, delta: float) -> bool:
+	if _i2b_guard_latched or not _c5p_builder_guard_latched or _c5p_builder_guard_owner == null or _c5p_builder_guard_owner.get_ref() != controller or state != State.CONSTRUCTING or not is_finite(delta) or delta <= 0.0 or delta > 1.0:
+		return false
+	if not is_instance_valid(controller) or not controller.c5p_take_work_tick(self, delta):
+		return false
+	_lifecycle.advance(delta)
+	return true

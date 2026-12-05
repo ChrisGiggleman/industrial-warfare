@@ -44,6 +44,10 @@ func _service() -> PrototypeDroneStorageDiscovery:
 # One outstanding whole-load return claim per drone. Site cancellation
 # is not a release trigger: recovery is intended to outlive that site.
 func reserve(drone: PrototypeConstructionWorkerDrone, item: ItemDefinition, amount: int) -> int:
+	if _live(drone) and drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0:
+		var controller := drone._c5p_loaded_controller()
+		if controller == null or controller._c1_returns != self or not drone._c5p_recovery_allowed() or item != drone.cargo_item() or amount != drone.cargo_amount():
+			return 0
 	var discovery := _service()
 	if discovery == null:
 		return 0
@@ -56,6 +60,15 @@ func reserve(drone: PrototypeConstructionWorkerDrone, item: ItemDefinition, amou
 		return 0
 	var inventory: InventoryComponent = candidate["inventory"]
 	var dock: PrototypeDroneStorageDock = candidate["dock"]
+	if drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0:
+		var controller := drone._c5p_loaded_controller()
+		var admitted: bool = false
+		for reference: WeakRef in controller._c2_docks:
+			if reference.get_ref() == dock:
+				admitted = true
+				break
+		if not admitted:
+			return 0
 	var token := RefCounted.new()
 	if not inventory.reserve_drone_return_space(token, item, amount):
 		return 0
@@ -131,8 +144,7 @@ func _valid(claim: Dictionary, discovery: PrototypeDroneStorageDiscovery) -> boo
 			if not dock.allow_returns:
 				return false
 			var points: Array[Vector3] = [dock.global_position]
-			var energy: float = drone.estimate_route_energy(points)
-			return energy >= 0.0 and energy <= drone.battery_units() + 0.00001
+			return drone.route_feasible(points)
 	return false
 
 
@@ -171,6 +183,10 @@ func _exit_tree() -> void:
 # Every tick revalidates the route and claim; canceled cargo stays protected
 # if no eligible destination exists. At most one transition/leg per tick.
 func advance_cancelled_recovery(drone: PrototypeConstructionWorkerDrone, delta: float) -> bool:
+	if _live(drone) and drone._c5p_loaded_latched and drone._c5p_loaded_lease_id > 0:
+		var controller := drone._c5p_loaded_controller()
+		if controller == null or controller._c1_returns != self or not drone._c5p_recovery_allowed() or delta > 1.0:
+			return false
 	if not is_finite(delta) or delta <= 0.0 or not _live(drone) or drone.get_parent() != get_parent():
 		return false
 	reconcile()

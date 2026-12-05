@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/main_ordinary_construction_guarded_ownership_c5b_i2b1a_test.gd" id="1_test"]
+
+[node name="MainOrdinaryConstructionGuardedOwnershipC5BI2B1ATest" type="Node3D"]
+script = ExtResource("1_test")

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/main_ground_support_diagnostics_c5b_i2a_f1_test.gd" id="1_diag"]
+
+[node name="MainGroundSupportDiagnosticsC5BI2AF1Test" type="Node3D"]
+script = ExtResource("1_diag")

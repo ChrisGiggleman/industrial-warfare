@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/playable_specialized_drone_verification_e3d5c6f_c5b.gd" id="1_wrapper"]
+
+[node name="PlayableSpecializedDroneVerificationC5BA" type="Node3D"]
+script = ExtResource("1_wrapper")

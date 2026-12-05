@@ -1,0 +1,57 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/core/main.tscn" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/prototype_main_hub.tscn" id="2_hub"]
+[ext_resource type="Script" path="res://scripts/components/construction_power_coverage_network.gd" id="3_network"]
+[ext_resource type="Script" path="res://scripts/components/prototype_construction_power_allocator.gd" id="4_allocator"]
+[ext_resource type="Script" path="res://scripts/components/prototype_construction_worker_drone.gd" id="5_drone"]
+[ext_resource type="Script" path="res://scripts/ui/main_construction_foundation_c5b_i1.gd" id="6_foundation"]
+
+[node name="PlayableMainConstructionFoundationC5BI1" instance=ExtResource("1_main")]
+
+[node name="MainHub" parent="." instance=ExtResource("2_hub")]
+position = Vector3(-4.5, 0, 3.5)
+
+[node name="FoundationHubLabel" type="Label3D" parent="MainHub"]
+position = Vector3(0, 1.4, 0)
+billboard = 1
+text = "I1 HUB / INERT"
+font_size = 32
+pixel_size = 0.008
+outline_size = 6
+
+[node name="PowerNetwork" type="Node" parent="."]
+script = ExtResource("3_network")
+
+[node name="PowerAllocator" type="Node" parent="."]
+script = ExtResource("4_allocator")
+
+[node name="LogisticsDrone" type="Node3D" parent="."]
+position = Vector3(-5.15, 2, 3.5)
+script = ExtResource("5_drone")
+
+[node name="RoleLabel" type="Label3D" parent="LogisticsDrone"]
+position = Vector3(-0.4, 0.65, 0)
+billboard = 1
+text = "LOGISTICS / IDLE"
+modulate = Color(0.35, 0.8, 1, 1)
+font_size = 26
+pixel_size = 0.006
+outline_size = 6
+
+[node name="ConstructionDrone" type="Node3D" parent="."]
+position = Vector3(-3.85, 2, 3.5)
+script = ExtResource("5_drone")
+
+[node name="RoleLabel" type="Label3D" parent="ConstructionDrone"]
+position = Vector3(0.4, 1.0, 0)
+billboard = 1
+text = "BUILDER / IDLE"
+modulate = Color(1, 0.68, 0.25, 1)
+font_size = 26
+pixel_size = 0.006
+outline_size = 6
+
+[node name="ConstructionFoundation" type="Node" parent="."]
+script = ExtResource("6_foundation")
+enable_foundation = true
