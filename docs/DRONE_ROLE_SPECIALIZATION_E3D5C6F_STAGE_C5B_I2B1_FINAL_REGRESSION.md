@@ -1,5 +1,9 @@
 # I2B1 — Final full fresh regression proposal
 
+## Latest regression approval — Wave 1 ready
+
+2026-12-04: Developer explicitly APPROVED I2B1 final full fresh regression ONLY, [approved proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B1_FINAL_REGRESSION.md) and [approved CSV](../tools/industrial_warfare_c5b_i2b1_final_regression.csv), blob 756621c81719779d594d52020ec9068b931c83df. Pinned runtime ebb79750d28b7f7c2aacf4ba49c1ddad52789e6b. All 107 unique accepted scene paths checked in runtime tree; eight wave counts verified (15/255, 15/241, 15/196, 15/177, 15/173, 15/166, 15/168, 2/21). Wave 1 READY / NOT RUN: 15 scenes / 255 expected sections, D/A/B/C, I1/I2A and nine core shared drone worker/readiness/fleet/battery/reuse/tick/bridge/discovery/supplier suites. Fresh progress 0/107 suites and 0/1397 expected sections. Distinct accepted inventory 107/1397 unchanged, D isolated 16/16 and prior C 88/1185 retained separately; no double counting, F1 diagnostic and manual groups excluded. Waves 2–8 pending sequential developer-local acceptance. Clean detached verification worktree at pinned D runtime, Godot 4.6.2 Stable; stop on unexpected parser/runtime/assertion failure, record exact scene/section/HEAD, no silent checkpoint mixing. This approval supersedes historical pending-approval wording. No assistant Godot execution or new acceptance claim. Documentation-only update; Main 7763828e076ec2663fa614fc7d927eff567723d3 verified unchanged, existing gameplay, tests, scenes, project settings, all manifests and CSV unchanged. No I2B2/I2C, PR or merge. Stop for Wave 1 developer-local confirmation.
+
 2026-12-04 — PROPOSED / AWAITING EXPLICIT APPROVAL / NOT RUN.
 
 Pinned runtime: ebb79750d28b7f7c2aacf4ba49c1ddad52789e6b. Main: 7763828e076ec2663fa614fc7d927eff567723d3. D isolated 16/16 accepted developer-local, distinct accepted inventory 107/1397. No fresh full regression yet.
