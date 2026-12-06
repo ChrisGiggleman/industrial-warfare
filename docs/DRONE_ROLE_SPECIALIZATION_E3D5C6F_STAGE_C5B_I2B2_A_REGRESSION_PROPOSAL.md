@@ -1,5 +1,30 @@
 # I2B2-A proposed full fresh regression and I2B2-B next gate
 
+## Current status — I2B2-A fresh regression Wave 1 accepted (2026-12-06)
+
+Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **15/108 suites / 250/1415 expected sections**. Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; the isolated A 18/18 and partial compatibility 3/50 at f88dd31 are separate historical results, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before documentation update. Builder activation and construction progress remain disabled. No gameplay code, existing tests, scenes, settings or historical manifests changed; no PR or merge.
+
+Wave 2 READY / NOT RUN: 15 scenes / 270 sections from [approved immutable CSV](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv), blob `c6ce3b711cc06618900dff5becbd9f199417bd55`. Exact execution order:
+
+1. `res://tests/construction_readiness_coordinator_e3d5c3c1_test.tscn` — 18 expected sections
+2. `res://tests/blueprint_construction_readiness_e3d5c1_test.tscn` — 15 expected sections
+3. `res://tests/prototype_construction_worker_drone_e3d5c4u_test.tscn` — 16 expected sections
+4. `res://tests/prototype_construction_drone_fleet_e3d5c4w_test.tscn` — 21 expected sections
+5. `res://tests/prototype_drone_battery_dock_e3d5c4x_test.tscn` — 20 expected sections
+6. `res://tests/prototype_construction_drone_reuse_e3d5c4y_test.tscn` — 20 expected sections
+7. `res://tests/prototype_construction_drone_tick_e3d5c4z_test.tscn` — 20 expected sections
+8. `res://tests/sandbox_construction_drone_bridge_e3d5c5a_test.tscn` — 20 expected sections
+9. `res://tests/drone_storage_discovery_e3d5c5x3_test.tscn` — 12 expected sections
+10. `res://tests/drone_supplier_reservations_e3d5c5x4a_test.tscn` — 12 expected sections
+11. `res://tests/drone_return_reservations_e3d5c5x4b_test.tscn` — 14 expected sections
+12. `res://tests/inventory_trasnfer_test.tscn` — 4 expected sections
+13. `res://tests/unified_receiver_consolidation_e3d5c5v_test.tscn` — 56 expected sections
+14. `res://tests/playable_construction_logistics_e3d5c5w_test.tscn` — 13 expected sections
+15. `res://tests/playable_construction_power_e3d5c5x1_test.tscn` — 9 expected sections
+
+After Wave 2 passes at the same runtime, cumulative fresh progress becomes 30/108 suites / 520/1415 expected sections. Remaining W3 15/210; W4 15/168; W5 15/175; W6 15/158; W7 15/151; W8 3/33. Stop on unexpected failure; record developer-local results before advancing. Complete this approved regression before I2B2-B physical builder dispatch/arrival and bounded powered work, followed by I2B2-C completion/commitment/return, I2B2-D verification, and I2C recovery and Main integration. Prioritize stable playable Main and avoid redundant review loops within approved scopes; this documentation update does not authorize later runtime changes.
+
+
 2026-12-06 — DRAFT / NOT EXECUTED. Developer reports A 18/18 but names 33ee36f, the checkpoint with the observed parser error. Candidate corrected runtime f19ae5fd546dd6c177c9098d431b8d4b80dbebe1. Confirm actual tested SHA before formal acceptance. Protected Main 7763828e076ec2663fa614fc7d927eff567723d3. Accepted inventory 107/1397 until confirmation; projected 108/1415 thereafter. The 3/50 partial compatibility at f88dd31 is separate and does not replace a fresh rerun.
 
 Manifest: [proposed regression CSV](../tools/industrial_warfare_c5b_i2b2a_proposed_regression.csv). Derived from all 107 unique existing manifest scenes (1397 checks) plus exact A scene (18 checks); prioritize A, I2B1, I1/I2A, material escrow, staging, allocation, readiness, then remaining existing order. No existing manifest edited.
