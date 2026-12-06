@@ -1216,5 +1216,5 @@ func escrow_action_for_verification(site: ConstructionSite, caller: Node, action
 func i2b_a_snapshot() -> Dictionary:
 	var escrow := _a_escrow()
 	var site := _original_site()
-	var ready := _a_context() and not _quarantined and preflight_snapshot().ready
+	var ready: bool = _a_context() and not _quarantined and bool(preflight_snapshot().get("ready", false))
 	return {"enabled": _a_context(), "escrow": escrow.snapshot() if _live(escrow) else {}, "materials_ready": ready and _a_sealed_valid(site), "power_ready": ready and _a_allocation_matches(site), "quarantined": _quarantined, "fault": _a_fault_reason, "progress": _job.get_progress() if _job != null else 0.0}
