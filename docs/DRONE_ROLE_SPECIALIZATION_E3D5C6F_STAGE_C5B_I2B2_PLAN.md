@@ -1,5 +1,7 @@
 # I2B2 — Guarded builder execution, escrow and successful completion
 
+2026-12-05: I2B2-A detailed read-only audit explicitly approved by developer; pinned source review and [exact scoped implementation proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B2_A_PLAN.md) prepared. Proposed 7 existing runtime files + 3 new files, isolated 18 labeled sections A–R; fixture-only demand7 (no authored demand field), dedicated escrow journal with guarded debit/rollback, no generic refund/commit, actual finite allocation, no job availability or builder work. Implementation AWAITING EXPLICIT APPROVAL / NOT IMPLEMENTED / NOT RUN. Distinct accepted inventory 107/1397, final I2B1 fresh 107/1397 preserved. Audit limitation: pinned relevant source/call paths reviewed; exhaustive repository-wide call-site sweep required before edits, connector search default branch only. Main 7763828 verified unchanged; no runtime/tests/scenes/manifests modifications, I2B2-B/C/D, I2C, PR or merge.
+
 2026-12-05 — PROPOSED / AWAITING EXPLICIT APPROVAL / NOT IMPLEMENTED.
 
 ## Baseline and authority
