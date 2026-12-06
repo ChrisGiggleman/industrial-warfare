@@ -1,0 +1,129 @@
+extends Node
+class_name MainConstructionEscrowC5BI2B2A
+
+# Independent world-owned material custody. No refund, commit or reset API.
+# A journal records actual debit liability before sealed publication.
+@export var enable_escrow_verification: bool = false
+var _enabled_at_start: bool = false
+var _owner_ref: WeakRef
+var _site_ref: WeakRef
+var _job: ConstructionJob
+var _generation: RefCounted
+var _token: RefCounted
+var _stage_ref: WeakRef
+var _logistics_ref: WeakRef
+var _journal: Dictionary = {}
+var _sealed: Dictionary = {}
+var _fault: StringName = &""
+var _busy: bool = false
+
+func _ready() -> void:
+	_enabled_at_start = enable_escrow_verification
+	set_process(false)
+	set_physics_process(false)
+
+func _live(value: Variant) -> bool:
+	return is_instance_valid(value) and value is Node and value.is_inside_tree() and not value.is_queued_for_deletion()
+
+func exact_context() -> bool:
+	if not _enabled_at_start or not enable_escrow_verification or not _live(self) or not _live(get_parent()) or get_parent().get_node_or_null("EscrowVerification") != self or is_processing() or is_physics_processing():
+		return false
+	var owner := get_parent().get_node_or_null("OrdinaryConstructionAuthority")
+	if not _live(owner):
+		return false
+	var script := owner.get_script() as Script
+	return script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and owner.has_method("_a_context") and bool(owner.call("_a_context"))
+
+func pristine() -> bool:
+	return exact_context() and _token == null and _journal.is_empty() and _sealed.is_empty() and _fault == &"" and not _busy
+
+func bind_original(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, token: RefCounted) -> bool:
+	if not pristine() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not _live(site) or site.get_parent() != get_parent() or site.job != job or job == null or not job.i2b_a_guarded() or job.state != ConstructionJob.State.QUEUED or generation == null or token == null or not job.i2b_guard_matches(owner, generation):
+		return false
+	var logistics := get_parent().get_node_or_null("PhysicalLogisticsVerification") as MainConstructionLogisticsC5BI2B
+	var stage := get_parent().get_node_or_null("PhysicalStagingVerification") as MainConstructionStagingC5BI2B
+	if not _live(logistics) or not _live(stage) or not logistics.i2b_a_delivered_parked_proof(owner) or logistics.staging() != stage:
+		return false
+	if not owner.has_method("i2b_a_take_escrow_permit") or not bool(owner.call("i2b_a_take_escrow_permit", self, token, &"bind")):
+		return false
+	_owner_ref = weakref(owner)
+	_site_ref = weakref(site)
+	_job = job
+	_generation = generation
+	_token = token
+	_stage_ref = weakref(stage)
+	_logistics_ref = weakref(logistics)
+	job.job_cancelled.connect(_observe_cancelled)
+	site.building_completed.connect(_observe_completed)
+	site.tree_exiting.connect(_observe_site_exiting)
+	return true
+
+func _bound_context(owner: Node, token: RefCounted) -> bool:
+	if not exact_context() or _owner_ref == null or _owner_ref.get_ref() != owner or token == null or token != _token or _job == null or _site_ref == null:
+		return false
+	var site := _site_ref.get_ref() as ConstructionSite
+	return _live(site) and site.job == _job and _job.state == ConstructionJob.State.QUEUED and _job.i2b_guard_matches(owner, _generation) and _live(_stage_ref.get_ref()) and _live(_logistics_ref.get_ref())
+
+func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false) -> bool:
+	if not _bound_context(owner, token) or _busy or _fault != &"" or not _journal.is_empty() or not _sealed.is_empty():
+		return false
+	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B
+	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
+	if not logistics.i2b_a_delivered_parked_proof(owner) or not owner.has_method("i2b_a_take_escrow_permit") or not bool(owner.call("i2b_a_take_escrow_permit", self, token, &"seal_rollback_trial" if rollback_trial else &"seal")):
+		return false
+	var helper := logistics._d_helper()
+	var pickup := helper._picked_receipt
+	if pickup.is_empty() or not pickup.is_read_only():
+		return false
+	_busy = true
+	var site := _site_ref.get_ref() as ConstructionSite
+	_journal = {"token": token, "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "pickup": pickup, "item": stage._item, "amount": stage._amount, "stage_revision": stage.inventory().get_mutation_revision(), "liability": 0}
+	_journal.make_read_only()
+	var debit := stage.i2b_a_debit_for_seal(owner, token)
+	if debit.is_empty():
+		_fault = &"debit_denied"
+		_busy = false
+		return false
+	# Preserve actual debit even if a later check fails. A fresh immutable
+	# journal replaces the provisional record; the original pickup is unchanged.
+	_journal = {"token": token, "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "pickup": pickup, "debit": debit, "liability": stage._a_debited}
+	_journal.make_read_only()
+	if not stage.i2b_a_matches_sealed(owner, token):
+		_fault = &"unproved_debit"
+		_busy = false
+		return false
+	if rollback_trial:
+		var restored := stage.i2b_a_rollback_debit(owner, token)
+		_journal = {"token": token, "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "pickup": pickup, "debit": debit, "rollback": stage._a_rollback_receipt, "liability": stage._a_debited}
+		_journal.make_read_only()
+		_fault = &"rolled_back" if restored else &"rollback_unproved"
+		_busy = false
+		return false
+	_sealed = {"token": token, "escrow_id": get_instance_id(), "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "item": debit.item, "amount": debit.amount, "pickup": pickup, "debit": debit}
+	_sealed.make_read_only()
+	if not logistics.i2b_a_accept_handoff(owner, token, _sealed):
+		_fault = &"handoff_unproved"
+		_busy = false
+		return false
+	_busy = false
+	return matches_sealed(owner, token)
+
+func matches_sealed(owner: Node, token: RefCounted) -> bool:
+	if not _bound_context(owner, token) or _busy or _fault != &"" or _sealed.is_empty() or not _sealed.is_read_only():
+		return false
+	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
+	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B
+	return stage.i2b_a_matches_sealed(owner, token) and logistics.i2b_a_handoff_matches(owner, token, _sealed)
+
+func snapshot() -> Dictionary:
+	# Receipts and their nested dictionaries were individually made read-only.
+	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
+
+func _observe_cancelled() -> void:
+	_fault = &"unexpected_cancellation"
+
+func _observe_completed(_building: Node3D) -> void:
+	_fault = &"unexpected_completion"
+
+func _observe_site_exiting() -> void:
+	_fault = &"unexpected_site_exit"

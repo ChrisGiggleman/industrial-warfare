@@ -22,6 +22,7 @@ var _d_home: Vector3
 var _d_outcome: StringName = &""
 var _d_released_token: RefCounted
 var _d_release_receipt: Dictionary = {}
+var _a_handoff_receipt: Dictionary = {}
 var _pickup_target: Vector3
 var _delivery_target: Vector3
 var phase: StringName = &"idle"
@@ -59,7 +60,7 @@ func pristine(owner: Node, stage: MainConstructionStagingC5BI2B) -> bool:
 	return exact_context() and owner == get_parent().get_node_or_null("OrdinaryConstructionAuthority") and phase == &"idle" and _flight_token == null and _active == &"" and _live(stage) and stage.get_parent() == get_parent() and stage == get_parent().get_node_or_null("PhysicalStagingVerification") and stage.pristine(self)
 
 func can_action(action: StringName, delta: float) -> bool:
-	if not exact_context() or _active != &"":
+	if not exact_context() or _active != &"" or not _a_handoff_receipt.is_empty():
 		return false
 	if action == &"step":
 		return (phase in [&"pickup_outbound", &"delivery_outbound"] or (d_context() and phase in [&"return_loaded", &"return_home"])) and is_finite(delta) and delta > 0.0 and delta <= MAX_DELTA and Engine.get_physics_frames() != _last_step_frame
@@ -346,3 +347,33 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 	else:
 		return false
 	return helper.stock().get_total_amount() + cargo + staged + helper._withdrawn == 15 + helper._d_aux_balance
+
+# A may seal only the original successful delivered-and-parked mission.
+# The old D custody validation remains authoritative before the debit.
+func i2b_a_delivered_parked_proof(owner: Node) -> bool:
+	if not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not owner.has_method("_a_context") or not bool(owner.call("_a_context")) or _job == null or not _job.i2b_a_guarded() or phase != &"parked" or _d_outcome != &"delivered" or not _a_handoff_receipt.is_empty():
+		return false
+	var helper := _d_helper()
+	var worker := drone()
+	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != 10:
+		return false
+	return valid_custody(owner, worker, _site_ref.get_ref() as ConstructionSite, _job, _generation, _dock_ref.get_ref() as PrototypeDroneStorageDock, staging(), _item, _amount, helper)
+
+func i2b_a_accept_handoff(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	if not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not owner.has_method("_a_context") or not bool(owner.call("_a_context")) or token == null or _job == null or not _job.i2b_a_guarded() or phase != &"parked" or _d_outcome != &"delivered" or _active != &"" or not _a_handoff_receipt.is_empty() or receipt.is_empty() or not receipt.is_read_only():
+		return false
+	var stage := staging()
+	var helper := _d_helper()
+	var worker := drone()
+	if not _live(stage) or not _live(helper) or not _live(worker) or not _live(_site_ref.get_ref()) or not _live(_dock_ref.get_ref()) or not stage.i2b_a_matches_sealed(owner, token) or not helper.valid_ledger() or not helper.matches_picked(_site_ref.get_ref() as ConstructionSite, _job, _generation, _item, _amount) or worker.cargo_amount() != 0 or not worker.global_transform.is_equal_approx(_expected_transform) or helper.has_claim() or d_has_return_claim():
+		return false
+	if receipt.get("token") != token or receipt.get("job") != _job or receipt.get("generation") != _generation or receipt.get("item") != _item or receipt.get("amount") != _amount or receipt.get("pickup") != helper._picked_receipt or receipt.get("debit") != stage._a_debit_receipt:
+		return false
+	if not owner.has_method("i2b_a_take_escrow_permit") or not bool(owner.call("i2b_a_take_escrow_permit", self, token, &"handoff")):
+		return false
+	_a_handoff_receipt = {"token": token, "job": _job, "generation": _generation, "flight_token": _flight_token, "escrow": receipt}
+	_a_handoff_receipt.make_read_only()
+	return true
+
+func i2b_a_handoff_matches(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	return exact_context() and _live(owner) and owner == get_parent().get_node_or_null("OrdinaryConstructionAuthority") and owner.has_method("_a_context") and bool(owner.call("_a_context")) and token != null and phase == &"parked" and _d_outcome == &"delivered" and _active == &"" and not _a_handoff_receipt.is_empty() and _a_handoff_receipt.is_read_only() and _a_handoff_receipt.token == token and _a_handoff_receipt.job == _job and _a_handoff_receipt.generation == _generation and _a_handoff_receipt.flight_token == _flight_token and _a_handoff_receipt.escrow == receipt
