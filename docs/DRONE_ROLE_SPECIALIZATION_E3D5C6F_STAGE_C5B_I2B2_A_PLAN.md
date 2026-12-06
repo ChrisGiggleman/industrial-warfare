@@ -60,3 +60,8 @@ R both roles remain guarded (builder inert at original berth), no site work/slot
 Each label passes only after all subtrials; expected footer I2B2-A ESCROW AND ALLOCATION SMOKE: 18/18 labeled sections passed. Proposed new inventory only after local acceptance: 108/1415. Current 107/1397 unchanged. Existing 107-suite final CSV immutable. Proposed compatibility scope after isolated acceptance: all 107 prior suites plus new A rerun, full fresh 108/1415 if A accepted, separate approval and derived manifest before execution; prioritize A/B/C/D, I1/I2A, escrow/material staging/readiness/allocator/worker/legacy sandbox suites first. This conservative full scope is recommended because shared job/worker/allocator/escrow entrypoints change. No fresh verification claimed today.
 
 Stop for explicit A implementation approval. No builder activation, I2B2-B/C/D or I2C, player activation, PR or merge.
+
+
+## I2B2-A partial checkpoint — developer-local compatibility acceptance (2026-12-06)
+
+Developer reported all three existing F6 suites passed at runtime checkpoint `f88dd3136dffb678af9960a21b322aeae44b17f2`: physical return I2B1-D (16/16), blueprint construction material escrow E3D5C2A (16/16), finite construction power E3D5C3B2 (18/18). Total 3/3 suites, 50/50 manifest-expected sections. Recorded as a separate targeted compatibility rerun, not new distinct coverage. Accepted inventory remains 107 suites / 1397 expected sections. This is not acceptance of I2B2-A escrow transaction, allocation readiness or the proposed 18-section isolated fixture. Main remains protected; no merge authorized. Existing scoped implementation approval remains active.
