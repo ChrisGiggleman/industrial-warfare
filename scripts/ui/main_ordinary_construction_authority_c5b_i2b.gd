@@ -1160,6 +1160,11 @@ func _a_fault(reason: StringName) -> void:
 			_a_allocation_order = -1
 		_a_end_action()
 
+func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringName) -> void:
+	if not _a_context() or _exiting or not _latched or token == null or token != _a_token or not _live(service) or service != _a_escrow() or reason not in [&"unexpected_cancellation", &"unexpected_completion", &"unexpected_site_exit"] or _a_escrow().snapshot().fault != reason:
+		return
+	_a_fault(reason)
+
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
 	if not _a_context() or not _c_fixture_caller(caller) or not _latched or _exiting or _quarantined or _settling or _a_busy or _c_busy or _b_busy or not _live(site) or site != _original_site() or site.job != _job or not _authorized_unclaimed:
 		return false

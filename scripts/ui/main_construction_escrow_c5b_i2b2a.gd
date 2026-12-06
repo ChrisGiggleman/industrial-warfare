@@ -120,14 +120,22 @@ func snapshot() -> Dictionary:
 	# Receipts and their nested dictionaries were individually made read-only.
 	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
 
+func _record_lifecycle_fault(reason: StringName) -> void:
+	# Preserve the first unexpected lifecycle event. No refund/commit/reset.
+	if _fault == &"":
+		_fault = reason
+	var owner := _owner_ref.get_ref() as Node if _owner_ref != null else null
+	if _live(owner) and owner.has_method("_a_observe_escrow_fault"):
+		owner.call("_a_observe_escrow_fault", self, _token, _fault)
+
 func _observe_cancelled() -> void:
-	_fault = &"unexpected_cancellation"
+	_record_lifecycle_fault(&"unexpected_cancellation")
 
 func _observe_completed(_building: Node3D) -> void:
-	_fault = &"unexpected_completion"
+	_record_lifecycle_fault(&"unexpected_completion")
 
 func _observe_site_exiting() -> void:
-	_fault = &"unexpected_site_exit"
+	_record_lifecycle_fault(&"unexpected_site_exit")
 
 func _observe_job_completed() -> void:
-	_fault = &"unexpected_completion"
+	_record_lifecycle_fault(&"unexpected_completion")

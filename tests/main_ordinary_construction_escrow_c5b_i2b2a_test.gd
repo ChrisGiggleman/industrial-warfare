@@ -248,6 +248,12 @@ func _checks() -> void:
 	world.add_child(competing)
 	await _attach()
 	assert(not authority.preflight_snapshot().ready and stock.get_total_amount() == 0)
+	await _clear()
+	_prepare()
+	escrow.free()
+	escrow = null
+	await _attach()
+	assert(not authority.preflight_snapshot().ready and stock.get_total_amount() == 0)
 	await _fresh()
 	assert(authority._a_context() and authority.preflight_snapshot().can_plan and escrow.pristine())
 	_pass("A", "Exact opt-in startup scope, foreign and competing service denial")
@@ -272,6 +278,11 @@ func _checks() -> void:
 	assert(not _escrow_action(site))
 	assert(not authority.escrow_action_for_verification(site, wi, &"seal"))
 	assert(not authority.escrow_action_for_verification(null, self, &"seal"))
+	var wrong_site := ConstructionSite.new()
+	assert(wrong_site.setup_with_definition_job(PRESS))
+	assert(not authority.escrow_action_for_verification(wrong_site, self, &"seal"))
+	assert(not escrow.bind_original(authority, site, wrong_site.job, authority._guard_token, RefCounted.new()))
+	wrong_site.free()
 	assert(not escrow.bind_original(authority, site, site.job, RefCounted.new(), RefCounted.new()))
 	assert(_action(site, &"launch") and not _action(site, &"abort_empty"))
 	await _fly(site, &"at_pickup")
@@ -301,6 +312,16 @@ func _checks() -> void:
 	site = await _parked()
 	staging.marker().position.x += 0.2
 	assert(not _escrow_action(site) and staging.physical_amount() == 5)
+	site = await _parked()
+	var original_buffer := staging.inventory()
+	staging.remove_child(original_buffer)
+	var replacement := InventoryComponent.new()
+	replacement.name = "StagedInventory"
+	replacement.max_capacity = 5
+	staging.add_child(replacement)
+	assert(replacement.add_item(INGOT, 5) == 5)
+	assert(not _escrow_action(site) and escrow.snapshot().sealed_amount == 0 and original_buffer.get_total_amount() == 5)
+	original_buffer.free()
 	site = await _parked()
 	assert(staging.inventory().remove_item(INGOT, 1))
 	assert(staging.inventory().add_item(INGOT, 1) == 1)
@@ -348,6 +369,10 @@ func _checks() -> void:
 	_pass("I", "Legacy reserve/recover/commit cannot acquire A custody")
 	# J — pre-debit refusal does not mutate physical staging.
 	var stage_revision := staging.inventory().get_mutation_revision()
+	# Explicit negative fixture trial: a busy authority cannot reenter seal.
+	authority._a_busy = true
+	assert(not _escrow_action(site))
+	authority._a_busy = false
 	assert(staging.i2b_a_debit_for_seal(authority, RefCounted.new()).is_empty())
 	assert(not escrow.bind_original(authority, site, site.job, authority._guard_token, RefCounted.new()))
 	assert(staging.inventory().get_mutation_revision() == stage_revision and staging.physical_amount() == 5 and escrow.snapshot().sealed_amount == 0)
@@ -404,7 +429,7 @@ func _checks() -> void:
 	# P — unexpected signals never settle material or activate construction.
 	site = await _allocated_site()
 	site.job.job_completed.emit()
-	assert(escrow.snapshot().fault == &"unexpected_completion" and _press_count() == 0)
+	assert(escrow.snapshot().fault == &"unexpected_completion" and _press_count() == 0 and authority.i2b_a_snapshot().quarantined)
 	assert(not _escrow_action(site, &"observe") and escrow.snapshot().sealed_amount == 5)
 	site = await _sealed_site()
 	site.job.job_cancelled.emit()
