@@ -46,6 +46,8 @@ var _lifecycle: ConstructionLifecycle = ConstructionLifecycle.new()
 # readiness or work grant exists in this milestone. Loss of owner cannot
 # restore legacy public mutation paths. RefCounted identity is per job.
 var _i2b_guard_latched: bool = false
+# I2B2-A custody enrollment is permanent, even after the owner disappears.
+var _i2b_a_guard_latched: bool = false
 var _i2b_guard_owner: WeakRef
 var _i2b_guard_token: RefCounted
 
@@ -67,7 +69,13 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 	_i2b_guard_owner = weakref(owner)
 	_i2b_guard_token = token
 	_i2b_guard_latched = true
+	# The A authority must explicitly prove its startup-latched fixture context.
+	# Until that authority is installed, all existing I2B1 jobs remain unchanged.
+	_i2b_a_guard_latched = owner.has_method("_a_context") and bool(owner.call("_a_context"))
 	return true
+
+func i2b_a_guarded() -> bool:
+	return _i2b_a_guard_latched
 
 func i2b_guard_matches(owner: Node, token: RefCounted) -> bool:
 	return _i2b_guard_latched and token != null and token == _i2b_guard_token and _i2b_guard_owner != null and _i2b_live_owner(owner) and _i2b_guard_owner.get_ref() == owner

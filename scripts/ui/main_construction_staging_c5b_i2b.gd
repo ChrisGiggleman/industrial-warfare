@@ -66,6 +66,10 @@ func bind_original(owner: Node, site: ConstructionSite, job: ConstructionJob, ge
 	_marker_ref = weakref(receiver)
 	_buffer_ref = weakref(buffer)
 	_bound = true
+	if job.i2b_a_guarded():
+		# Bind protection to this actual inventory identity, not its name.
+		# Owner loss or reparenting does not reopen generic escrow admission.
+		buffer.set_meta(&"i2b_a_protected_inventory_id", buffer.get_instance_id())
 	return matches_original(owner, site, job, generation, item, amount)
 
 func matches_original(owner: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, item: ItemDefinition, amount: int) -> bool:
@@ -91,6 +95,9 @@ func receive_original(owner: Node, site: ConstructionSite, job: ConstructionJob,
 	if accepted > 0:
 		_revision += 1
 	return accepted
+
+static func i2b_a_protected_source(source: InventoryComponent) -> bool:
+	return is_instance_valid(source) and source.has_meta(&"i2b_a_protected_inventory_id") and source.get_meta(&"i2b_a_protected_inventory_id") == source.get_instance_id()
 
 func physical_amount() -> int:
 	var buffer := inventory()

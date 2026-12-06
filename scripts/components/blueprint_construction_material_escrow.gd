@@ -14,6 +14,10 @@ var _next_id: int = 1
 
 
 func reserve(site: ConstructionSite, source: InventoryComponent, costs: Dictionary) -> int:
+	# A owns independent sealed custody; generic lifecycle callbacks must
+	# never acquire a record for its job or its protected staging inventory.
+	if (is_instance_valid(site) and site.job != null and site.job.i2b_a_guarded()) or MainConstructionStagingC5BI2B.i2b_a_protected_source(source):
+		return 0
 	var scope := get_parent()
 	var b2 := scope.get_node_or_null("B2LogisticsController") as SpecializedDroneLogisticsE3d5c6fB2 if scope != null else null
 	if is_instance_valid(b2) and b2.c5p_staged_mode():

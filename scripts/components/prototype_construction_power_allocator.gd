@@ -33,6 +33,8 @@ func configure(network: ConstructionPowerCoverageNetwork) -> bool:
 
 
 func track_site(site: ConstructionSite, required_units: int) -> bool:
+	if is_instance_valid(site) and site.job != null and site.job.i2b_a_guarded():
+		return false
 	if not is_instance_valid(_network) or not _valid_site(site):
 		return false
 	if required_units <= 0 or required_units > 100000:
@@ -51,12 +53,44 @@ func track_site(site: ConstructionSite, required_units: int) -> bool:
 func stop_tracking(site: ConstructionSite) -> void:
 	if not is_instance_valid(site):
 		return
+	if site.job != null and site.job.i2b_a_guarded():
+		return
 	var retained: Array[Dictionary] = []
 	for request: Dictionary in _requests:
 		if (request["site"] as WeakRef).get_ref() != site:
 			retained.append(request)
 	_requests = retained
 
+
+# I2B2-A exact request boundary. No numerical allocation changes and no
+# job readiness effects. The later A authority owns the one-shot permits.
+func i2b_a_track_original(owner: Node, token: RefCounted, site: ConstructionSite, demand: int) -> bool:
+	if not _valid_site(site) or site.job.state != ConstructionJob.State.QUEUED or not site.job.i2b_a_guarded() or demand != 7 or not is_instance_valid(_network) or _tracked(site):
+		return false
+	if not is_instance_valid(owner) or not owner.is_inside_tree() or owner.is_queued_for_deletion() or owner.get_parent() != get_parent() or not is_instance_valid(get_parent()) or get_parent().get_node_or_null("PowerAllocator") != self or get_parent().get_node_or_null("PowerNetwork") != _network:
+		return false
+	if not site.job.i2b_guard_matches(owner, token) or not owner.has_method("i2b_a_take_allocation_permit") or not bool(owner.call("i2b_a_take_allocation_permit", self, token, site, demand, &"track")):
+		return false
+	_requests.append({"site": weakref(site), "demand": demand, "order": _next_order})
+	_next_order += 1
+	return true
+
+func i2b_a_release_original(owner: Node, token: RefCounted, site: ConstructionSite) -> bool:
+	if not is_instance_valid(site) or site.job == null or not site.job.i2b_a_guarded() or not is_instance_valid(owner) or not owner.is_inside_tree() or owner.is_queued_for_deletion() or not is_instance_valid(get_parent()) or owner.get_parent() != get_parent() or get_parent().get_node_or_null("PowerAllocator") != self or get_parent().get_node_or_null("PowerNetwork") != _network:
+		return false
+	if not site.job.i2b_guard_matches(owner, token) or not owner.has_method("i2b_a_take_allocation_permit"):
+		return false
+	var index: int = -1
+	for i: int in range(_requests.size()):
+		var request: Dictionary = _requests[i]
+		if (request.get("site") as WeakRef).get_ref() == site:
+			if index != -1 or int(request.get("demand", 0)) != 7:
+				return false
+			index = i
+	if index == -1 or not bool(owner.call("i2b_a_take_allocation_permit", self, token, site, 7, &"release")):
+		return false
+	_requests.remove_at(index)
+	return true
 
 func get_allocated_units(site: ConstructionSite) -> int:
 	if not _valid_site(site):
