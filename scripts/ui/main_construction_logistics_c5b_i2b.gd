@@ -198,7 +198,10 @@ func i2b_credit_at_delivery(worker: PrototypeConstructionWorkerDrone, token: Ref
 func valid_custody(owner: Node, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, dock: PrototypeDroneStorageDock, stage: MainConstructionStagingC5BI2B, item: ItemDefinition, amount: int, helper: MainConstructionReservationsC5BI2B) -> bool:
 	if not exact_context() or _active != &"" or _drone_permit or _staging_permit or _transfer_open or _flight_token == null or not _live(worker) or not _live(site) or not _live(dock) or not _live(stage) or not _live(helper) or _owner_ref == null or _owner_ref.get_ref() != owner or drone() != worker or _site_ref.get_ref() != site or site.job != job or _job != job or _generation != generation or _dock_ref.get_ref() != dock or staging() != stage or _item != item or _amount != amount:
 		return false
-	if not worker.i2b_c_matches(self, _flight_token, site, job) or not worker.global_transform.is_equal_approx(_expected_transform) or not dock.global_position.is_equal_approx(_pickup_target) or not stage.matches_original(self, site, job, generation, item, amount) or not helper.valid_ledger() or not stage.marker().global_position.is_equal_approx(_delivery_target):
+	var stage_ok := stage.matches_original(self, site, job, generation, item, amount)
+	if not _a_handoff_receipt.is_empty():
+		stage_ok = i2b_a_handoff_matches(owner, _a_handoff_receipt.token, _a_handoff_receipt.escrow) and stage.i2b_a_matches_sealed(owner, _a_handoff_receipt.token)
+	if not worker.i2b_c_matches(self, _flight_token, site, job) or not worker.global_transform.is_equal_approx(_expected_transform) or not dock.global_position.is_equal_approx(_pickup_target) or not stage_ok or not helper.valid_ledger() or not stage.marker().global_position.is_equal_approx(_delivery_target):
 		return false
 	if worker.is_processing() or worker.is_physics_processing() or worker.grants_worker_readiness():
 		return false
@@ -327,7 +330,8 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 		_: return false
 	var loaded := phase in [&"capacity_wait", &"return_loaded", &"at_return_dock"]
 	var cargo := amount if loaded else 0
-	var staged := amount if _d_outcome == &"delivered" else 0
+	var held := amount if not _a_handoff_receipt.is_empty() and phase == &"parked" and _d_outcome == &"delivered" else 0
+	var staged := amount - held if _d_outcome == &"delivered" else 0
 	if worker.get_flight_state() != expected or helper.has_claim() or worker.cargo_amount() != cargo or worker.cargo_item() != (item if loaded else null) or stage.physical_amount() != staged:
 		return false
 	if (helper._d_return_token != null) != (phase in [&"return_loaded", &"at_return_dock"]):
@@ -346,7 +350,7 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 			return false
 	else:
 		return false
-	return helper.stock().get_total_amount() + cargo + staged + helper._withdrawn == 15 + helper._d_aux_balance
+	return helper.stock().get_total_amount() + cargo + staged + held + helper._withdrawn == 15 + helper._d_aux_balance
 
 # A may seal only the original successful delivered-and-parked mission.
 # The old D custody validation remains authoritative before the debit.

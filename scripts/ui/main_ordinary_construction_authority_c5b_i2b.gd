@@ -11,6 +11,18 @@ const C_VERIFICATION_SCOPE := "res://tests/main_ordinary_construction_physical_l
 const C_VERIFICATION_SCRIPT := "res://tests/main_ordinary_construction_physical_logistics_c5b_i2b1c_test.gd"
 @export var enable_physical_return_verification: bool = false
 var _d_mode: bool = false
+@export var enable_escrow_verification: bool = false
+const A_SCOPE := "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn"
+const A_SCRIPT := "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd"
+const A_POWER_DEMAND: int = 7
+var _a_mode: bool = false
+var _a_escrow_ref: WeakRef
+var _a_token: RefCounted
+var _a_busy: bool = false
+var _a_action: StringName = &""
+var _a_permits: Array[StringName] = []
+var _a_allocation_order: int = -1
+var _a_fault_reason: StringName = &""
 const D_SCOPE := "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn"
 const D_SCRIPT := "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd"
 var _c_mode: bool = false
@@ -104,6 +116,7 @@ func _ready() -> void:
 	_b_mode = enable_reservation_verification
 	_c_mode = enable_physical_logistics_verification
 	_d_mode = enable_physical_return_verification
+	_a_mode = enable_escrow_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -195,6 +208,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var dock_count: int = 0
 	var c_controller_count: int = 0
 	var c_stage_count: int = 0
+	var a_escrow_count: int = 0
 	for candidate: Node in world.find_children("*", "", true, false):
 		if not _live(candidate):
 			continue
@@ -205,6 +219,8 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			c_controller_count += 1
 		if candidate is MainConstructionStagingC5BI2B:
 			c_stage_count += 1
+		if candidate is MainConstructionEscrowC5BI2B2A:
+			a_escrow_count += 1
 		if _c_mode and (candidate is BlueprintConstructionMaterialStaging or candidate is BlueprintConstructionStagingInputPort):
 			return &"competing_staging"
 		if _b_mode:
@@ -226,6 +242,16 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			counts.drone += 1
 		if candidate is MainConstructionFoundationC5BI1 or candidate is MainOrdinaryConstructionAuthorityC5BI2 or candidate is MainOrdinaryConstructionAuthorityC5BI2B:
 			counts.controller += 1
+	if _a_mode:
+		var escrow := world.get_node_or_null("EscrowVerification") as MainConstructionEscrowC5BI2B2A
+		if a_escrow_count != 1 or not _live(escrow) or not escrow.exact_context():
+			return &"invalid_escrow_service"
+		if _a_escrow_ref != null and _a_escrow_ref.get_ref() != escrow:
+			return &"escrow_identity_changed"
+		if _a_token == null and not escrow.pristine():
+			return &"escrow_not_pristine"
+	elif a_escrow_count != 0:
+		return &"competing_escrow_service"
 	if counts != {"hub": 1, "network": 1, "allocator": 1, "drone": 2, "controller": 1}:
 		return &"duplicate_or_missing_authority"
 	if not world.global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)):
@@ -349,6 +375,8 @@ func configure_foundation() -> bool:
 	for key: String in nodes:
 		_refs[key] = weakref(nodes[key])
 	_latched = true
+	if _a_mode:
+		_a_escrow_ref = weakref(_scope().get_node("EscrowVerification"))
 	if _c_mode:
 		_c_controller_ref = weakref(_scope().get_node("PhysicalLogisticsVerification"))
 		_c_stage_ref = weakref(_scope().get_node("PhysicalStagingVerification"))
@@ -397,8 +425,15 @@ func _foundation_snapshot(allowed_site: ConstructionSite = null) -> Dictionary:
 	var hub := nodes.hub as PrototypePowerStructure
 	var stock := nodes.stock as InventoryComponent
 	var power_node := nodes.power_node as ConstructionPowerNetworkNode
-	if network._nodes.size() != 1 or network._nodes[0].get_ref() != power_node or not network._edges.is_empty() or allocator._network != network or not allocator._requests.is_empty() or not allocator.get_allocations().is_empty():
+	if network._nodes.size() != 1 or network._nodes[0].get_ref() != power_node or not network._edges.is_empty() or allocator._network != network:
 		return _snapshot_base(&"unexpected_network_or_allocation")
+	if _a_mode and _a_allocation_order >= 0:
+		if not _a_allocation_matches(allowed_site):
+			return _snapshot_base(&"invalid_escrow_allocation")
+	elif not allocator._requests.is_empty() or not allocator.get_allocations().is_empty():
+		return _snapshot_base(&"unexpected_network_or_allocation")
+	if _a_mode and _a_token != null and not _a_sealed_valid(allowed_site):
+		return _snapshot_base(&"invalid_sealed_custody")
 	var result := _snapshot_base(&"ready_planning")
 	result.ready = true
 	result["registered_nodes"] = network._nodes.size()
@@ -709,6 +744,9 @@ func _finish_retirement(id: int) -> void:
 
 func _exit_tree() -> void:
 	_exiting = true
+	_a_permits.clear()
+	_a_busy = false
+	_a_action = &""
 	_permit_open = false
 	_guard_action = &""
 	_b_helper_action = &""
@@ -910,16 +948,16 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
-	if not _live(current) or current.scene_file_path != (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE) or _scope().get_parent() != current:
+	if not _live(current) or current.scene_file_path != (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE)) or _scope().get_parent() != current:
 		return false
 	var script := current.get_script() as Script
-	return script != null and script.resource_path == (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT)
+	return script != null and script.resource_path == (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT))
 
 func _reservation_context() -> bool:
 	return _c_context() if _c_mode else _b_context()
@@ -970,6 +1008,8 @@ func i2b_c_debit(controller: Node) -> bool:
 	return debited
 
 func physical_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if _a_mode and (_a_busy or _a_token != null or action not in [&"launch", &"step", &"collect", &"begin_delivery", &"unload", &"home"]):
+		return false
 	if not _c_fixture_caller(caller) or _exiting or _c_busy or _b_busy or _quarantined or _settling or site != _original_site() or not _authorized_unclaimed or _guard_action != &"":
 		return false
 	var s := preflight_snapshot()
@@ -1036,3 +1076,140 @@ func i2b_d_inventory(controller: Node, action: StringName) -> bool:
 	if ok and not consumed:
 		_quarantined = true
 	return ok
+
+# I2B2-A is opt-in and exact-fixture only. No work/availability permits.
+func _a_context() -> bool:
+	return _a_mode and enable_escrow_verification and _d_context()
+
+func _a_escrow() -> MainConstructionEscrowC5BI2B2A:
+	return _a_escrow_ref.get_ref() as MainConstructionEscrowC5BI2B2A if _a_escrow_ref != null else null
+
+func _a_allocator() -> PrototypeConstructionPowerAllocator:
+	return (_refs["allocator"] as WeakRef).get_ref() as PrototypeConstructionPowerAllocator if _refs.has("allocator") else null
+
+func _a_allocation_identity(site: ConstructionSite) -> bool:
+	var allocator := _a_allocator()
+	if not _live(site) or site != _original_site() or not _live(allocator) or allocator != _scope().get_node_or_null("PowerAllocator") or _a_allocation_order < 0 or allocator._requests.size() != 1:
+		return false
+	var request: Dictionary = allocator._requests[0]
+	var ref: Variant = request.get("site")
+	return ref is WeakRef and ref.get_ref() == site and request.get("demand") == A_POWER_DEMAND and request.get("order") == _a_allocation_order
+
+func _a_allocation_matches(site: ConstructionSite) -> bool:
+	if not _a_allocation_identity(site):
+		return false
+	var hub := (_refs["hub"] as WeakRef).get_ref() as PrototypePowerStructure
+	var allocator := _a_allocator()
+	return _live(hub) and allocator.get_allocated_units(site) == A_POWER_DEMAND and allocator.is_fully_allocated(site) and allocator.spare_generation_for(hub.get_power_node()) == 5
+
+func _a_sealed_valid(site: ConstructionSite) -> bool:
+	var escrow := _a_escrow()
+	return _a_context() and _a_token != null and _live(site) and site == _original_site() and _live(escrow) and escrow.matches_sealed(self, _a_token) and _c_custody_valid(site)
+
+func _a_take_next(action: StringName) -> bool:
+	if not _a_busy or _a_permits.is_empty() or _a_permits[0] != action:
+		return false
+	_a_permits.pop_front()
+	return true
+
+func i2b_a_take_escrow_permit(service: Node, token: RefCounted, action: StringName) -> bool:
+	if not _a_context() or not _latched or _exiting or _quarantined or token == null or token != _a_token or not _live(service):
+		return false
+	if action == &"handoff":
+		if service != _c_controller():
+			return false
+	else:
+		if service != _a_escrow():
+			return false
+	return _a_take_next(action)
+
+func i2b_a_take_stage_permit(stage: Node, token: RefCounted, action: StringName) -> bool:
+	if not _a_context() or not _latched or _exiting or _quarantined or token == null or token != _a_token or not _live(stage) or stage != _c_stage() or action not in [&"debit", &"rollback"]:
+		return false
+	return _a_take_next(action)
+
+func i2b_a_take_allocation_permit(allocator: Node, token: RefCounted, site: ConstructionSite, demand: int, action: StringName) -> bool:
+	if not _a_context() or not _latched or _exiting or token == null or token != _guard_token or allocator != _a_allocator() or not _live(allocator) or site != _original_site() or not _live(site) or site.job != _job or demand != A_POWER_DEMAND:
+		return false
+	if action == &"track":
+		if _quarantined or _a_action != &"allocate" or not _a_sealed_valid(site):
+			return false
+	elif action == &"release":
+		if _a_action != &"fault_release" or not _a_allocation_identity(site):
+			return false
+	else:
+		return false
+	return _a_take_next(action)
+
+func _a_end_action() -> void:
+	_a_permits.clear()
+	_a_busy = false
+	_a_action = &""
+
+func _a_fault(reason: StringName) -> void:
+	_a_end_action()
+	_a_fault_reason = reason
+	_quarantined = true
+	var site := _original_site()
+	# Release only the original exact request, never normalize a tampered one.
+	if _a_context() and _a_allocation_identity(site):
+		_a_busy = true
+		_a_action = &"fault_release"
+		_a_permits.append(&"release")
+		if _a_allocator().i2b_a_release_original(self, _guard_token, site):
+			_a_allocation_order = -1
+		_a_end_action()
+
+func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
+	if not _a_context() or not _c_fixture_caller(caller) or not _latched or _exiting or _quarantined or _settling or _a_busy or _c_busy or _b_busy or not _live(site) or site != _original_site() or site.job != _job or not _authorized_unclaimed:
+		return false
+	if not preflight_snapshot().ready or not _b_live_admission(site):
+		_a_fault(&"admission_or_custody_fault")
+		return false
+	var escrow := _a_escrow()
+	if action == &"observe":
+		return _a_sealed_valid(site) and _a_allocation_matches(site)
+	if action in [&"seal", &"seal_rollback_trial", &"seal_rollback_denied_trial", &"seal_handoff_denied_trial"]:
+		if _a_token != null or not _c_launched or not _live(escrow) or not _c_controller().i2b_a_delivered_parked_proof(self):
+			return false
+		_a_token = RefCounted.new()
+		_a_busy = true
+		_a_action = action
+		var rollback_trial := action in [&"seal_rollback_trial", &"seal_rollback_denied_trial"]
+		_a_permits.append(&"bind")
+		_a_permits.append(&"seal_rollback_trial" if rollback_trial else &"seal")
+		_a_permits.append(&"debit")
+		if action == &"seal_rollback_trial":
+			_a_permits.append(&"rollback")
+		elif action == &"seal":
+			_a_permits.append(&"handoff")
+		var ok := escrow.bind_original(self, site, _job, _guard_token, _a_token) and escrow.seal_original(self, _a_token, rollback_trial)
+		var consumed := _a_permits.is_empty()
+		_a_end_action()
+		if not ok or not consumed or not _a_sealed_valid(site) or not preflight_snapshot().ready:
+			_a_fault(&"seal_transaction_quarantined")
+			return false
+		return true
+	if action == &"allocate":
+		if _a_allocation_order >= 0 or not _a_sealed_valid(site) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty():
+			return false
+		_a_busy = true
+		_a_action = action
+		_a_permits.append(&"track")
+		var order := _a_allocator()._next_order
+		var ok := _a_allocator().i2b_a_track_original(self, _guard_token, site, A_POWER_DEMAND)
+		var consumed := _a_permits.is_empty()
+		if ok:
+			_a_allocation_order = order
+		_a_end_action()
+		if not ok or not consumed or not _a_allocation_matches(site) or not preflight_snapshot().ready:
+			_a_fault(&"allocation_quarantined")
+			return false
+		return true
+	return false
+
+func i2b_a_snapshot() -> Dictionary:
+	var escrow := _a_escrow()
+	var site := _original_site()
+	var ready := _a_context() and not _quarantined and preflight_snapshot().ready
+	return {"enabled": _a_context(), "escrow": escrow.snapshot() if _live(escrow) else {}, "materials_ready": ready and _a_sealed_valid(site), "power_ready": ready and _a_allocation_matches(site), "quarantined": _quarantined, "fault": _a_fault_reason, "progress": _job.get_progress() if _job != null else 0.0}

@@ -1920,16 +1920,16 @@ func _i2b_c_scope() -> bool:
 	if root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self:
 		return false
 	var fixture := get_tree().current_scene
-	if not _delivery_live(fixture) or fixture.scene_file_path not in [I2B_C_FIXTURE, "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn"] or root.get_parent() != fixture:
+	if not _delivery_live(fixture) or fixture.scene_file_path not in [I2B_C_FIXTURE, "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn", "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn"] or root.get_parent() != fixture:
 		return false
 	var script := fixture.get_script() as Script
-	if script == null or script.resource_path != (I2B_C_FIXTURE_SCRIPT if fixture.scene_file_path == I2B_C_FIXTURE else "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd"):
+	if script == null or script.resource_path != (I2B_C_FIXTURE_SCRIPT if fixture.scene_file_path == I2B_C_FIXTURE else ("res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd" if fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn" else "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd")):
 		return false
 	var authority := root.get_node_or_null("OrdinaryConstructionAuthority")
 	if not _delivery_live(authority):
 		return false
 	var authority_script := authority.get_script() as Script
-	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE)
+	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE) and authority.get("enable_escrow_verification") == (fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn")
 
 func _i2b_c_legacy_blocked() -> bool:
 	return _i2b_c_scope_latched or _i2b_c_logistics_latched or _i2b_c_scope()
