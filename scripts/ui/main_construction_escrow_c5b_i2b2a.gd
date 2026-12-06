@@ -54,6 +54,7 @@ func bind_original(owner: Node, site: ConstructionSite, job: ConstructionJob, ge
 	_stage_ref = weakref(stage)
 	_logistics_ref = weakref(logistics)
 	job.job_cancelled.connect(_observe_cancelled)
+	job.job_completed.connect(_observe_job_completed)
 	site.building_completed.connect(_observe_completed)
 	site.tree_exiting.connect(_observe_site_exiting)
 	return true
@@ -127,3 +128,6 @@ func _observe_completed(_building: Node3D) -> void:
 
 func _observe_site_exiting() -> void:
 	_fault = &"unexpected_site_exit"
+
+func _observe_job_completed() -> void:
+	_fault = &"unexpected_completion"
