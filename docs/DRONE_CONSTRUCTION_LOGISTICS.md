@@ -1,6 +1,31 @@
 # Industrial Warfare — Drone Construction Logistics
 
-## Current status — I2B2-A fresh regression Wave 4 accepted (2026-12-06)
+## Current status — I2B2-A fresh regression Wave 5 accepted (2026-12-06)
+
+Developer confirms all 15/15 Wave 5 F6 scenes passed locally in Godot against 175/175 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **75/108 suites / 1073/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168; W5 15/175). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
+
+Wave 6 READY / NOT RUN: 15 scenes / 158 expected sections, in exact order from [approved immutable CSV](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv), blob `c6ce3b711cc06618900dff5becbd9f199417bd55`:
+
+1. `res://tests/specialized_drone_construction_power_e3d5c6f_c5p_b2c_edge_test.tscn` — 8 expected sections
+2. `res://tests/bounded_power_extension_placement_e3d5c6f_c5p_b3a_test.tscn` — 12 expected sections
+3. `res://tests/power_extension_logistics_e3d5c6f_c5p_b3b1_test.tscn` — 8 expected sections
+4. `res://tests/power_extension_builder_e3d5c6f_c5p_b3b2_test.tscn` — 10 expected sections
+5. `res://tests/power_extension_completion_e3d5c6f_c5p_b3c1_test.tscn` — 9 expected sections
+6. `res://tests/power_extension_cancel_recovery_e3d5c6f_c5p_b3c2_test.tscn` — 10 expected sections
+7. `res://tests/power_extension_sequential_e3d5c6f_c5p_b3c3_test.tscn` — 10 expected sections
+8. `res://tests/construction_job_test.tscn` — 14 expected sections
+9. `res://tests/construction_lifecycle_test.tscn` — 6 expected sections
+10. `res://tests/construction_site_test.tscn` — 4 expected sections
+11. `res://tests/universal_construction_site_test.tscn` — 15 expected sections
+12. `res://tests/blueprint_construction_slots_e3d5b_test.tscn` — 15 expected sections
+13. `res://tests/factory_grid_alignment_test.tscn` — 9 expected sections
+14. `res://tests/building_construction_duration_test.tscn` — 12 expected sections
+15. `res://tests/main_hub_starter_inventory_e3d5c3c2_test.tscn` — 16 expected sections
+
+Upon Wave 6 acceptance at the same pinned runtime, fresh progress becomes 90/108 suites / 1231/1415 expected sections. Remaining W7 15/151; W8 3/33. Stop on unexpected failure and record developer-local results before advancing. Finish approved regression before I2B2-B physical builder dispatch/arrival and bounded powered work, then I2B2-C completion/commitment/return, I2B2-D verification, and I2C recovery and Main integration. Prioritize playable Main and avoid redundant review loops within approved scopes; no later runtime changes authorized here.
+
+
+## Previous status — I2B2-A fresh regression Wave 4 accepted (2026-12-06)
 
 Developer confirms all 15/15 Wave 4 F6 scenes passed locally in Godot against 168/168 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **60/108 suites / 898/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
 
