@@ -1,6 +1,19 @@
 # I2B2 — Guarded builder execution, escrow and successful completion
 
-## Current status — I2B2-A fresh regression Wave 6 accepted (2026-12-06)
+## Current status — I2B2-A fresh regression Wave 7 accepted (2026-12-07)
+
+Developer confirms all 15/15 Wave 7 F6 scenes passed locally in Godot against 151/151 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **105/108 suites / 1382/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168; W5 15/175; W6 15/158; W7 15/151). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
+
+Final Wave 8 READY / NOT RUN: 3 scenes / 33 expected sections, in exact order from [approved immutable CSV](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv), blob `c6ce3b711cc06618900dff5becbd9f199417bd55`:
+
+1. `res://tests/blueprint_receiver_recovery_audit_e3d5c4j_test.tscn` — 12 expected sections
+2. `res://tests/factory_grid_all_buildings_test.tscn` — 5 expected sections
+3. `res://tests/all_building_blueprint_activation_e3c3b_test.tscn` — 16 expected sections
+
+Upon developer-local Wave 8 acceptance at the same pinned runtime, fresh progress becomes 108/108 suites / 1415/1415 expected sections; only then close I2B2-A and prepare the next scoped I2B2-B proposal for physical builder dispatch/arrival and bounded powered work. I2B2-C completion/commitment/return, I2B2-D verification and I2C recovery and Main integration remain subsequent scopes. Stop on unexpected failure. Prioritize playable Main and avoid redundant review loops within approved scopes; no later runtime changes authorized here.
+
+
+## Previous status — I2B2-A fresh regression Wave 6 accepted (2026-12-06)
 
 Developer confirms all 15/15 Wave 6 F6 scenes passed locally in Godot against 158/158 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **90/108 suites / 1231/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168; W5 15/175; W6 15/158). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
 
