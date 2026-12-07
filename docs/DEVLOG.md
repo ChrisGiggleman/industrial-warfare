@@ -1,6 +1,13 @@
 # Industrial Warfare — Development Log
 
-## Current status — I2B2-A fresh regression Wave 7 accepted (2026-12-07)
+## Current status — I2B2-A CLOSED / ACCEPTED (2026-12-07)
+
+Developer confirms all 3/3 final Wave 8 F6 scenes passed locally in Godot against 33/33 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Final full fresh compatibility regression **108/108 suites / 1415/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168; W5 15/175; W6 15/158; W7 15/151; W8 3/33). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Approved immutable [CSV](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv) blob `c6ce3b711cc06618900dff5becbd9f199417bd55`, 108 unique scenes, unchanged. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge. Builder activation and construction progress remain disabled in A scope.
+
+Next: prepare one targeted I2B2-B physical builder dispatch, exclusive authorization, actual arrival and bounded powered work implementation proposal from pinned runtime; explicit implementation approval required before edits. I2B2-C completion/commitment/return, I2B2-D verification and I2C recovery and Main integration remain subsequent scopes. Prioritize playable Main and avoid redundant review loops.
+
+
+## Previous status — I2B2-A fresh regression Wave 7 accepted (2026-12-07)
 
 Developer confirms all 15/15 Wave 7 F6 scenes passed locally in Godot against 151/151 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **105/108 suites / 1382/1415 expected sections** (W1 15/250; W2 15/270; W3 15/210; W4 15/168; W5 15/175; W6 15/158; W7 15/151). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
 
