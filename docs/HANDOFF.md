@@ -1,6 +1,31 @@
 # Industrial Warfare — Current Development Handoff
 
-## Current status — I2B2-A fresh regression Wave 1 accepted (2026-12-06)
+## Current status — I2B2-A fresh regression Wave 2 accepted (2026-12-06)
+
+Developer confirms all 15/15 Wave 2 F6 scenes passed locally in Godot against 270/270 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **30/108 suites / 520/1415 expected sections** (W1 15/250; W2 15/270). Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; isolated A 18/18 and partial compatibility 3/50 at f88dd31 remain separate, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before this documentation update. Builder activation and construction progress remain disabled in A scope. No gameplay, tests, scenes, settings or historical manifests changed; no PR or merge.
+
+Wave 3 READY / NOT RUN: 15 scenes / 210 expected sections, in exact order from [approved immutable CSV](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv), blob `c6ce3b711cc06618900dff5becbd9f199417bd55`:
+
+1. `res://tests/playable_construction_drone_e3d5c5x2_test.tscn` — 11 expected sections
+2. `res://tests/drone_physical_pickup_e3d5c5x5a_test.tscn` — 12 expected sections
+3. `res://tests/blueprint_anchored_receiver_e3d5c4i_test.tscn` — 16 expected sections
+4. `res://tests/drone_physical_delivery_e3d5c5x5b_test.tscn` — 13 expected sections
+5. `res://tests/drone_delivered_worker_e3d5c5x5c_test.tscn` — 16 expected sections
+6. `res://tests/drone_cancelled_cargo_recovery_e3d5c5x6_test.tscn` — 13 expected sections
+7. `res://tests/construction_power_coverage_e3d5c3a_test.tscn` — 16 expected sections
+8. `res://tests/completed_power_structures_e3d5c3b1_test.tscn` — 16 expected sections
+9. `res://tests/drone_finite_hub_charging_e3d5c5x7a_test.tscn` — 13 expected sections
+10. `res://tests/drone_cargo_worker_reuse_e3d5c5x7b_test.tscn` — 16 expected sections
+11. `res://tests/drone_pre_pickup_cancellation_e3d5c5x7c1_test.tscn` — 12 expected sections
+12. `res://tests/drone_post_delivery_cancellation_e3d5c5x7c2_test.tscn` — 13 expected sections
+13. `res://tests/drone_lost_site_recovery_e3d5c5x7c3_test.tscn` — 14 expected sections
+14. `res://tests/drone_automatic_dispatch_e3d5c5x8a_test.tscn` — 14 expected sections
+15. `res://tests/drone_automatic_lifecycle_e3d5c5x8b_test.tscn` — 15 expected sections
+
+Upon Wave 3 acceptance at the same pinned runtime, fresh progress becomes 45/108 suites / 730/1415 expected sections. Remaining W4 15/168; W5 15/175; W6 15/158; W7 15/151; W8 3/33. Stop on unexpected failure and record developer-local results before advancing. Finish approved regression before I2B2-B physical builder dispatch/arrival and bounded powered work, then I2B2-C completion/commitment/return, I2B2-D verification, and I2C recovery and Main integration. Prioritize playable Main and avoid redundant review loops within approved scopes; no later runtime changes authorized here.
+
+
+## Previous status — I2B2-A fresh regression Wave 1 accepted (2026-12-06)
 
 Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at pinned runtime `f19ae5fd546dd6c177c9098d431b8d4b80dbebe1`. Fresh cumulative progress **15/108 suites / 250/1415 expected sections**. Distinct accepted automated inventory remains **108 suites / 1415 expected sections**; the isolated A 18/18 and partial compatibility 3/50 at f88dd31 are separate historical results, not additive. I2B1 final 107/1397 remains accepted. No assistant engine execution or independent inspection of local HEAD/status/raw logs. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3` before documentation update. Builder activation and construction progress remain disabled. No gameplay code, existing tests, scenes, settings or historical manifests changed; no PR or merge.
 
