@@ -173,7 +173,7 @@ func _run() -> void:
 	assert(authority._original_site() == null)
 	_pass("D", "Actual cursor movement, rotation, coverage and collision denial")
 
-	var old_preview := weakref(_preview())
+	var old_preview: WeakRef = weakref(_preview())
 	adapter._select_building(adapter.buildable_definitions.find(STORAGE))
 	await _frames(4)
 	assert(not is_instance_valid(old_preview.get_ref()) and not _registered() and authority._c2_press_count() == 0 and not authority._quarantined)
