@@ -1,6 +1,13 @@
 # I2B2-C — Guarded successful ordinary construction completion
 
-## Current status — I2B2-C isolated ACCEPTED / focused compatibility READY (2026-12-07)
+## Current status — I2B2-C focused compatibility Wave 1 ACCEPTED / final Wave 2 READY (2026-12-07)
+
+Developer explicitly confirms 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Fresh focused compatibility **15/28 suites / 250/425 expected sections**. Wave 2 READY: orders 16–28, 13 scenes / 175 expected sections. Isolated acceptance remains 1/1 suite / 20/20 sections, separately recorded. Combined C progress 16/29 suites / 270/445 sections. Distinct accepted inventory remains **110 suites / 1453 expected sections**. Developer-local evidence; no independent engine run or logs inspected.
+
+Use unchanged [C focused compatibility manifest](../tools/industrial_warfare_c5b_i2b2c_focused_compatibility.csv), blob `3867ff9bb1077c4b0fc32a307e197e8078c29a9c`. Wave 2 must use the same runtime. After final Wave 2 passes, close C at 28/28 focused suites / 425/425 sections, 29/29 combined / 445/445, then prepare I2B2-D full fresh regression (110/1453) for explicit approval. Main protected at `7763828e076ec2663fa614fc7d927eff567723d3`; preserve runtime, tests, historical manifests. No I2B2-D or I2C implementation, PR or merge.
+
+
+## Previous status — I2B2-C isolated ACCEPTED / focused compatibility READY (2026-12-07)
 
 Developer reported "All 20 tests passed" following the corrective fixture checkpoint `65abd02392d547035d97be7e2cb2c46067e7a358`. Record as developer-local isolated acceptance of the single new F6 scene `res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn`, 20/20 labeled sections A–T, including their in-fixture subtrials as reported by successful completion. Checkpoint attribution is inferred from the immediately preceding pull-and-rerun instructions; no local git HEAD, logs, or independent Godot execution inspected. Implementation commit `84e91f61e6df07e7274350fbc4885503c1919278` modified exactly seven authorized runtime scripts and added two fixture files; correction `65abd02392d547035d97be7e2cb2c46067e7a358` changed only the new test script (constant assignment / explicit WeakRef typing). Prior accepted suites unchanged. Distinct accepted inventory increases from 109/1433 to **110 suites / 1453 expected sections**. This is isolated acceptance, not compatibility closure or Main acceptance.
 
