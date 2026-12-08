@@ -704,7 +704,7 @@ func authorize_unclaimed_for_verification(site: ConstructionSite, caller: Node) 
 	return not _quarantined
 
 func cancel_planned_site(site: ConstructionSite, caller: Node) -> bool:
-	if _i2c_mode and (_i2c_busy or _i2c_open):
+	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_cancel_phase != &"idle"):
 		return false
 	if _c_mode and (_c_launched or _c_busy):
 		return false
@@ -774,6 +774,9 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 	return true
 
 func _on_job_state_changed(state: int) -> void:
+	if _i2c_mode and _i2c_cancel_busy and _i2c_cancel_phase == &"finalizing" and not _i2c_cancel_state_seen and _job != null and _job._i2c_cancel_emitting and _job.state == ConstructionJob.State.CANCELLED and state == ConstructionJob.State.CANCELLED:
+		_i2c_cancel_state_seen = true
+		return
 	if _i2c_mode and _i2c_busy and not _i2c_state_seen and _job != null and _job._i2c_state_emitting and _job.state == state and ((_i2c_action == &"pause" and state == ConstructionJob.State.PAUSED) or (_i2c_action == &"resume_grant" and state == ConstructionJob.State.CONSTRUCTING)) and not _quarantined:
 		_i2c_state_seen = true
 		return
@@ -799,6 +802,14 @@ func _on_job_state_changed(state: int) -> void:
 
 func _on_site_exited(id: int) -> void:
 	if _exiting:
+		return
+	if _i2c_mode and _i2c_cancel_phase != &"idle":
+		if not _quarantined and _i2c_cancel_phase == &"site_pending" and id == _plan_id and _job != null and _job.state == ConstructionJob.State.CANCELLED and _i2c_cancel_state_seen and (_a_token == null or _i2c_cancel_escrow_seen):
+			_i2c_cancel_phase = &"site_exited"
+			_i2c_cancel_exit_frame = Engine.get_physics_frames()
+			_i2c_cancel_exit_process = Engine.get_process_frames()
+		else:
+			_i2c_cancel_fault(&"unexpected_cancel_site_exit")
 		return
 	if _i2b2_c_mode and _c2_phase != &"idle":
 		if not _quarantined and _c2_phase == &"site_pending" and id == _plan_id and _c2_escrow_exit_seen and _c2_builder_exit_seen and not _c2_receipt.is_empty():
@@ -845,6 +856,8 @@ func _finish_retirement(id: int) -> void:
 
 func _exit_tree() -> void:
 	_exiting = true
+	_i2c_cancel_permit = &""
+	_i2c_cancel_busy = false
 	_c2_permit = &""
 	_c2_busy = false
 	if _i2b2_c_mode:
@@ -1119,7 +1132,7 @@ func i2b_c_debit(controller: Node) -> bool:
 	return debited
 
 func physical_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
-	if _i2c_mode and (_i2c_busy or _i2c_open):
+	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_cancel_phase != &"idle"):
 		return false
 	if _a_mode and (_a_busy or _a_token != null or action not in [&"launch", &"step", &"collect", &"begin_delivery", &"unload", &"home"]):
 		return false
@@ -1291,7 +1304,7 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
-	if _i2c_mode and (_i2c_busy or _i2c_open):
+	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_cancel_phase != &"idle"):
 		return false
 	if _i2b2_c_mode and _c2_phase != &"idle":
 		return false
@@ -1425,7 +1438,7 @@ func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	_a_fault(&"builder_dependency_exiting")
 
 func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
-	if _i2c_mode and (_i2c_busy or _i2c_open):
+	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_cancel_phase != &"idle"):
 		return false
 	if _i2c_mode and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and not _a_allocation_matches(site) and _i2c_power_integrity(site):
 		# A genuine outage has a separate explicit recovery action. No work or implicit quarantine.
@@ -1828,7 +1841,7 @@ func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
 	return true
 
 func completion_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
-	if _i2c_mode and (_i2c_busy or _i2c_open):
+	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_cancel_phase != &"idle"):
 		return false
 	if _i2c_mode and action == &"terminal" and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and _i2c_power_integrity(site) and not _a_allocation_matches(site):
 		return false
@@ -1969,7 +1982,7 @@ func _i2c_end_power_action() -> void:
 	_i2c_delta = 0.0
 
 func i2c_power_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
-	if not _i2c_context() or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or not _live(requester) or _i2c_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or _i2b2_b_action != &"" or _quarantined or not _live(site) or site != _original_site():
+	if not _i2c_context() or _i2c_cancel_phase != &"idle" or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or not _live(requester) or _i2c_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or _i2b2_b_action != &"" or _quarantined or not _live(site) or site != _original_site():
 		return false
 	if not bool(requester.call("take_request", self, caller, site, action, delta)):
 		return false
@@ -2040,3 +2053,230 @@ func i2c_power_action_for_verification(requester: Node, caller: Node, site: Cons
 
 func i2c_power_snapshot() -> Dictionary:
 	return {"open": _i2c_open, "outage": _i2c_outage, "history": _i2c_power_history.duplicate(), "quarantined": _quarantined}
+
+
+# I2C-A parked-delivery cancellation slice. Intent freezes other actions;
+# the footprint stays reserved until physical recovery is settled. No active
+# builder cancellation or successor rearm in this provisional slice.
+var _i2c_cancel_phase: StringName = &"idle"
+var _i2c_cancel_busy: bool = false
+var _i2c_cancel_permit: StringName = &""
+var _i2c_cancel_token: RefCounted
+var _i2c_cancel_intent: Dictionary = {}
+var _i2c_cancel_state_seen: bool = false
+var _i2c_cancel_escrow_seen: bool = false
+var _i2c_cancel_escrow_exit_seen: bool = false
+var _i2c_cancel_exit_frame: int = -1
+var _i2c_cancel_exit_process: int = -1
+var _i2c_cancel_expected: Transform3D
+var _i2c_cancel_target: Vector3
+var _i2c_cancel_delta: float = 0.0
+var _i2c_cancel_last_frame: int = -1
+var _i2c_cancel_fault_reason: StringName = &""
+var _i2c_cancel_receipt: Dictionary = {}
+
+func _i2c_cancel_fault(reason: StringName) -> bool:
+	if _i2c_cancel_fault_reason == &"":
+		_i2c_cancel_fault_reason = reason
+	_i2c_cancel_permit = &""
+	_i2c_cancel_busy = false
+	_i2c_cancel_phase = &"quarantined"
+	_quarantined = true
+	return false
+
+func i2c_cancel_snapshot() -> Dictionary:
+	return {"phase": _i2c_cancel_phase, "intent": _i2c_cancel_intent, "receipt": _i2c_cancel_receipt, "fault": _i2c_cancel_fault_reason}
+
+func i2c_take_cancel_permit(service: Variant, token: RefCounted, action: StringName) -> bool:
+	if not _i2c_context() or _quarantined or _exiting or not _i2c_cancel_busy or token == null or token != _i2c_cancel_token or action == &"" or action != _i2c_cancel_permit:
+		return false
+	match action:
+		&"settle":
+			if service != _a_escrow(): return false
+		&"stage_credit", &"stage_pickup":
+			if service != _c_stage(): return false
+		&"fly", &"collect", &"deposit":
+			if service != _c_worker(): return false
+		&"cancel":
+			if service != _job: return false
+		_: return false
+	_i2c_cancel_permit = &""
+	return true
+
+func i2c_take_cancel_worker_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float, item: ItemDefinition, amount: int) -> bool:
+	if _i2c_cancel_intent.is_empty() or target != _i2c_cancel_target or delta != _i2c_cancel_delta or item != _i2c_cancel_intent.item or amount != 5:
+		return false
+	return i2c_take_cancel_permit(worker, token, action)
+
+func i2c_cancel_escrow_event(service: Node, token: RefCounted, event: StringName) -> bool:
+	if not _i2c_context() or _quarantined or service != _a_escrow() or token != _a_token or _job == null or _job.state != ConstructionJob.State.CANCELLED or _i2c_cancel_intent.is_empty() or _i2c_cancel_intent.sealed.is_empty():
+		return false
+	if event == &"cancelled" and _i2c_cancel_busy and _i2c_cancel_phase == &"finalizing" and _job._i2c_cancel_emitting and _i2c_cancel_state_seen and not _i2c_cancel_escrow_seen:
+		_i2c_cancel_escrow_seen = true
+		return true
+	if event == &"site_exit" and _i2c_cancel_phase in [&"site_pending", &"site_exited"] and _i2c_cancel_escrow_seen and not _i2c_cancel_escrow_exit_seen:
+		_i2c_cancel_escrow_exit_seen = true
+		return true
+	return false
+
+func _i2c_cancel_inventory(site: ConstructionSite, action: StringName) -> bool:
+	if not _i2c_cancel_busy or _b_busy or not _live(_b_helper()):
+		return false
+	_b_busy = true
+	_b_helper_action = action
+	var ok := false
+	if action == &"d_reserve":
+		ok = _b_helper().d_reserve(self, site, _job, _guard_token, _b_bill.item, _b_bill.amount)
+	elif action == &"d_deposit":
+		ok = _b_helper().d_deposit(self, _b_bill.item, _b_bill.amount)
+	var consumed := _b_helper_action == &""
+	_b_helper_action = &""
+	_b_busy = false
+	return ok and consumed
+
+func i2c_cancel_collect(worker: Node, token: RefCounted) -> bool:
+	if not _i2c_cancel_busy or _quarantined or token != _i2c_cancel_token or worker != _c_worker() or _i2c_cancel_phase != &"at_stage" or _i2c_cancel_permit != &"" or worker.global_position.distance_to(_i2c_cancel_intent.stage_target) > 0.00001:
+		return false
+	_i2c_cancel_permit = &"stage_pickup"
+	return _c_stage().i2c_cancel_pickup(self, token, _original_site(), _job, _guard_token) and _i2c_cancel_permit == &""
+
+func i2c_cancel_deposit(worker: Node, token: RefCounted) -> bool:
+	return _i2c_cancel_busy and not _quarantined and token == _i2c_cancel_token and worker == _c_worker() and _i2c_cancel_phase == &"at_dock" and _i2c_cancel_permit == &"" and worker.global_position.distance_to(_i2c_cancel_intent.dock_target) <= 0.00001 and _i2c_cancel_inventory(_original_site(), &"d_deposit")
+
+func _i2c_cancel_live(site: ConstructionSite) -> bool:
+	if not _i2c_context() or _quarantined or _exiting or not _live(_i2c_recovery_controller()) or not _live(site) or site != _original_site() or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or _job.state != ConstructionJob.State.QUEUED or not _site_pristine(site, _job, _plan_transform, ConstructionJob.State.QUEUED) or not _b_geometry(site) or not _b_bill_matches(site) or _i2b2_b_token != null or _a_allocation_order != -1:
+		return false
+	if _i2c_cancel_intent.is_empty() or not _i2c_cancel_intent.is_read_only():
+		return false
+	var x := _i2c_cancel_intent
+	var stage := _c_stage()
+	var worker := _c_worker()
+	var helper := _b_helper()
+	var stock := _c2_stock()
+	var dock := _b_dock_ref.get_ref() as PrototypeDroneStorageDock
+	var allocator := _a_allocator()
+	if not _live(stage) or not _live(worker) or not _live(helper) or not _live(stock) or not _live(dock) or not _live(allocator) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(stage.marker()) or not _live(stage.inventory()):
+		return false
+	if x.job != _job or x.generation != _guard_token or x.site_id != _plan_id or x.worker_id != worker.get_instance_id() or x.stage_id != stage.get_instance_id() or x.buffer_id != stage.inventory().get_instance_id() or x.marker_id != stage.marker().get_instance_id() or x.stock_id != stock.get_instance_id() or x.dock_id != dock.get_instance_id() or x.flight != _c_controller()._flight_token or x.pickup != helper._picked_receipt or x.sealed != _a_escrow().snapshot().sealed or _a_escrow().snapshot().committed_amount != 0 or _a_escrow().snapshot().fault != &"":
+		return false
+	if not helper.valid_ledger() or helper.has_claim() or not dock.available or dock.global_position != x.dock_target or stage.marker().global_position != x.stage_target or not worker.global_transform.is_equal_approx(_i2c_cancel_expected) or not allocator._requests.is_empty():
+		return false
+	var cargo := worker.cargo_amount()
+	var staged := stage.physical_amount()
+	var sealed := int(_a_escrow().snapshot().sealed_amount)
+	var expected_cargo := 5 if _i2c_cancel_phase in [&"loaded", &"to_dock", &"at_dock"] else 0
+	var expected_staged := 5 if _i2c_cancel_phase in [&"to_stage", &"at_stage"] else 0
+	var returned := _i2c_cancel_phase in [&"returned", &"to_home", &"home"]
+	var buffer := stage.inventory()
+	if buffer.get_amount(x.item) != staged or buffer.get_mutation_revision() != stage._revision or buffer.max_capacity != 5 or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or stage._received != staged or stage._a_debited != 0 or not stage.marker().global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, x.stage_target)):
+		return false
+	return cargo == expected_cargo and worker.cargo_item() == (x.item if cargo > 0 else null) and staged == expected_staged and sealed == 0 and stock.get_amount(x.item) == (15 if returned else 10) and stock.get_total_amount() + cargo + staged + sealed == 15 and (helper._d_return_token != null) == (not returned) and not worker.grants_worker_readiness()
+
+func i2c_cancel_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
+	if not _i2c_context() or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or _quarantined or _i2c_busy or _i2c_open or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or not bool(requester.call("take_request", self, caller, site, action, delta)):
+		return false
+	var motion := action in [&"cancel_to_stage", &"cancel_to_dock", &"cancel_to_home"]
+	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
+		return false
+	var frame := Engine.get_physics_frames()
+	if frame == _i2c_cancel_last_frame or frame == _i2b2_b_last_frame:
+		return false
+	if action == &"cancel_confirm":
+		if site != null or _i2c_cancel_phase != &"site_exited" or frame <= _i2c_cancel_exit_frame or Engine.get_process_frames() <= _i2c_cancel_exit_process:
+			return false
+		if is_instance_valid(_original_site()) or (_b_body_ref != null and is_instance_valid(_b_body_ref.get_ref())) or _job == null or _job.state != ConstructionJob.State.CANCELLED or (_a_token != null and not _i2c_cancel_escrow_exit_seen) or not _live(_c2_stock()) or not _live(_c_worker()) or not _live(_c_stage()) or not _live(_b_helper()) or not _b_helper().valid_ledger() or _c2_stock().get_total_amount() != 15 or _c_worker().cargo_amount() != 0 or _c_stage().physical_amount() != 0 or _b_helper()._d_return_token != null or not _c_worker().global_transform.is_equal_approx(_i2c_cancel_expected):
+			return _i2c_cancel_fault(&"cancel_exit_unproved")
+		_i2c_cancel_receipt = {"intent": _i2c_cancel_intent, "return": _b_helper()._d_return_receipt, "home": _c_worker().global_position, "exit_frame": frame}
+		_i2c_cancel_receipt.make_read_only()
+		_i2c_cancel_phase = &"retired"
+		# No rearm yet. Retain original identity for audit.
+		return true
+	if not _live(site) or site != _original_site():
+		return false
+	if action == &"cancel_begin":
+		if _i2c_cancel_phase != &"idle" or _job == null or _job.state != ConstructionJob.State.QUEUED or _i2b2_b_token != null or _a_allocation_order != -1 or not _c_launched or not preflight_snapshot().ready or (_a_token == null and not _c_controller().i2b_a_delivered_parked_proof(self)):
+			return false
+		if _c_controller().phase != &"parked" or _c_controller()._d_outcome != &"delivered" or not _c_custody_valid(site) or (_a_token != null and not _a_sealed_valid(site)):
+			return false
+		if _b_helper().stock().get_available_space() < _b_bill.amount:
+			return false
+		var stage := _c_stage()
+		var worker := _c_worker()
+		var dock := _b_dock_ref.get_ref() as PrototypeDroneStorageDock
+		_i2c_cancel_token = RefCounted.new()
+		_i2c_cancel_intent = {"job": _job, "generation": _guard_token, "site_id": _plan_id, "worker_id": worker.get_instance_id(), "stage_id": stage.get_instance_id(), "buffer_id": stage.inventory().get_instance_id(), "marker_id": stage.marker().get_instance_id(), "stock_id": _c2_stock().get_instance_id(), "dock_id": dock.get_instance_id(), "flight": _c_controller()._flight_token, "pickup": _b_helper()._picked_receipt, "sealed": _a_escrow().snapshot().sealed, "item": _b_bill.item, "stage_target": stage.marker().global_position, "dock_target": dock.global_position, "home": worker.global_position}
+		_i2c_cancel_intent.make_read_only()
+		_i2c_cancel_expected = worker.global_transform
+		_i2c_cancel_busy = true
+		var ok := _i2c_cancel_inventory(site, &"d_reserve")
+		if ok and _a_token != null:
+			_i2c_cancel_permit = &"settle"
+			ok = _a_escrow().i2c_settle_cancel(self, _i2c_cancel_token, _a_token) and _i2c_cancel_permit == &""
+		_i2c_cancel_busy = false
+		_i2c_cancel_phase = &"to_stage"
+		_i2c_cancel_last_frame = frame
+		if not ok or not _i2c_cancel_live(site):
+			return _i2c_cancel_fault(&"cancel_begin_unproved")
+		return true
+	if _i2c_cancel_phase == &"idle" or _i2c_cancel_phase in [&"retired", &"site_pending", &"site_exited"]:
+		return false
+	if not _i2c_cancel_live(site):
+		return _i2c_cancel_fault(&"cancel_custody_changed")
+	var next: StringName = _i2c_cancel_phase
+	var target: Vector3 = _i2c_cancel_expected.origin
+	var permit: StringName
+	match action:
+		&"cancel_to_stage":
+			if next != &"to_stage": return false
+			target = _i2c_cancel_intent.stage_target
+			permit = &"fly"
+		&"cancel_pickup":
+			if next != &"at_stage": return false
+			permit = &"collect"
+			next = &"loaded"
+		&"cancel_to_dock":
+			if next not in [&"loaded", &"to_dock"]: return false
+			target = _i2c_cancel_intent.dock_target
+			next = &"to_dock"
+			permit = &"fly"
+		&"cancel_deposit":
+			if next != &"at_dock": return false
+			next = &"returned"
+			permit = &"deposit"
+		&"cancel_to_home":
+			if next not in [&"returned", &"to_home"]: return false
+			target = _i2c_cancel_intent.home
+			next = &"to_home"
+			permit = &"fly"
+		&"cancel_finish":
+			if next != &"home": return false
+			next = &"finalizing"
+			permit = &"cancel"
+		_: return false
+	_i2c_cancel_busy = true
+	_i2c_cancel_permit = permit
+	_i2c_cancel_target = target
+	_i2c_cancel_delta = delta
+	_i2c_cancel_last_frame = frame
+	var ok := false
+	if permit == &"cancel":
+		_i2c_cancel_phase = next
+		ok = _job.i2c_cancel_settled(self, _guard_token, _i2c_cancel_token) and _i2c_cancel_state_seen and (_a_token == null or _i2c_cancel_escrow_seen)
+		next = &"site_pending"
+	else:
+		ok = _c_worker().i2c_recovery_action(self, _i2c_cancel_token, permit, target, delta, _i2c_cancel_intent.item, 5)
+		if motion:
+			_i2c_cancel_expected.origin = _i2c_cancel_expected.origin.move_toward(target, 2.0 * delta)
+			if _i2c_cancel_expected.origin.distance_to(target) <= 0.00001:
+				next = &"at_stage" if action == &"cancel_to_stage" else (&"at_dock" if action == &"cancel_to_dock" else &"home")
+	_i2c_cancel_busy = false
+	_i2c_cancel_phase = next
+	if not ok or _i2c_cancel_permit != &"" or _quarantined or (next != &"site_pending" and not _i2c_cancel_live(site)):
+		return _i2c_cancel_fault(&"cancel_action_unproved")
+	return true
+
+func i2c_arm_stage_credit(service: Node, token: RefCounted) -> bool:
+	if not _i2c_cancel_busy or _quarantined or service != _a_escrow() or token != _i2c_cancel_token or _i2c_cancel_phase != &"idle" or _i2c_cancel_permit != &"":
+		return false
+	_i2c_cancel_permit = &"stage_credit"
+	return true

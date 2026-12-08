@@ -15,6 +15,7 @@ var _logistics_ref: WeakRef
 var _journal: Dictionary = {}
 var _sealed: Dictionary = {}
 var _committed: Dictionary = {}
+var _i2c_settlement: Dictionary = {}
 var _fault: StringName = &""
 var _busy: bool = false
 
@@ -114,7 +115,7 @@ func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false)
 	return matches_sealed(owner, token)
 
 func matches_sealed(owner: Node, token: RefCounted) -> bool:
-	if not _bound_context(owner, token, true) or _busy or _fault != &"" or not _committed.is_empty() or _sealed.is_empty() or not _sealed.is_read_only():
+	if not _bound_context(owner, token, true) or _busy or _fault != &"" or not _committed.is_empty() or not _i2c_settlement.is_empty() or _sealed.is_empty() or not _sealed.is_read_only():
 		return false
 	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
 	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B
@@ -122,7 +123,7 @@ func matches_sealed(owner: Node, token: RefCounted) -> bool:
 
 func snapshot() -> Dictionary:
 	# Receipts and their nested dictionaries were individually made read-only.
-	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)) if _committed.is_empty() else 0, "committed": _committed, "committed_amount": int(_committed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
+	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)) if _committed.is_empty() and _i2c_settlement.is_empty() else 0, "settlement": _i2c_settlement, "committed": _committed, "committed_amount": int(_committed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
 
 func _record_lifecycle_fault(reason: StringName) -> void:
 	# Preserve the first unexpected lifecycle event. No refund/commit/reset.
@@ -133,6 +134,9 @@ func _record_lifecycle_fault(reason: StringName) -> void:
 		owner.call("_a_observe_escrow_fault", self, _token, _fault)
 
 func _observe_cancelled() -> void:
+	var owner := _owner_ref.get_ref() as Node if _owner_ref != null else null
+	if not _i2c_settlement.is_empty() and _live(owner) and bool(owner.call("i2c_cancel_escrow_event", self, _token, &"cancelled")):
+		return
 	_record_lifecycle_fault(&"unexpected_cancellation")
 
 func _observe_completed(building: Node3D) -> void:
@@ -140,6 +144,9 @@ func _observe_completed(building: Node3D) -> void:
 		_record_lifecycle_fault(&"unexpected_completion")
 
 func _observe_site_exiting() -> void:
+	var owner := _owner_ref.get_ref() as Node if _owner_ref != null else null
+	if not _i2c_settlement.is_empty() and _live(owner) and bool(owner.call("i2c_cancel_escrow_event", self, _token, &"site_exit")):
+		return
 	if not _i2b2_c_expected(&"site_exit", null):
 		_record_lifecycle_fault(&"unexpected_site_exit")
 
@@ -167,3 +174,16 @@ func commit_original(owner: Node, token: RefCounted, site: ConstructionSite, bui
 
 func matches_committed(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
 	return exact_context() and _fault == &"" and not _busy and _owner_ref != null and _owner_ref.get_ref() == owner and token != null and token == _token and not _committed.is_empty() and _committed.is_read_only() and receipt.is_read_only() and receipt == _committed and _sealed.is_read_only() and _committed.sealed == _sealed and _committed.job == _job and _committed.generation == _generation and _committed.amount == 5 and _job != null and _job.is_complete()
+
+
+func i2c_settle_cancel(owner: Node, recovery_token: RefCounted, seal_token: RefCounted) -> bool:
+	if not _i2c_settlement.is_empty() or not matches_sealed(owner, seal_token) or not bool(owner.call("i2c_take_cancel_permit", self, recovery_token, &"settle")):
+		return false
+	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
+	if not bool(owner.call("i2c_arm_stage_credit", self, recovery_token)):
+		return false
+	if not stage.i2c_cancel_credit(owner, recovery_token, seal_token):
+		return false
+	_i2c_settlement = {"sealed": _sealed, "recovery_token": recovery_token, "amount": _sealed.amount, "buffer_revision": stage.inventory().get_mutation_revision()}
+	_i2c_settlement.make_read_only()
+	return true

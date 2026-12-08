@@ -166,3 +166,22 @@ func i2b_a_rollback_debit(authority: Node, token: RefCounted) -> bool:
 	_a_rollback_receipt = {"token": token, "debit": _a_debit_receipt, "credited": credited, "outstanding": _a_debited, "before_revision": before, "after_revision": buffer.get_mutation_revision()}
 	_a_rollback_receipt.make_read_only()
 	return credited == _amount and _a_debited == 0 and matches_original(_owner_ref.get_ref() as Node, _site_ref.get_ref() as ConstructionSite, _job, _generation, _item, _amount)
+
+
+func i2c_cancel_credit(authority: Node, recovery_token: RefCounted, seal_token: RefCounted) -> bool:
+	if not i2b_a_matches_sealed(authority, seal_token) or not bool(authority.call("i2c_take_cancel_permit", self, recovery_token, &"stage_credit")):
+		return false
+	var buffer := inventory()
+	var credited := buffer.add_item(_item, _amount)
+	_revision += 1 if credited > 0 else 0
+	_a_debited -= credited
+	return credited == _amount and _a_debited == 0 and buffer.get_total_amount() == _amount and buffer.get_mutation_revision() == _revision
+
+func i2c_cancel_pickup(authority: Node, token: RefCounted, site: ConstructionSite, job: ConstructionJob, generation: RefCounted) -> bool:
+	if not _a_authority_valid(authority, token) or not _custody_matches(_owner_ref.get_ref() as Node, site, job, generation, _item, _amount, _amount) or _a_debited != 0 or not bool(authority.call("i2c_take_cancel_permit", self, token, &"stage_pickup")):
+		return false
+	if not inventory().remove_item(_item, _amount):
+		return false
+	_revision += 1
+	_received = 0
+	return true

@@ -462,3 +462,52 @@ func _checks() -> void:
 	_pass("P8", "Actual terminal construction and successful return after resumption")
 	assert(passed == 8)
 	print("I2C-A POWER RECOVERY PARTIAL SMOKE: 8/8 subtrials passed (not final 24-section acceptance)")
+	await _cancel_checks()
+
+
+func _cancel_fly(site: ConstructionSite, action: StringName, phase: StringName) -> void:
+	for i: int in range(80):
+		if authority.i2c_cancel_snapshot().phase == phase:
+			return
+		await _frames(1)
+		var before := drone.global_position
+		assert(_recover(site, action, 0.1), str(authority.i2c_cancel_snapshot()))
+		assert(before.distance_to(drone.global_position) <= 0.20001)
+		assert(not _recover(site, action, 0.1))
+	assert(false, "cancel recovery flight did not arrive")
+
+func _cancel_checks() -> void:
+	for sealed_mode: bool in [false, true]:
+		var site: ConstructionSite
+		if sealed_mode:
+			site = await _sealed_site()
+		else:
+			site = await _parked()
+		var job := site.job
+		var original_sealed: Dictionary = escrow.snapshot().sealed
+		await _frames(1)
+		assert(not _recover(site, &"cancel_pickup"))
+		assert(_recover(site, &"cancel_begin"), str(authority.i2c_cancel_snapshot()))
+		assert(stock.get_total_amount() == 10 and staging.physical_amount() == 5 and escrow.snapshot().sealed_amount == 0 and drone.cargo_amount() == 0)
+		assert(escrow.snapshot().sealed == original_sealed and stock._drone_return_claims.size() == 1)
+		assert(not _escrow_action(site) and not _build(site, &"dispatch") and not _recover(site, &"cancel_begin"))
+		_pass("P11" if sealed_mode else "P9", "Guarded cancellation intent, original destination capacity and staged custody")
+		await _cancel_fly(site, &"cancel_to_stage", &"at_stage")
+		await _frames(1)
+		assert(_recover(site, &"cancel_pickup"), str(authority.i2c_cancel_snapshot()))
+		assert(staging.physical_amount() == 0 and drone.cargo_amount() == 5 and stock.get_total_amount() == 10)
+		assert(not _recover(site, &"cancel_pickup"))
+		await _cancel_fly(site, &"cancel_to_dock", &"at_dock")
+		await _frames(1)
+		assert(_recover(site, &"cancel_deposit"), str(authority.i2c_cancel_snapshot()))
+		assert(stock.get_total_amount() == 15 and drone.cargo_amount() == 0 and stock._drone_return_claims.is_empty())
+		await _cancel_fly(site, &"cancel_to_home", &"home")
+		await _frames(1)
+		assert(_recover(site, &"cancel_finish"), str(authority.i2c_cancel_snapshot()))
+		await _frames(3)
+		assert(_recover(null, &"cancel_confirm"), str(authority.i2c_cancel_snapshot()))
+		assert(job.state == ConstructionJob.State.CANCELLED and not is_instance_valid(site) and _press_count() == 0 and authority.i2c_cancel_snapshot().receipt.is_read_only())
+		assert(not _recover(null, &"cancel_confirm") and stock.get_total_amount() == 15)
+		_pass("P12" if sealed_mode else "P10", "Physical pickup, guarded return deposit, home and actual site retirement")
+	assert(passed == 12)
+	print("I2C-A PARTIAL RECOVERY SMOKE: 12/12 provisional subtrials passed (not final 24-section acceptance)")

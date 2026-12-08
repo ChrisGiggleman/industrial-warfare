@@ -2176,3 +2176,35 @@ func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, targ
 			if global_position.distance_to(target) <= 0.00001:
 				_state = FlightState.DOCKED if action == &"park_step" else FlightState.AT_SITE
 	return true
+
+
+func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName, target: Vector3, delta: float, item: ItemDefinition, amount: int) -> bool:
+	if not _i2b_c_scope_latched or not _i2b_c_logistics_latched or not _i2b_c_scope() or not _delivery_live(authority) or authority != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or get_parent().get_node_or_null("LogisticsDrone") != self or _i2b_c_job == null or not _i2b_c_job._i2c_guard_latched or _i2b_c_job.state != ConstructionJob.State.QUEUED or _i2b_c_site == null or not _delivery_live(_i2b_c_site.get_ref()) or not target.is_finite() or item == null or amount != 5:
+		return false
+	if action == &"fly":
+		if not is_finite(delta) or delta <= 0.0 or delta > 0.1: return false
+	elif delta != 0.0 or action not in [&"collect", &"deposit"]:
+		return false
+	if action == &"collect" and (_cargo_amount != 0 or _cargo_item != null or global_position.distance_to(target) > 0.00001): return false
+	if action == &"deposit" and (_cargo_amount != amount or _cargo_item != item or global_position.distance_to(target) > 0.00001): return false
+	if not bool(authority.call("i2c_take_cancel_worker_permit", self, token, action, target, delta, item, amount)):
+		return false
+	match action:
+		&"fly":
+			global_position = global_position.move_toward(target, 2.0 * delta)
+			var phase: StringName = authority.get("_i2c_cancel_phase")
+			if global_position.distance_to(target) <= 0.00001:
+				_state = FlightState.AT_DELIVERY if phase == &"to_stage" else (FlightState.DOCKED if phase in [&"returned", &"to_home"] else FlightState.AT_RECOVERY)
+			else:
+				_state = FlightState.RECOVERY_HOME if phase in [&"returned", &"to_home"] else FlightState.RECOVERY_OUTBOUND
+		&"collect":
+			if not bool(authority.call("i2c_cancel_collect", self, token)): return false
+			_cargo_item = item
+			_cargo_amount = amount
+			_state = FlightState.CARGO_HELD
+		&"deposit":
+			if not bool(authority.call("i2c_cancel_deposit", self, token)): return false
+			_cargo_item = null
+			_cargo_amount = 0
+			_state = FlightState.DELIVERED
+	return true

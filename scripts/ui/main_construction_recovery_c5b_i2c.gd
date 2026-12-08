@@ -32,16 +32,17 @@ func exact_context(owner: Node, caller: Node) -> bool:
 	return _live(root) and root.scene_file_path == ROOT and root.get_parent() == caller and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and root.get_node_or_null("RecoveryVerification") == self and caller.scene_file_path == FIXTURE and fixture_script != null and fixture_script.resource_path == FIXTURE_SCRIPT and owner_script != null and owner_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and bool(owner.call("_i2c_context"))
 
 func request(owner: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float = 0.0) -> bool:
-	if _busy or not exact_context(owner, caller) or not _live(site) or site.get_parent() != get_parent():
+	if _busy or not exact_context(owner, caller) or (site == null and action != &"cancel_confirm") or (site != null and (not _live(site) or site.get_parent() != get_parent())):
 		return false
 	_busy = true
 	_request_open = true
 	_owner = weakref(owner)
 	_caller = weakref(caller)
-	_site = weakref(site)
+	_site = weakref(site) if site != null else null
 	_action = action
 	_delta = delta
-	var ok := bool(owner.call("i2c_power_action_for_verification", self, caller, site, action, delta)) and not _request_open
+	var method := "i2c_cancel_action_for_verification" if String(action).begins_with("cancel_") else "i2c_power_action_for_verification"
+	var ok := bool(owner.call(method, self, caller, site, action, delta)) and not _request_open
 	_request_open = false
 	_busy = false
 	_owner = null
@@ -52,7 +53,7 @@ func request(owner: Node, caller: Node, site: ConstructionSite, action: StringNa
 	return ok
 
 func take_request(owner: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
-	if not _busy or not _request_open or not exact_context(owner, caller) or _owner.get_ref() != owner or _caller.get_ref() != caller or _site.get_ref() != site or action != _action or delta != _delta:
+	if not _busy or not _request_open or not exact_context(owner, caller) or _owner.get_ref() != owner or _caller.get_ref() != caller or (_site.get_ref() if _site != null else null) != site or action != _action or delta != _delta:
 		return false
 	_request_open = false
 	return true

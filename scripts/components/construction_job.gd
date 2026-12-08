@@ -483,3 +483,15 @@ func i2c_resume_original(owner: Node, generation: RefCounted, slot: RefCounted) 
 	_set_state(State.CONSTRUCTING)
 	_i2c_state_emitting = false
 	return state == State.CONSTRUCTING and not _i2b2_b_invalidated
+
+
+var _i2c_cancel_emitting: bool = false
+
+func i2c_cancel_settled(owner: Node, generation: RefCounted, token: RefCounted) -> bool:
+	if not _i2c_guard_latched or _i2b2_b_invalidated or _i2c_cancel_emitting or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation) or not bool(owner.call("i2c_take_cancel_permit", self, token, &"cancel")):
+		return false
+	_i2c_cancel_emitting = true
+	_set_state(State.CANCELLED)
+	job_cancelled.emit()
+	_i2c_cancel_emitting = false
+	return state == State.CANCELLED
