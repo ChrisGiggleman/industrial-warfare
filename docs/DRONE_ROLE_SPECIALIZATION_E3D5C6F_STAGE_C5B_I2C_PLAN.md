@@ -1,6 +1,12 @@
 # I2C — Ordinary construction recovery and Main gameplay integration
 
-## Current status — I2C-A final isolated ACCEPTED / focused compatibility proposed (2026-12-08)
+## Current status — I2C-A focused compatibility APPROVED / Wave 1 ACCEPTED / Wave 2 READY (2026-12-08)
+
+Developer explicitly approves the 29 existing suites / 445 expected sections verification-only scope using [immutable I2C-A focused compatibility manifest](../tools/industrial_warfare_c5b_i2ca_focused_compatibility.csv), blob `19f5c3bffe278df2819156ffbd142cab8f6b0a01`, prepared at `11732e3908ec3d312773740aeeaf8f387c7ee5d6`. Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at pinned runtime `282f9139f7af5efa06a538298ec56d1759e8dc3f`. Fresh compatibility progress **15/29 suites / 250/445 expected sections**. Final Wave 2 READY / NOT RUN: 14 scenes / 195 expected sections (orders 16–29 in exact immutable manifest order). After Wave 2 passes cumulative fresh compatibility becomes 29/29 and 445/445, subject to recorded closure. Final isolated A–X 24/24 sections and 29/29 subtrials remain separately accepted; distinct accepted inventory **111 suites / 1477 expected sections** unchanged, no double counting. Results are developer-local confirmation, not independent engine execution, raw-log or local working-tree inspection.
+
+Run final Wave 2 at the same pinned runtime or runtime/test-identical documentation descendant, with no relevant local modifications. Stop on unexpected parser/runtime/assertion errors, missing sections or hangs; report evidence and obtain scoped correction approval if needed. No exclusions or test weakening. Preserve Main `7763828e076ec2663fa614fc7d927eff567723d3`, runtime, existing scenes/tests and all 27 existing CSV manifests (including approved A focused manifest). No I2C-B/C implementation, PR or merge authorized. I2C-A remains open pending final compatibility acceptance.
+
+## Previous status — I2C-A final isolated ACCEPTED / focused compatibility proposed (2026-12-08)
 
 Developer explicitly confirms all **24/24 A–X sections and 29/29 actual P1–P24/N1–N5 subtrials** passed locally in Godot at pinned runtime `282f9139f7af5efa06a538298ec56d1759e8dc3f`. This is developer-local acceptance, not independent Godot execution or raw-log inspection. The final isolated suite `res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn` adds one distinct suite and 24 expected sections: **111 suites / 1477 expected sections** (110/1453 + 1/24). Provisional subtrials and future reruns are not additive. Prior I2B2-D 110/1453 fresh results remain historical at `65abd02392d547035d97be7e2cb2c46067e7a358`.
 
