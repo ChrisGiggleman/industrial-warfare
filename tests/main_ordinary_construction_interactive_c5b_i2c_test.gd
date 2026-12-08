@@ -70,6 +70,9 @@ func _plan_at(placement: Transform3D) -> ConstructionSite:
 		_key(KEY_P)
 		assert(adapter.blueprint_mode_active)
 	var site := adapter._create_blueprint_site(PRESS, placement)
+	# Capture the admission state before clearing placement mode for useful
+	# diagnostics if a different guard still rejects the plan.
+	assert(is_instance_valid(site), "plan admission: %s" % str({"snapshot": authority.preflight_snapshot(), "frame": Engine.get_physics_frames(), "rearm_frame": authority._i2c_rearm_frame, "rearm_busy": authority._i2c_rearm_busy, "placement": placement, "adapter_result": adapter.i2_last_result, "caller_valid": authority._caller_valid(adapter), "geometry": authority._plan_geometry(placement), "footprint_clear": adapter._blueprint_placement_clear(PRESS, placement), "placement_mode": adapter.placement_mode_active, "blueprint_mode": adapter.blueprint_mode_active, "selected_press": adapter._get_selected_building_definition() == PRESS}))
 	adapter.placement_mode_active = false
 	adapter.blueprint_mode_active = false
 	adapter._destroy_placement_ghost()
@@ -84,7 +87,10 @@ func _authorize(placement: Transform3D = PLACE) -> ConstructionSite:
 	return site
 
 func _ready_idle() -> bool:
-	return authority._original_site() == null and authority._c2_phase == &"idle" and authority._i2c_cancel_phase == &"idle" and not authority._settling and authority.preflight_snapshot().can_plan
+	# Retirement/rearm may publish an idle snapshot in the same physics
+	# frame. The accepted authority deliberately denies new plans in that
+	# frame. Wait for a genuinely eligible successor frame, not just idle.
+	return not authority._i2c_rearm_busy and Engine.get_physics_frames() != authority._i2c_rearm_frame and authority._original_site() == null and authority._c2_phase == &"idle" and authority._i2c_cancel_phase == &"idle" and not authority._settling and authority.preflight_snapshot().can_plan
 
 func _log_phase(phase: StringName) -> bool:
 	return authority._c_controller().phase == phase
