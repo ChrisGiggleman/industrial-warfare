@@ -1,6 +1,15 @@
 # Industrial Warfare — Current Development Handoff
 
-## Current status — I2B2-B focused compatibility Wave 1 ACCEPTED (2026-12-07)
+## Current status — I2B2-B CLOSED / ACCEPTED (2026-12-07)
+
+Developer confirms all 8/8 final Wave 2 F6 scenes passed locally in Godot against 117/117 manifest-expected sections at pinned runtime `eefcc4ebb6548e7c73eaec3c83e1f3a2d036263c`. Fresh focused compatibility **23/23 suites / 367/367 expected sections** (Wave 1 15/250; Wave 2 8/117). B isolated **1/1 suite / 18/18 labeled sections and associated subtrials** remains separately accepted at the same runtime; combined B verification 24/24 suites / 385/385 expected sections. Distinct accepted automated inventory remains **109 suites / 1433 expected sections**; no double counting existing-suite reruns. I2B2-A full fresh 108/108 / 1415/1415 remains historical at f19ae5f. Evidence is developer-local; no assistant engine run, raw logs or local HEAD/status inspection.
+
+Both approved immutable manifests remain untouched: [B focused compatibility](../tools/industrial_warfare_c5b_i2b2b_focused_compatibility.csv) blob `37ecde55e4d71ac45b2cccb712dd47005c165a8f`; [A regression](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv) blob `c6ce3b711cc06618900dff5becbd9f199417bd55`. Protected Main checked at `7763828e076ec2663fa614fc7d927eff567723d3`. No gameplay, existing tests, scenes, settings or manifests changed; no PR or merge.
+
+Next: [I2B2-C scoped construction completion audit and implementation proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B2_C_PLAN.md) — read-only source review, **awaiting explicit implementation approval**. Actual terminal tick, completed Press activation, immutable material commitment, exact allocation and slot release, bounded physical builder return and successful retirement. No runtime changes authorized by this acceptance. Preserve B's 17.9/18 cap in its existing fixture, all earlier guards, and the distinct inventory. Proposed C isolated 20 labeled sections and 28 existing focused compatibility suites / 425 expected sections; projected distinct 110/1453 only after C isolated developer-local acceptance. D full fresh regression and I2C recovery/Main integration remain subsequent gates. Targeted review, not exhaustive repository-wide call-site sweep; complete pinned sweep before edits within approved scope. Stop if additional runtime files or materially different behavior are required.
+
+
+## Previous status — I2B2-B focused compatibility Wave 1 ACCEPTED (2026-12-07)
 
 Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at pinned runtime `eefcc4ebb6548e7c73eaec3c83e1f3a2d036263c`. Fresh focused compatibility progress **15/23 suites / 250/367 expected sections**. Distinct accepted automated inventory remains **109 suites / 1433 expected sections**; B isolated 18/18 at the same runtime remains accepted and separate from existing-suite reruns. I2B2-A full fresh 108/108 suites / 1415/1415 expected sections at f19ae5f remains historical accepted evidence. No assistant engine execution or independent inspection of local HEAD/status/raw logs.
 
