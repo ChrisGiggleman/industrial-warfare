@@ -1,6 +1,13 @@
 # Industrial Warfare — Development Log
 
-## Current status — I2B2-D full fresh regression Wave 7 ACCEPTED / Wave 8 READY (2026-12-08)
+## Current status — I2B2-D CLOSED / I2C proposal awaiting approval (2026-12-08)
+
+Developer explicitly confirms all 5/5 final Wave 8 F6 scenes passed locally in Godot against 71/71 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Waves 1–7 remain accepted at 105/105 suites / 1382/1382 sections. **I2B2-D CLOSED / ACCEPTED: 110/110 fresh regression suites / 1453/1453 expected sections**, all at the same pinned runtime; waves 1–8: 15/250, 15/270, 15/210, 15/168, 15/175, 15/158, 15/151, 5/71. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**, without double-counting reruns. Prior I2B2-C isolated 20/20 and focused 28/425 and other historical acceptance remain separate. Results are developer-local confirmation, not independent engine execution, raw log inspection or local working-tree inspection. Approved immutable D manifest blob `3b5adb3413b51dd9f4e025108b5b34fb80c185d1` contains 110 unique scenes, 1453 sections and all paths exist at runtime. Pre-update feature head runtime/test files match the pinned checkpoint; protected Main `7763828e076ec2663fa614fc7d927eff567723d3`.
+
+Next gate: [I2C construction recovery and Main gameplay integration proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2C_PLAN.md) — PROPOSED / NOT APPROVED / NOT IMPLEMENTED / NOT RUN. Recovery A first, followed by Main-derived interactive B and separately approved actual Main-scene C on feature branch. Explicit approval required before runtime edits; no I2C implementation, PR or merge in this closure. Preserve existing runtime, tests, historical manifests and accepted inventory.
+
+
+## Previous status — I2B2-D full fresh regression Wave 7 ACCEPTED / Wave 8 READY (2026-12-08)
 
 Developer explicitly confirms all 15/15 Wave 7 F6 scenes passed locally in Godot against 151/151 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Waves 1–6 remain accepted at 90/90 suites / 1231/1231 sections. Fresh I2B2-D regression progress **105/110 suites / 1382/1453 expected sections**. Final Wave 8 READY / NOT RUN: 5 scenes / 71 expected sections in exact manifest order. After Wave 8 passes, cumulative fresh progress becomes 110/110 suites / 1453/1453 expected sections, subject to final recorded closure. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**; fresh reruns do not add distinct coverage. Prior I2B2-C isolated 20/20 and focused 28/425 remain separately accepted. Results are developer-local confirmation, not independent engine execution or raw log inspection.
 
