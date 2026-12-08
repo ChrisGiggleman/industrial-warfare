@@ -74,6 +74,7 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 	_i2b_a_guard_latched = owner.has_method("_a_context") and bool(owner.call("_a_context"))
 	if owner.has_method("_i2b2_b_context") and bool(owner.call("_i2b2_b_context")):
 		_i2b2_b_guard_latched = true
+		_i2b2_c_guard_latched = owner.has_method("_i2b2_c_context") and bool(owner.call("_i2b2_c_context"))
 		_i2b2_b_clock_permit = &"latch"
 		var ok := _lifecycle.i2b2_b_latch(self, token)
 		_i2b2_b_clock_permit = &""
@@ -284,6 +285,19 @@ func is_complete() -> bool:
 
 func _on_lifecycle_completed() -> void:
 	if _i2b2_b_guard_latched:
+		if _i2b2_c_guard_latched and _i2b2_c_terminal_open and not _i2b2_c_event_consumed and _lifecycle._i2b2_c_emitting and _lifecycle.state == ConstructionLifecycle.State.COMPLETE and state == State.CONSTRUCTING and not _i2b2_b_invalidated:
+			var owner := _i2b_guard_owner.get_ref() as Node
+			if not i2b_guard_matches(owner, _i2b_guard_token) or not bool(owner.call("i2b2_c_clock_live", self, _i2b_guard_token)):
+				return
+			_i2b2_c_event_consumed = true
+			_i2b2_c_setting_complete = true
+			_set_state(State.COMPLETE)
+			_i2b2_c_setting_complete = false
+			if _i2b2_b_invalidated or not bool(owner.call("i2b2_c_job_event_live", self, _i2b_guard_token)):
+				return
+			_i2b2_c_emitting_job = true
+			job_completed.emit()
+			_i2b2_c_emitting_job = false
 		return
 	if state != State.CONSTRUCTING:
 		return
@@ -386,3 +400,47 @@ func _i2b2_b_invalidate() -> void:
 	if state == State.CONSTRUCTING:
 		_set_state(State.PAUSED)
 	_i2b2_b_revoking = false
+
+
+# Permanent C enrollment is derived only at the original B job latch.
+var _i2b2_c_guard_latched: bool = false
+var _i2b2_c_terminal_open: bool = false
+var _i2b2_c_event_consumed: bool = false
+var _i2b2_c_setting_complete: bool = false
+var _i2b2_c_emitting_job: bool = false
+var _i2b2_c_released: bool = false
+
+func i2b2_c_guarded() -> bool:
+	return _i2b2_c_guard_latched
+
+func i2b2_c_finish_original(owner: Node, generation: RefCounted, slot: RefCounted, delta: float) -> bool:
+	if not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.CONSTRUCTING or slot == null or slot != _i2b2_b_slot or not get_wait_reasons().is_empty() or not i2b_guard_matches(owner, generation):
+		return false
+	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or _lifecycle.elapsed_seconds != 17.9 or not bool(owner.call("i2b2_c_take_job_permit", self, generation, slot, &"terminal", delta)):
+		return false
+	_i2b2_c_terminal_open = true
+	_i2b2_b_clock_permit = &"terminal"
+	var ok := _lifecycle.i2b2_c_advance_terminal(self, generation, delta)
+	_i2b2_b_clock_permit = &""
+	_i2b2_c_terminal_open = false
+	return ok and _i2b2_c_event_consumed and state == State.COMPLETE and not _i2b2_b_invalidated
+
+func i2b2_c_clock_live(clock: RefCounted, generation: RefCounted) -> bool:
+	var owner := _i2b_guard_owner.get_ref() as Node if _i2b_guard_owner != null else null
+	return _i2b2_c_guard_latched and _i2b2_c_terminal_open and not _i2b2_b_invalidated and clock == _lifecycle and state == State.CONSTRUCTING and i2b_guard_matches(owner, generation) and bool(owner.call("i2b2_c_clock_live", self, generation))
+
+func i2b2_c_clock_completed(clock: RefCounted, generation: RefCounted) -> bool:
+	var owner := _i2b_guard_owner.get_ref() as Node if _i2b_guard_owner != null else null
+	return _i2b2_c_guard_latched and _i2b2_c_terminal_open and _i2b2_c_event_consumed and not _i2b2_b_invalidated and clock == _lifecycle and state == State.COMPLETE and i2b_guard_matches(owner, generation) and bool(owner.call("i2b2_c_job_event_live", self, generation))
+
+func i2b2_c_release_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
+	if not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2b2_c_terminal_open or not _i2b2_c_event_consumed or _i2b2_c_released or state != State.COMPLETE or slot == null or slot != _i2b2_b_slot or not i2b_guard_matches(owner, generation):
+		return false
+	if not bool(owner.call("i2b2_c_take_job_permit", self, generation, slot, &"release", 0.0)):
+		return false
+	_i2b2_b_slot = null
+	_power_available = false
+	_materials_available = false
+	_workers_available = false
+	_i2b2_c_released = true
+	return true

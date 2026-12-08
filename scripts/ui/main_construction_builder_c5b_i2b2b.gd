@@ -62,7 +62,7 @@ func bind_original(owner: Node, token: RefCounted, worker: PrototypeConstruction
 	_assignment = {"job": job, "generation": generation, "token": token, "site_id": site.get_instance_id(), "builder_id": worker.get_instance_id(), "home": _home, "target": _target, "escrow": receipt, "allocation_order": order}
 	_assignment.make_read_only()
 	worker.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
-	site.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
+	site.tree_exiting.connect(_site_exiting, CONNECT_ONE_SHOT)
 	owner.tree_exiting.connect(_owner_exiting, CONNECT_ONE_SHOT)
 	return true
 
@@ -164,4 +164,85 @@ func _exit_tree() -> void:
 	_dependency_exiting()
 
 func snapshot() -> Dictionary:
-	return {"phase": phase, "assignment": _assignment, "arrival": _arrival, "slot_count": 1 if _slot != null else 0, "position": _expected.origin}
+	return {"phase": phase, "assignment": _assignment, "arrival": _arrival, "slot_count": 1 if _slot != null else 0, "position": _expected.origin, "completion": _completion, "site_exit_seen": _exit_seen}
+
+
+# Successful C release is distinct from B's removal-only quarantine.
+var _completion: Dictionary = {}
+var _exit_seen: bool = false
+
+func i2b2_c_context() -> bool:
+	var owner := get_parent().get_node_or_null("OrdinaryConstructionAuthority") if is_instance_valid(get_parent()) else null
+	return exact_context() and _live(owner) and bool(owner.call("_i2b2_c_context"))
+
+func _site_exiting() -> void:
+	var owner := _owner.get_ref() as Node if _owner != null else null
+	var site := _site.get_ref() as ConstructionSite if _site != null else null
+	if i2b2_c_context() and not _exit_seen and not _completion.is_empty() and phase == &"site_pending" and is_instance_valid(site) and bool(owner.call("i2b2_c_accept_builder_site_exit", self, _token, site)):
+		_exit_seen = true
+		return
+	_dependency_exiting()
+
+func i2b2_c_release_success(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	if not i2b2_c_context() or _busy or phase != &"completion_pending" or _owner == null or _owner.get_ref() != owner or token == null or token != _token or _slot == null or not arrival_proof() or not _completion.is_empty() or receipt.is_empty() or not receipt.is_read_only() or receipt.get("mission") != token or receipt.get("job") != _job or receipt.get("generation") != _generation or receipt.get("site_id") != _assignment.site_id or receipt.get("builder_id") != _assignment.builder_id or receipt.get("home") != _home or receipt.get("assignment") != _assignment or receipt.get("arrival") != _arrival:
+		return false
+	if not bool(owner.call("i2b2_c_take_controller_permit", self, token, &"release", 0.0)):
+		return false
+	_completion = receipt
+	_slot = null
+	phase = &"site_pending"
+	return true
+
+func i2b2_c_matches_completed(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	var worker := _worker.get_ref() as PrototypeConstructionWorkerDrone if _worker != null else null
+	if not i2b2_c_context() or _busy or _owner == null or _owner.get_ref() != owner or token == null or token != _token or _slot != null or _completion.is_empty() or not _completion.is_read_only() or _completion != receipt or not _live(worker) or worker != get_parent().get_node_or_null("ConstructionDrone") or not worker.global_transform.is_equal_approx(_expected) or not worker.i2b2_c_completion_matches(self, token, receipt):
+		return false
+	if phase == &"site_pending":
+		return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.AT_SITE and worker.global_position.distance_to(_target) <= 0.00001
+	if not _exit_seen:
+		return false
+	if phase == &"returning":
+		return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING
+	if phase in [&"home", &"retired"]:
+		return worker.i2b2_c_home_proof(self, token, receipt)
+	return false
+
+func i2b2_c_take_drone_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
+	if not i2b2_c_context() or not _busy or _worker == null or _worker.get_ref() != worker or token == null or token != _token or action != _drone_permit or action not in [&"return_begin", &"return_step"] or target != _home or delta != _delta:
+		return false
+	_drone_permit = &""
+	return true
+
+func i2b2_c_run_return(owner: Node, token: RefCounted, receipt: Dictionary, action: StringName, delta: float) -> bool:
+	if not _exit_seen or not i2b2_c_matches_completed(owner, token, receipt):
+		return false
+	if (action == &"return_begin" and (phase != &"site_pending" or delta != 0.0)) or (action == &"return_step" and (phase != &"returning" or not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or action not in [&"return_begin", &"return_step"]:
+		return false
+	if not bool(owner.call("i2b2_c_take_controller_permit", self, token, action, delta)):
+		return false
+	var worker := _worker.get_ref() as PrototypeConstructionWorkerDrone
+	_busy = true
+	_drone_permit = action
+	_delta = delta
+	var ok := false
+	if action == &"return_begin":
+		ok = worker.i2b2_c_begin_return(self, token, receipt)
+		if ok:
+			phase = &"returning"
+	else:
+		var predicted := _expected.origin.move_toward(_home, 2.0 * delta)
+		ok = worker.i2b2_c_return_step(self, token, receipt, delta)
+		_expected.origin = predicted
+		ok = ok and worker.global_transform.is_equal_approx(_expected)
+		if ok and worker.i2b2_c_home_proof(self, token, receipt):
+			phase = &"home"
+	ok = ok and _drone_permit == &""
+	_drone_permit = &""
+	_busy = false
+	return ok and i2b2_c_matches_completed(owner, token, receipt)
+
+func i2b2_c_retire(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	if phase != &"home" or not i2b2_c_matches_completed(owner, token, receipt) or not bool(owner.call("i2b2_c_take_controller_permit", self, token, &"retire", 0.0)):
+		return false
+	phase = &"retired"
+	return true

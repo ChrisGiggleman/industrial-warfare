@@ -14,6 +14,7 @@ var _stage_ref: WeakRef
 var _logistics_ref: WeakRef
 var _journal: Dictionary = {}
 var _sealed: Dictionary = {}
+var _committed: Dictionary = {}
 var _fault: StringName = &""
 var _busy: bool = false
 
@@ -113,7 +114,7 @@ func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false)
 	return matches_sealed(owner, token)
 
 func matches_sealed(owner: Node, token: RefCounted) -> bool:
-	if not _bound_context(owner, token, true) or _busy or _fault != &"" or _sealed.is_empty() or not _sealed.is_read_only():
+	if not _bound_context(owner, token, true) or _busy or _fault != &"" or not _committed.is_empty() or _sealed.is_empty() or not _sealed.is_read_only():
 		return false
 	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
 	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B
@@ -121,7 +122,7 @@ func matches_sealed(owner: Node, token: RefCounted) -> bool:
 
 func snapshot() -> Dictionary:
 	# Receipts and their nested dictionaries were individually made read-only.
-	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
+	return {"bound": _token != null, "journal": _journal, "sealed": _sealed, "sealed_amount": int(_sealed.get("amount", 0)) if _committed.is_empty() else 0, "committed": _committed, "committed_amount": int(_committed.get("amount", 0)), "pending_liability": int(_journal.get("liability", 0)) if _sealed.is_empty() else 0, "fault": _fault}
 
 func _record_lifecycle_fault(reason: StringName) -> void:
 	# Preserve the first unexpected lifecycle event. No refund/commit/reset.
@@ -134,11 +135,35 @@ func _record_lifecycle_fault(reason: StringName) -> void:
 func _observe_cancelled() -> void:
 	_record_lifecycle_fault(&"unexpected_cancellation")
 
-func _observe_completed(_building: Node3D) -> void:
-	_record_lifecycle_fault(&"unexpected_completion")
+func _observe_completed(building: Node3D) -> void:
+	if not _i2b2_c_expected(&"building", building):
+		_record_lifecycle_fault(&"unexpected_completion")
 
 func _observe_site_exiting() -> void:
-	_record_lifecycle_fault(&"unexpected_site_exit")
+	if not _i2b2_c_expected(&"site_exit", null):
+		_record_lifecycle_fault(&"unexpected_site_exit")
 
 func _observe_job_completed() -> void:
-	_record_lifecycle_fault(&"unexpected_completion")
+	if not _i2b2_c_expected(&"job", null):
+		_record_lifecycle_fault(&"unexpected_completion")
+
+
+func _i2b2_c_expected(event: StringName, building: Node3D) -> bool:
+	var owner := _owner_ref.get_ref() as Node if _owner_ref != null else null
+	return _live(owner) and _job != null and _job.i2b2_c_guarded() and _fault == &"" and bool(owner.call("i2b2_c_accept_escrow_event", self, _token, event, building))
+
+func commit_original(owner: Node, token: RefCounted, site: ConstructionSite, building: Node3D) -> bool:
+	if not exact_context() or _busy or _fault != &"" or not _committed.is_empty() or _sealed.is_empty() or not _sealed.is_read_only() or _owner_ref == null or _owner_ref.get_ref() != owner or token == null or token != _token or _site_ref == null or _site_ref.get_ref() != site or not _live(site) or not _live(building) or site._completed_building != building or site.job != _job or _job == null or not _job.i2b2_c_guarded() or not _job.i2b_guard_matches(owner, _generation) or not _job.is_complete():
+		return false
+	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
+	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B
+	if not _live(stage) or not _live(logistics) or not stage.i2b_a_matches_sealed(owner, token) or not logistics.i2b_a_handoff_matches(owner, token, _sealed):
+		return false
+	if not bool(owner.call("i2b2_c_take_escrow_commit", self, token, site, building)):
+		return false
+	_committed = {"sealed": _sealed, "token": token, "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "building_id": building.get_instance_id(), "transform": building.global_transform, "item": _sealed.item, "amount": _sealed.amount}
+	_committed.make_read_only()
+	return true
+
+func matches_committed(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
+	return exact_context() and _fault == &"" and not _busy and _owner_ref != null and _owner_ref.get_ref() == owner and token != null and token == _token and not _committed.is_empty() and _committed.is_read_only() and receipt.is_read_only() and receipt == _committed and _sealed.is_read_only() and _committed.sealed == _sealed and _committed.job == _job and _committed.generation == _generation and _committed.amount == 5 and _job != null and _job.is_complete()

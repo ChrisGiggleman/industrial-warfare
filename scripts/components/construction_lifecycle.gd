@@ -141,3 +141,28 @@ func i2b2_b_advance_nonterminal(job: RefCounted, generation: RefCounted, delta: 
 	elapsed_seconds = next
 	progress_changed.emit(get_progress())
 	return true
+
+
+# I2B2-C: terminal work is distinct from the permanently capped B API.
+var _i2b2_c_emitting: bool = false
+var _i2b2_c_finished: bool = false
+
+func i2b2_c_advance_terminal(job: RefCounted, generation: RefCounted, delta: float) -> bool:
+	if _i2b2_c_finished or state != State.CONSTRUCTING or required_seconds != 18.0 or elapsed_seconds != 17.9 or work_multiplier != 1.0:
+		return false
+	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or absf((required_seconds - elapsed_seconds) - delta) > 0.000001:
+		return false
+	if not _i2b2_b_take(job, generation, &"terminal"):
+		return false
+	_i2b2_c_finished = true
+	elapsed_seconds = required_seconds
+	state = State.COMPLETE
+	progress_changed.emit(1.0)
+	# A callback can invalidate the original job. Never emit a second event or
+	# continue a terminal transaction after loss of its live admission.
+	if not bool(job.call("i2b2_c_clock_live", self, generation)):
+		return false
+	_i2b2_c_emitting = true
+	construction_completed.emit()
+	_i2b2_c_emitting = false
+	return bool(job.call("i2b2_c_clock_completed", self, generation))

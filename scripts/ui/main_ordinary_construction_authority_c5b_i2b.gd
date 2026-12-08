@@ -20,6 +20,30 @@ var _a_mode: bool = false
 const B2B_SCOPE := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn"
 const B2B_SCRIPT := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd"
 var _i2b2_b_mode: bool = false
+@export var enable_construction_completion_verification: bool = false
+const C2_SCOPE := "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn"
+const C2_SCRIPT := "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.gd"
+const C2_PRESS_SCENE := "res://scenes/buildings/prototype_ammunition_press.tscn"
+var _i2b2_c_mode: bool = false
+var _c2_phase: StringName = &"idle"
+var _c2_busy: bool = false
+var _c2_permit: StringName = &""
+var _c2_delta: float = 0.0
+var _c2_state_seen: bool = false
+var _c2_job_seen: bool = false
+var _c2_building_seen: bool = false
+var _c2_escrow_exit_seen: bool = false
+var _c2_builder_exit_seen: bool = false
+var _c2_building_ref: WeakRef
+var _c2_old_body_ref: WeakRef
+var _c2_material: Dictionary = {}
+var _c2_receipt: Dictionary = {}
+var _c2_exit_receipt: Dictionary = {}
+var _c2_retirement: Dictionary = {}
+var _c2_exit_physics: int = -1
+var _c2_exit_process: int = -1
+var _c2_fault_reason: StringName = &""
+var _c2_fault_phase: StringName = &""
 var _i2b2_b_controller_ref: WeakRef
 var _i2b2_b_token: RefCounted
 var _i2b2_b_action: StringName = &""
@@ -132,6 +156,7 @@ func _ready() -> void:
 	_d_mode = enable_physical_return_verification
 	_a_mode = enable_escrow_verification
 	_i2b2_b_mode = enable_builder_execution_verification
+	_i2b2_c_mode = enable_construction_completion_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -730,6 +755,9 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 	return true
 
 func _on_job_state_changed(state: int) -> void:
+	if _i2b2_c_mode and _c2_busy and _c2_phase == &"terminal" and state == ConstructionJob.State.COMPLETE and not _c2_state_seen and not _quarantined and _job != null and _job.state == ConstructionJob.State.COMPLETE and _job._i2b2_c_setting_complete and _job._lifecycle._i2b2_c_emitting and _job._lifecycle.state == ConstructionLifecycle.State.COMPLETE:
+		_c2_state_seen = true
+		return
 	if _i2b2_b_mode and _job != null and _job.i2b2_b_guarded():
 		if state == ConstructionJob.State.CONSTRUCTING and _i2b2_b_action == &"grant" and not _i2b2_b_job_permit and not _quarantined:
 			return
@@ -749,6 +777,14 @@ func _on_job_state_changed(state: int) -> void:
 
 func _on_site_exited(id: int) -> void:
 	if _exiting:
+		return
+	if _i2b2_c_mode and _c2_phase != &"idle":
+		if not _quarantined and _c2_phase == &"site_pending" and id == _plan_id and _c2_escrow_exit_seen and _c2_builder_exit_seen and not _c2_receipt.is_empty():
+			_c2_exit_physics = Engine.get_physics_frames()
+			_c2_exit_process = Engine.get_process_frames()
+			_c2_phase = &"site_exited"
+		else:
+			_a_fault(&"unexpected_completion_site_exit")
 		return
 	if id != _plan_id or not _settling or _job == null or _job.state != ConstructionJob.State.CANCELLED or _quarantined:
 		_quarantined = true
@@ -787,6 +823,12 @@ func _finish_retirement(id: int) -> void:
 
 func _exit_tree() -> void:
 	_exiting = true
+	_c2_permit = &""
+	_c2_busy = false
+	if _i2b2_c_mode:
+		var candidate_site := _original_site()
+		if is_instance_valid(candidate_site):
+			candidate_site.i2b2_c_discard_candidate()
 	if _i2b2_b_mode and _job != null:
 		_i2b2_b_revoke_permit = true
 		_job.i2b2_b_revoke_original(self, _guard_token)
@@ -995,16 +1037,16 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
-	if not _live(current) or current.scene_file_path != (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE))) or _scope().get_parent() != current:
+	if not _live(current) or current.scene_file_path != (C2_SCOPE if _i2b2_c_mode else (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE)))) or _scope().get_parent() != current:
 		return false
 	var script := current.get_script() as Script
-	return script != null and script.resource_path == (B2B_SCRIPT if _i2b2_b_mode else (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT)))
+	return script != null and script.resource_path == (C2_SCRIPT if _i2b2_c_mode else (B2B_SCRIPT if _i2b2_b_mode else (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT))))
 
 func _reservation_context() -> bool:
 	return _c_context() if _c_mode else _b_context()
@@ -1182,7 +1224,7 @@ func i2b_a_take_allocation_permit(allocator: Node, token: RefCounted, site: Cons
 		if _quarantined or _a_action != &"allocate" or not _a_sealed_valid(site):
 			return false
 	elif action == &"release":
-		if _a_action != &"fault_release" or not _a_allocation_identity(site):
+		if (_a_action != &"fault_release" and not (_i2b2_c_context() and _c2_busy and _c2_phase == &"releasing" and not _quarantined and _a_action == &"success_release" and _c2_building_seen and _live(_a_escrow()) and not _a_escrow().snapshot().committed.is_empty())) or not _a_allocation_identity(site):
 			return false
 	else:
 		return false
@@ -1194,6 +1236,16 @@ func _a_end_action() -> void:
 	_a_action = &""
 
 func _a_fault(reason: StringName) -> void:
+	if _i2b2_c_mode:
+		if _c2_fault_reason == &"":
+			_c2_fault_reason = reason
+			_c2_fault_phase = _c2_phase
+		_c2_permit = &""
+		_c2_busy = false
+		_c2_phase = &"quarantined"
+		var candidate_site := _original_site()
+		if is_instance_valid(candidate_site):
+			candidate_site.i2b2_c_discard_candidate()
 	if _i2b2_b_mode and not _i2b2_b_faulting:
 		_i2b2_b_fault(reason)
 	_a_end_action()
@@ -1215,6 +1267,8 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
+	if _i2b2_c_mode and _c2_phase != &"idle":
+		return false
 	if _i2b2_b_action != &"" or (_i2b2_b_token != null and action != &"observe"):
 		return false
 	if not _a_context() or not _c_fixture_caller(caller) or not _latched or _exiting or _quarantined or _settling or _a_busy or _c_busy or _b_busy or not _live(site) or site != _original_site() or site.job != _job or not _authorized_unclaimed:
@@ -1343,6 +1397,8 @@ func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	_a_fault(&"builder_dependency_exiting")
 
 func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if _i2b2_c_mode and _c2_phase != &"idle":
+		return false
 	if not _i2b2_b_mode or not _live(caller) or caller != get_tree().current_scene or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or site != _original_site():
 		return false
 	if not _i2b2_b_context() or not _live(site) or site.job != _job:
@@ -1399,3 +1455,409 @@ func builder_action_for_verification(site: ConstructionSite, caller: Node, actio
 func i2b2_b_snapshot() -> Dictionary:
 	var c := _i2b2_b_controller()
 	return {"enabled": _i2b2_b_context(), "builder": c.snapshot() if is_instance_valid(c) else {}, "fault": _i2b2_b_fault_reason, "quarantined": _quarantined, "progress": _job.get_progress() if _job != null else 0.0}
+
+
+# I2B2-C: exact, opt-in successful completion. B's work API stays capped.
+func _i2b2_c_context() -> bool:
+	return _i2b2_c_mode and enable_construction_completion_verification and _i2b2_b_context()
+
+func _c2_worker() -> PrototypeConstructionWorkerDrone:
+	return (_refs["builder"] as WeakRef).get_ref() as PrototypeConstructionWorkerDrone if _refs.has("builder") else null
+
+func _c2_hub() -> PrototypePowerStructure:
+	return (_refs["hub"] as WeakRef).get_ref() as PrototypePowerStructure if _refs.has("hub") else null
+
+func _c2_stock() -> InventoryComponent:
+	return (_refs["stock"] as WeakRef).get_ref() as InventoryComponent if _refs.has("stock") else null
+
+func _c2_building() -> Node3D:
+	return _c2_building_ref.get_ref() as Node3D if _c2_building_ref != null else null
+
+func _c2_press_count() -> int:
+	var count := 0
+	for node: Node in _scope().get_children():
+		if _live(node) and node.scene_file_path == C2_PRESS_SCENE:
+			count += 1
+	return count
+
+func _c2_services_live() -> bool:
+	if not _i2b2_c_context() or not enable_foundation or not _latched or _quarantined or _exiting or not _modes_match():
+		return false
+	var nodes := _named(_scope())
+	for key: String in nodes:
+		if not _live(nodes[key]) or not _refs.has(key) or (_refs[key] as WeakRef).get_ref() != nodes[key]:
+			return false
+	var hub := _c2_hub()
+	var network := nodes.network as ConstructionPowerCoverageNetwork
+	var allocator := _a_allocator()
+	var stock := _c2_stock()
+	var power_node := hub.get_power_node()
+	var health := hub.get_health()
+	if not _live(stock) or stock != hub.get_node_or_null("InventoryComponent") or not _live(power_node) or not _live(health) or (_refs["power_node"] as WeakRef).get_ref() != power_node or (_refs["health"] as WeakRef).get_ref() != health or not health.is_intact() or not hub.generator_enabled or not hub.service_enabled or hub.available_nameplate_generation() != 12 or not power_node.operational or not power_node.source_online:
+		return false
+	if not _live(network) or not _live(allocator) or network.is_processing() or network.is_physics_processing() or allocator.is_processing() or allocator.is_physics_processing() or allocator._network != network or network._nodes.size() != 1 or network._nodes[0].get_ref() != power_node or not network._edges.is_empty() or not network.is_energized(power_node):
+		return false
+	if not _scope().global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)) or power_node.link_range != 8.0 or power_node.coverage_radius != 4.5:
+		return false
+	var controller := _i2b2_b_controller()
+	if not _live(controller) or controller != _scope().get_node_or_null("BuilderExecutionVerification") or not controller.i2b2_c_context() or not _live(_a_escrow()) or _a_escrow() != _scope().get_node_or_null("EscrowVerification") or not _live(_c_controller()) or _c_controller() != _scope().get_node_or_null("PhysicalLogisticsVerification") or not _live(_c_stage()) or _c_stage() != _scope().get_node_or_null("PhysicalStagingVerification") or not _live(_b_helper()) or _b_helper() != _scope().get_node_or_null("ReservationVerification"):
+		return false
+	var hub_body := hub.get_node_or_null("BuildingBody") as StaticBody3D
+	var hub_collision := hub.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	if hub.scene_file_path != HUB_SCENE or not _live(hub_body) or not _live(hub_collision) or (_refs["body"] as WeakRef).get_ref() != hub_body or (_refs["collision"] as WeakRef).get_ref() != hub_collision or hub_body.collision_layer != 6 or hub_collision.disabled or not hub_collision.shape is BoxShape3D or not (hub_collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) or not hub_body.transform.is_equal_approx(Transform3D.IDENTITY) or not hub_collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))):
+		return false
+	if _scope().has_meta(&"e3d5c6f_single_tick_owner"):
+		return false
+	for flag: String in LEGACY_FLAGS:
+		if nodes.interaction.get(flag) != (flag == "enable_blueprint_planning"):
+			return false
+	var service_counts := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+	for node: Node in _scope().find_children("*", "", true, false):
+		if not _live(node):
+			continue
+		var script := node.get_script() as Script
+		if script != null and script.resource_path in COMPETING_SCRIPTS:
+			return false
+		if node is MainConstructionBuilderC5BI2B2B:
+			service_counts[0] += 1
+		if node is MainConstructionEscrowC5BI2B2A:
+			service_counts[1] += 1
+		if node is MainConstructionLogisticsC5BI2B:
+			service_counts[2] += 1
+		if node is MainConstructionStagingC5BI2B:
+			service_counts[3] += 1
+		if node is MainConstructionReservationsC5BI2B:
+			service_counts[4] += 1
+		if node is PrototypeConstructionWorkerDrone or node is PowerExtensionLogisticsDroneC5PB3B:
+			service_counts[5] += 1
+		if node is PrototypeConstructionPowerAllocator:
+			service_counts[6] += 1
+		if node is MainOrdinaryConstructionAuthorityC5BI2B or node is MainConstructionFoundationC5BI1 or node is MainOrdinaryConstructionAuthorityC5BI2:
+			service_counts[7] += 1
+		if node is PrototypePowerStructure:
+			service_counts[8] += 1
+		if node is ConstructionPowerCoverageNetwork:
+			service_counts[9] += 1
+		if node is PrototypeDroneStorageDock:
+			service_counts[10] += 1
+		if node is ConstructionSite and node != _original_site():
+			return false
+	if service_counts != [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1]:
+		return false
+	for worker: PrototypeConstructionWorkerDrone in [_c2_worker(), _c_worker()]:
+		if not _live(worker) or worker.is_processing() or worker.is_physics_processing():
+			return false
+		for flag: String in DRONE_FLAGS:
+			if worker.get(flag) != false:
+				return false
+	return true
+
+func _c2_capture_material() -> bool:
+	var stock := _c2_stock()
+	var stage := _c_stage()
+	var buffer := stage.inventory()
+	var marker := stage.marker()
+	var logistics := _c_worker()
+	var sealed: Dictionary = _a_escrow().snapshot().sealed
+	if not _live(stock) or not _live(buffer) or not _live(marker) or not _live(logistics) or sealed.is_empty() or not sealed.is_read_only() or sealed.amount != 5:
+		return false
+	_c2_material = {"sealed": sealed, "stock_id": stock.get_instance_id(), "stock_revision": stock.get_mutation_revision(), "buffer_id": buffer.get_instance_id(), "buffer_revision": buffer.get_mutation_revision(), "marker_id": marker.get_instance_id(), "marker_transform": marker.global_transform, "logistics_transform": logistics.global_transform, "logistics_state": logistics.get_flight_state()}
+	_c2_material.make_read_only()
+	return _c2_custody_valid(false)
+
+func _c2_custody_valid(committed: bool) -> bool:
+	if not _c2_services_live() or _c2_material.is_empty() or not _c2_material.is_read_only() or not _b_helper().valid_ledger() or _b_helper().has_claim():
+		return false
+	var stock := _c2_stock()
+	var stage := _c_stage()
+	var buffer := stage.inventory()
+	var marker := stage.marker()
+	var logistics := _c_worker()
+	var sealed: Dictionary = _c2_material.sealed
+	if not _live(stock) or stock.get_instance_id() != _c2_material.stock_id or stock.get_mutation_revision() != _c2_material.stock_revision or stock.get_total_amount() != 10 or stock.get_amount(sealed.item) != 10 or not stock._drone_stock_claims.is_empty() or not stock._drone_return_claims.is_empty():
+		return false
+	if not _live(buffer) or buffer.get_instance_id() != _c2_material.buffer_id or buffer.get_mutation_revision() != _c2_material.buffer_revision or buffer.get_total_amount() != 0 or buffer.get_parent() != stage or buffer.max_capacity != 5 or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or stage._a_debit_receipt != sealed.debit or stage._a_debited != 5:
+		return false
+	if not _live(marker) or marker.get_instance_id() != _c2_material.marker_id or marker.get_parent() != stage or not marker.global_transform.is_equal_approx(_c2_material.marker_transform) or not _live(logistics) or not logistics.global_transform.is_equal_approx(_c2_material.logistics_transform) or logistics.get_flight_state() != _c2_material.logistics_state or logistics.cargo_amount() != 0 or logistics.cargo_item() != null:
+		return false
+	var snap := _a_escrow().snapshot()
+	if snap.fault != &"" or snap.sealed != sealed or not _c_controller().i2b_a_handoff_matches(self, _a_token, sealed):
+		return false
+	if committed:
+		return snap.sealed_amount == 0 and snap.committed_amount == 5 and _a_escrow().matches_committed(self, _a_token, snap.committed)
+	return snap.sealed_amount == 5 and snap.committed_amount == 0
+
+func _c2_exact_site(site: ConstructionSite) -> bool:
+	return _live(site) and site == _original_site() and site.get_parent() == _scope() and site.get_instance_id() == _plan_id and site.job == _job and _job != null and _job.i2b2_c_guarded() and _job.i2b_guard_matches(self, _guard_token) and site.target_definition == PRESS and is_instance_valid(PRESS.building_scene) and PRESS.building_scene.resource_path == C2_PRESS_SCENE and site.footprint == PRESS.footprint_tiles and site.footprint == Vector2i(2, 2) and site.global_transform.is_equal_approx(_plan_transform) and _b_bill_matches(site) and site._reserved_belts.is_empty() and not site.is_processing() and not site.is_physics_processing() and _job._lifecycle.required_seconds == 18.0 and _job._lifecycle.work_multiplier == 1.0
+
+func _i2b2_c_terminal_preflight(site: ConstructionSite) -> bool:
+	var controller := _i2b2_b_controller()
+	return _i2b2_c_context() and _c2_services_live() and _c2_exact_site(site) and _job.state == ConstructionJob.State.CONSTRUCTING and _job._lifecycle.elapsed_seconds == 17.9 and _job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and _live(controller) and controller.phase == &"completion_pending" and controller.slot_matches(_job._i2b2_b_slot) and _c2_press_count() == 0 and _i2b2_b_live_execution(site)
+
+func _c2_take(action: StringName) -> bool:
+	if not _i2b2_c_context() or not _c2_busy or _quarantined or _exiting or action == &"" or _c2_permit != action:
+		return false
+	_c2_permit = &""
+	return true
+
+func i2b2_c_take_job_permit(job: ConstructionJob, generation: RefCounted, slot: RefCounted, action: StringName, delta: float) -> bool:
+	var controller := _i2b2_b_controller()
+	if job != _job or generation != _guard_token or not _live(controller) or not controller.slot_matches(slot):
+		return false
+	if action == &"terminal":
+		if _c2_phase != &"terminal" or delta != _c2_delta or not _i2b2_c_terminal_preflight(_original_site()) or not _c2_custody_valid(false):
+			return false
+	elif action == &"release":
+		if _c2_phase != &"releasing" or delta != 0.0 or not _c2_building_valid(_c2_building()) or not _c2_custody_valid(true) or not _c2_power_released():
+			return false
+	else:
+		return false
+	return _c2_take(action)
+
+func i2b2_c_clock_live(job: ConstructionJob, generation: RefCounted) -> bool:
+	var site := _original_site()
+	var controller := _i2b2_b_controller()
+	return _c2_busy and _c2_phase == &"terminal" and _c2_permit == &"" and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.CONSTRUCTING and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == 18.0 and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _b_live_admission(site) and _a_allocation_matches(site) and _c2_custody_valid(false)
+
+func i2b2_c_job_event_live(job: ConstructionJob, generation: RefCounted) -> bool:
+	var site := _original_site()
+	var controller := _i2b2_b_controller()
+	# The allocator and coverage APIs deliberately exclude a COMPLETE job.
+	# The final actual grant was checked while CONSTRUCTING, above. After
+	# COMPLETE retain exact request identity and original physical admission.
+	return _c2_busy and _c2_phase in [&"terminal", &"activating"] and _c2_state_seen and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.COMPLETE and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == 18.0 and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _a_allocation_identity(site) and _b_geometry(site) and _c2_custody_valid(false)
+
+func i2b2_c_take_site_permit(site: ConstructionSite, generation: RefCounted, action: StringName) -> bool:
+	if not _c2_exact_site(site) or generation != _guard_token:
+		return false
+	if action == &"prepare":
+		if _c2_phase != &"terminal" or not _i2b2_c_terminal_preflight(site) or not _c2_custody_valid(false):
+			return false
+	elif action == &"activate":
+		if _c2_phase != &"activating" or not _c2_job_seen or not i2b2_c_job_event_live(_job, generation) or _c2_press_count() != 0:
+			return false
+	elif action == &"finalize":
+		if _c2_phase != &"site_pending" or not _i2b2_c_post_terminal_valid(false) or site._completed_building != _c2_building():
+			return false
+	else:
+		return false
+	return _c2_take(action)
+
+func i2b2_c_activation_live(site: ConstructionSite, generation: RefCounted) -> bool:
+	# After insertion the old collision is intentionally disabled, so the
+	# pre-activation placement query no longer describes a valid blueprint.
+	return _c2_busy and _c2_phase == &"activating" and _c2_job_seen and _c2_exact_site(site) and generation == _guard_token and _job.is_complete() and not _job._i2b2_b_invalidated and _live(site._completed_building) and site._collision.disabled and _a_allocation_identity(site) and _i2b2_b_controller().slot_matches(_job._i2b2_b_slot) and _c2_custody_valid(false)
+
+func _c2_building_valid(building: Node3D) -> bool:
+	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != C2_PRESS_SCENE or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _c2_press_count() != 1:
+		return false
+	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	var body := building.get_node_or_null("BuildingBody") as StaticBody3D
+	var collision := building.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	var input := building.get_node_or_null("InputInventory") as InventoryComponent
+	var output := building.get_node_or_null("OutputInventory") as InventoryComponent
+	var producer := building.get_node_or_null("ProducerComponent") as ProducerComponent
+	var health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	return _live(runtime) and runtime.building_definition == PRESS and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(input) and _live(output) and _live(producer) and producer.input_inventory == input and producer.output_inventory == output and _live(health) and health.is_intact() and input.get_total_amount() == 0 and output.get_total_amount() == 0
+
+func _c2_expected_site_exit(site: ConstructionSite) -> bool:
+	return _i2b2_c_context() and not _quarantined and not _exiting and _c2_phase == &"site_pending" and is_instance_valid(site) and site == _original_site() and site.get_instance_id() == _plan_id and site.is_queued_for_deletion() and site._i2b2_c_finalized and not _c2_receipt.is_empty() and _c2_receipt.is_read_only() and _c2_receipt.site_id == _plan_id and _i2b2_c_post_terminal_valid(false)
+
+func i2b2_c_accept_escrow_event(service: Node, token: RefCounted, event: StringName, building: Node3D) -> bool:
+	if not _i2b2_c_context() or _quarantined or _exiting or service != _a_escrow() or token == null or token != _a_token:
+		return false
+	var site := _original_site()
+	match event:
+		&"job":
+			if not _c2_job_seen and _c2_phase == &"terminal" and _job != null and _job._i2b2_c_emitting_job and i2b2_c_job_event_live(_job, _guard_token):
+				_c2_job_seen = true
+				return true
+		&"building":
+			if not _c2_building_seen and _c2_phase == &"activating" and _live(site) and site._i2b2_c_emitting_building and site._completed_building == building and i2b2_c_activation_live(site, _guard_token) and _c2_building_valid(building):
+				_c2_building_ref = weakref(building)
+				_c2_building_seen = true
+				return true
+		&"site_exit":
+			if not _c2_escrow_exit_seen and _c2_expected_site_exit(site):
+				_c2_escrow_exit_seen = true
+				return true
+	return false
+
+func i2b2_c_accept_builder_site_exit(controller: Node, token: RefCounted, site: ConstructionSite) -> bool:
+	if controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token or _c2_builder_exit_seen or not _c2_expected_site_exit(site):
+		return false
+	_c2_builder_exit_seen = true
+	return true
+
+func i2b2_c_take_escrow_commit(service: Node, token: RefCounted, site: ConstructionSite, building: Node3D) -> bool:
+	if _c2_phase != &"committing" or not _c2_building_seen or service != _a_escrow() or token != _a_token or not _c2_exact_site(site) or building != _c2_building() or site._completed_building != building or not _job.is_complete() or not _c2_building_valid(building) or not _a_allocation_identity(site) or not _c2_custody_valid(false):
+		return false
+	return _c2_take(&"commit")
+
+func _c2_power_released() -> bool:
+	return _c2_services_live() and _a_allocation_order == -1 and _a_allocator()._requests.is_empty() and _a_allocator().get_allocations().is_empty() and _a_allocator().spare_generation_for(_c2_hub().get_power_node()) == 12
+
+func i2b2_c_take_controller_permit(controller: Node, token: RefCounted, action: StringName, delta: float) -> bool:
+	if controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token or delta != _c2_delta:
+		return false
+	if action == &"release":
+		if _c2_phase != &"releasing" or _job == null or not _job._i2b2_c_released or not _c2_power_released() or not _c2_custody_valid(true):
+			return false
+	elif action == &"return_begin":
+		if _c2_phase != &"return_ready" or not _i2b2_c_post_terminal_valid(true):
+			return false
+	elif action == &"return_step":
+		if _c2_phase != &"returning" or not _i2b2_c_post_terminal_valid(true):
+			return false
+	elif action == &"retire":
+		if _c2_phase != &"home" or not _i2b2_c_post_terminal_valid(true):
+			return false
+	else:
+		return false
+	return _c2_take(action)
+
+func _c2_site_absent() -> bool:
+	var site := _original_site()
+	var body: Variant = _c2_old_body_ref.get_ref() if _c2_old_body_ref != null else null
+	return not is_instance_valid(site) and not is_instance_valid(body)
+
+func _i2b2_c_post_terminal_valid(require_exit: bool) -> bool:
+	if not _c2_services_live() or _c2_receipt.is_empty() or not _c2_receipt.is_read_only() or not _c2_building_valid(_c2_building()) or _c2_receipt.building_id != _c2_building().get_instance_id() or not _c2_custody_valid(true) or _c2_receipt.commit != _a_escrow().snapshot().committed or not _c2_power_released():
+		return false
+	var job: ConstructionJob = _c2_receipt.job
+	if job == null or not job.is_complete() or not job.i2b2_c_guarded() or not job.i2b_guard_matches(self, _c2_receipt.generation) or not job._i2b2_c_released or job._i2b2_b_invalidated or job._i2b2_b_slot != null or job._power_available or job._materials_available or job._workers_available or job._lifecycle.elapsed_seconds != 18.0 or job._lifecycle.state != ConstructionLifecycle.State.COMPLETE:
+		return false
+	if not _i2b2_b_controller().i2b2_c_matches_completed(self, _i2b2_b_token, _c2_receipt):
+		return false
+	if require_exit:
+		return not _c2_exit_receipt.is_empty() and _c2_exit_receipt.is_read_only() and _c2_exit_receipt.site_id == _c2_receipt.site_id and _c2_escrow_exit_seen and _c2_builder_exit_seen and _c2_site_absent()
+	return true
+
+func _c2_fail(reason: StringName) -> bool:
+	_a_fault(reason)
+	return false
+
+func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
+	if not _i2b2_c_terminal_preflight(site):
+		return _c2_fail(&"terminal_preflight_fault")
+	if not _c2_capture_material():
+		return _c2_fail(&"terminal_custody_fault")
+	var controller := _i2b2_b_controller()
+	var slot := controller.slot_token()
+	var order := _a_allocation_order
+	var controller_snapshot := controller.snapshot()
+	_c2_old_body_ref = _b_body_ref
+	_c2_phase = &"terminal"
+	_c2_busy = true
+	_c2_delta = delta
+	_c2_permit = &"prepare"
+	if not site.i2b2_c_prepare_candidate(self, _guard_token) or _c2_permit != &"" or _quarantined:
+		return _c2_fail(&"completion_candidate_denied")
+	_c2_permit = &"terminal"
+	if not _job.i2b2_c_finish_original(self, _guard_token, slot, delta) or _c2_permit != &"" or not _c2_job_seen or not _c2_state_seen or _quarantined:
+		return _c2_fail(&"terminal_clock_or_job_fault")
+	_c2_phase = &"activating"
+	_c2_permit = &"activate"
+	if not site.i2b2_c_activate_original(self, _guard_token) or _c2_permit != &"" or not _c2_building_seen or not _c2_building_valid(_c2_building()) or _quarantined:
+		return _c2_fail(&"completed_building_unproved")
+	_c2_phase = &"committing"
+	_c2_permit = &"commit"
+	if not _a_escrow().commit_original(self, _a_token, site, _c2_building()) or _c2_permit != &"" or not _c2_custody_valid(true) or _quarantined:
+		return _c2_fail(&"completion_commit_unproved")
+	_c2_phase = &"releasing"
+	_a_busy = true
+	_a_action = &"success_release"
+	_a_permits.append(&"release")
+	var released := _a_allocator().i2b_a_release_original(self, _guard_token, site)
+	var consumed := _a_permits.is_empty()
+	_a_end_action()
+	if not released or not consumed or _quarantined:
+		return _c2_fail(&"completion_allocation_release_unproved")
+	_a_allocation_order = -1
+	if not _c2_power_released():
+		return _c2_fail(&"completion_power_balance_unproved")
+	_c2_receipt = {"site_id": _plan_id, "job": _job, "generation": _guard_token, "mission": _i2b2_b_token, "builder_id": _c2_worker().get_instance_id(), "home": controller_snapshot.assignment.home, "assignment": controller_snapshot.assignment, "arrival": controller_snapshot.arrival, "sealed": _c2_material.sealed, "commit": _a_escrow().snapshot().committed, "allocation_order": order, "allocation_released": true, "building_id": _c2_building().get_instance_id(), "transform": _plan_transform}
+	_c2_receipt.make_read_only()
+	_c2_delta = 0.0
+	_c2_permit = &"release"
+	if not _job.i2b2_c_release_original(self, _guard_token, slot) or _c2_permit != &"" or _quarantined:
+		return _c2_fail(&"completion_job_release_unproved")
+	_c2_permit = &"release"
+	if not controller.i2b2_c_release_success(self, _i2b2_b_token, _c2_receipt) or _c2_permit != &"" or _quarantined:
+		return _c2_fail(&"completion_slot_release_unproved")
+	_c2_phase = &"site_pending"
+	_c2_permit = &"finalize"
+	if not site.i2b2_c_finalize_site(self, _guard_token) or _c2_permit != &"" or _quarantined:
+		return _c2_fail(&"completion_site_finalize_unproved")
+	_c2_busy = false
+	return true
+
+func completion_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _i2b2_c_mode or not _live(caller) or caller != get_tree().current_scene or caller.scene_file_path != C2_SCOPE or _c2_busy or _c2_permit != &"" or _quarantined or _exiting or _a_busy or _b_busy or _c_busy or _i2b2_b_action != &"" or _c2_phase == &"retired":
+		return false
+	if not _i2b2_c_context() or not _c_fixture_caller(caller):
+		if _i2b2_b_token != null:
+			return _c2_fail(&"completion_scope_lost")
+		return false
+	var frame := Engine.get_physics_frames()
+	if action == &"terminal":
+		if _c2_phase != &"idle" or not _live(site) or site != _original_site() or _job == null or _job._lifecycle.elapsed_seconds != 17.9 or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or absf((_job._lifecycle.required_seconds - _job._lifecycle.elapsed_seconds) - delta) > 0.000001 or _i2b2_b_last_frame == frame:
+			return false
+		_i2b2_b_last_frame = frame
+		return _c2_terminal(site, delta)
+	if site != null or action not in [&"confirm_exit", &"return_begin", &"return_step", &"retire", &"observe"]:
+		return false
+	if action == &"return_step":
+		if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or _i2b2_b_last_frame == frame:
+			return false
+	elif delta != 0.0:
+		return false
+	if action == &"confirm_exit":
+		if _c2_phase != &"site_exited" or frame <= _c2_exit_physics or Engine.get_process_frames() <= _c2_exit_process:
+			return false
+		if not _c2_site_absent() or not _i2b2_c_post_terminal_valid(false):
+			return _c2_fail(&"completion_site_exit_unproved")
+		_c2_exit_receipt = {"site_id": _c2_receipt.site_id, "physics_frame": frame, "process_frame": Engine.get_process_frames(), "building_id": _c2_receipt.building_id}
+		_c2_exit_receipt.make_read_only()
+		_c2_phase = &"return_ready"
+		return true
+	if _c2_phase not in [&"return_ready", &"returning", &"home"]:
+		return false
+	if (action == &"return_begin" and _c2_phase != &"return_ready") or (action == &"return_step" and _c2_phase != &"returning") or (action == &"retire" and _c2_phase != &"home"):
+		return false
+	if not _i2b2_c_post_terminal_valid(true):
+		return _c2_fail(&"post_terminal_dependency_fault")
+	if action == &"observe":
+		return true
+	if _i2b2_b_last_frame == frame:
+		return false
+	_i2b2_b_last_frame = frame
+	_c2_busy = true
+	_c2_delta = delta
+	_c2_permit = action
+	var controller := _i2b2_b_controller()
+	var ok := false
+	if action == &"retire":
+		ok = controller.i2b2_c_retire(self, _i2b2_b_token, _c2_receipt)
+	else:
+		ok = controller.i2b2_c_run_return(self, _i2b2_b_token, _c2_receipt, action, delta)
+	if not ok or _c2_permit != &"" or _quarantined or not _i2b2_c_post_terminal_valid(true):
+		return _c2_fail(&"completion_return_or_retirement_unproved")
+	_c2_busy = false
+	_c2_delta = 0.0
+	if action == &"retire":
+		_c2_retirement = {"completion": _c2_receipt, "site_exit": _c2_exit_receipt, "home": _c2_worker().global_position, "frame": frame}
+		_c2_retirement.make_read_only()
+		_c2_phase = &"retired"
+		_plan_ref = null
+		_plan_id = 0
+		_job = null
+		_guard_token = null
+		_authorized_unclaimed = false
+		_settling = false
+	else:
+		_c2_phase = controller.phase
+	return true
+
+func i2b2_c_snapshot() -> Dictionary:
+	return {"enabled": _i2b2_c_context(), "phase": _c2_phase, "fault": _c2_fault_reason, "fault_phase": _c2_fault_phase, "quarantined": _quarantined, "active_job": _job != null, "completion": _c2_receipt, "site_exit": _c2_exit_receipt, "retirement": _c2_retirement, "state_seen": _c2_state_seen, "job_seen": _c2_job_seen, "building_seen": _c2_building_seen, "escrow_exit_seen": _c2_escrow_exit_seen, "builder_exit_seen": _c2_builder_exit_seen}

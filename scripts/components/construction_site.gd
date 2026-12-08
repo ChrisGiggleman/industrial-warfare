@@ -589,6 +589,10 @@ func is_completed() -> bool:
 
 
 func _finish_construction() -> void:
+	# Guarded B/C jobs never activate through an unqualified signal. C uses
+	# its separate site-owned candidate and one-shot authority permission.
+	if job != null and job.i2b2_b_guarded():
+		return
 	if is_queued_for_deletion() or is_completed():
 		return
 	if job != null and not job.is_complete():
@@ -618,3 +622,77 @@ func _finish_construction() -> void:
 	_completed_building = building
 	building_completed.emit(building)
 	queue_free()
+
+
+var _i2b2_c_candidate: Node3D
+var _i2b2_c_emitting_building: bool = false
+var _i2b2_c_finalized: bool = false
+
+func i2b2_c_prepare_candidate(owner: Node, generation: RefCounted) -> bool:
+	if not is_inside_tree() or is_queued_for_deletion() or job == null or not job.i2b2_c_guarded() or not job.i2b_guard_matches(owner, generation) or job.state != ConstructionJob.State.CONSTRUCTING or is_instance_valid(_i2b2_c_candidate) or is_completed() or not _reserved_belts.is_empty():
+		return false
+	if not bool(owner.call("i2b2_c_take_site_permit", self, generation, &"prepare")):
+		return false
+	if not is_instance_valid(target_definition) or not is_instance_valid(target_definition.building_scene):
+		return false
+	var instance := target_definition.building_scene.instantiate()
+	if not instance is Node3D:
+		if is_instance_valid(instance):
+			instance.free()
+		return false
+	var candidate := instance as Node3D
+	if candidate.scene_file_path != target_definition.building_scene.resource_path or not candidate.is_in_group("player_built") or not candidate.get_node_or_null("BuildingRuntime") is BuildingRuntime or not candidate.get_node_or_null("BuildingBody/CollisionShape3D") is CollisionShape3D:
+		candidate.free()
+		return false
+	_i2b2_c_candidate = candidate
+	return true
+
+func i2b2_c_discard_candidate() -> void:
+	# Only removal of a detached candidate; never erase actual activation.
+	if is_instance_valid(_i2b2_c_candidate) and _i2b2_c_candidate.get_parent() == null:
+		_i2b2_c_candidate.free()
+		_i2b2_c_candidate = null
+
+func i2b2_c_activate_original(owner: Node, generation: RefCounted) -> bool:
+	if not is_inside_tree() or is_queued_for_deletion() or job == null or not job.i2b2_c_guarded() or not job.i2b_guard_matches(owner, generation) or not job.is_complete() or is_completed() or _i2b2_c_finalized or not is_instance_valid(_i2b2_c_candidate) or _i2b2_c_candidate.get_parent() != null or not is_instance_valid(_collision) or _collision.disabled or not _reserved_belts.is_empty():
+		return false
+	if not bool(owner.call("i2b2_c_take_site_permit", self, generation, &"activate")):
+		return false
+	var building := _i2b2_c_candidate
+	var parent_node := get_parent() as Node3D
+	var final_transform := global_transform
+	if parent_node == null or building.scene_file_path != target_definition.building_scene.resource_path:
+		return false
+	# Actual authored building, with its final transform before entering tree.
+	# From this point on a partial insertion must be preserved as evidence.
+	building.transform = parent_node.global_transform.affine_inverse() * final_transform
+	_collision.disabled = true
+	parent_node.add_child(building)
+	if not is_instance_valid(building):
+		_i2b2_c_candidate = null
+		return false
+	if building.get_parent() == null:
+		i2b2_c_discard_candidate()
+		return false
+	_completed_building = building
+	_i2b2_c_candidate = null
+	if not is_instance_valid(owner) or not bool(owner.call("i2b2_c_activation_live", self, generation)) or building.is_queued_for_deletion() or building.get_parent() != parent_node or not building.global_transform.is_equal_approx(final_transform):
+		return false
+	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	if not is_instance_valid(runtime):
+		return false
+	runtime.initialize(target_definition)
+	_connect_reserved_belts(building)
+	_i2b2_c_emitting_building = true
+	building_completed.emit(building)
+	_i2b2_c_emitting_building = false
+	return is_instance_valid(building) and not building.is_queued_for_deletion() and is_instance_valid(owner) and bool(owner.call("i2b2_c_activation_live", self, generation))
+
+func i2b2_c_finalize_site(owner: Node, generation: RefCounted) -> bool:
+	if _i2b2_c_finalized or is_queued_for_deletion() or not is_inside_tree() or job == null or not job.i2b2_c_guarded() or not job.i2b_guard_matches(owner, generation) or not job.is_complete() or not is_completed() or not _collision.disabled:
+		return false
+	if not bool(owner.call("i2b2_c_take_site_permit", self, generation, &"finalize")):
+		return false
+	_i2b2_c_finalized = true
+	queue_free()
+	return true
