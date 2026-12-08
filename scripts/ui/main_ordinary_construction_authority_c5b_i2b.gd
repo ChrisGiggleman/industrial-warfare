@@ -224,7 +224,7 @@ func _i2c_b_enter(family: StringName, site: ConstructionSite, caller: Node, acti
 # Existing verification entrypoints cannot act in B without this envelope.
 func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: ConstructionSite, generation: RefCounted, action: StringName, delta: float) -> bool:
 	var frame := Engine.get_physics_frames()
-	if not _i2c_b_context() or not _latched or _quarantined or _exiting or driver != _i2c_b_driver() or _i2c_b_dispatch_active or frame == _i2c_b_last_frame or generation != _guard_token or (site != null and site != _original_site()):
+	if not Engine.is_in_physics_frame() or not _i2c_b_context() or not _latched or _quarantined or _exiting or driver != _i2c_b_driver() or _i2c_b_dispatch_active or frame == _i2c_b_last_frame or generation != _guard_token or (site != null and site != _original_site()):
 		return false
 	var allowed: Dictionary = {
 		&"queue": [&"queue"], &"early_cancel": [&"cancel"],

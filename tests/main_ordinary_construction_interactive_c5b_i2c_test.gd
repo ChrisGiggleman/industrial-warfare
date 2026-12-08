@@ -8,6 +8,8 @@ const MAIN := preload("res://scenes/core/main.tscn")
 const PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
 const PLACE := Transform3D(Basis.IDENTITY, Vector3(-4.5, 0, 0.5))
 const SECOND := Transform3D(Basis.IDENTITY, Vector3(-1.5, 0, 3.5))
+const THIRD := Transform3D(Basis.IDENTITY, Vector3(-4.5, 0, 6.5))
+const FOURTH := Transform3D(Basis.IDENTITY, Vector3(-7.5, 0, 3.5))
 var world: Node3D
 var owner: MainOrdinaryConstructionAuthorityC5BI2B
 var adapter: MainOrdinaryConstructionInteractionC5BI2B
@@ -51,12 +53,20 @@ func _setup() -> void:
 	stock = world.get_node("MainHub/InventoryComponent") as InventoryComponent
 	await _frames(6)
 
+func _key(code: Key, ctrl: bool = false) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	event.ctrl_pressed = ctrl
+	adapter._unhandled_input(event)
+
 func _plan_at(placement: Transform3D) -> ConstructionSite:
 	adapter.placement_mode_active = true
 	adapter.demolition_mode_active = false
 	adapter.selected_building_index = adapter.buildable_definitions.find(PRESS)
 	if not adapter.blueprint_mode_active:
-		assert(adapter._toggle_blueprint_mode())
+		_key(KEY_P)
+		assert(adapter.blueprint_mode_active)
 	var site := adapter._create_blueprint_site(PRESS, placement)
 	adapter.placement_mode_active = false
 	adapter.blueprint_mode_active = false
@@ -91,23 +101,47 @@ func _cancel_to_idle(site: ConstructionSite, expected_stock: int) -> void:
 	assert(stock.get_total_amount() == expected_stock and _conserved())
 
 func _run() -> void:
+	# Exact-root startup opt-in cannot be enabled after ready.
+	var off := WORLD.instantiate() as Node3D
+	var off_owner := off.get_node("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
+	off_owner.enable_interactive_construction = false
+	add_child(off)
+	await _frames(5)
+	assert(not off_owner._latched and not off_owner._i2c_b_context())
+	off_owner.enable_interactive_construction = true
+	await _frames(3)
+	assert(not off_owner._latched and not off_owner._i2c_b_context())
+	off.queue_free()
+	await _frames(3)
+	var foreign := Node.new()
+	add_child(foreign)
+	var foreign_world := WORLD.instantiate() as Node3D
+	foreign.add_child(foreign_world)
+	var foreign_owner := foreign_world.get_node("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
+	await _frames(5)
+	assert(not foreign_owner._latched and not foreign_owner._i2c_b_context())
+	foreign.queue_free()
+	await _frames(3)
 	await _setup()
 	assert(owner._i2c_b_context() and owner._latched and owner.preflight_snapshot().can_plan)
 	assert(stock.get_total_amount() == 15)
 	var legacy := MAIN.instantiate()
-	add_child(legacy)
 	assert(legacy.get_node_or_null("InteractiveConstructionDriver") == null)
-	legacy.queue_free()
-	await _frames(3)
+	legacy.free()
 	_pass("A", "Exact interactive host and legacy Main isolation")
 	var site: ConstructionSite = await _plan_at(PLACE)
 	assert(not owner.preview_planned_admission(PRESS, SECOND, adapter))
-	assert(adapter._authorize_all_blueprint_sites() == 1)
+	assert(adapter._direct_build_site_at(PRESS, SECOND) == null)
+	adapter.placement_mode_active = true
+	_key(KEY_E, true)
+	assert(adapter.i2_last_result == &"authorization_requested")
 	assert(adapter._authorize_all_blueprint_sites() == 0)
+	adapter.placement_mode_active = false
 	_pass("B", "Adapter blueprint seam and Ctrl+E route; one admitted site")
 	assert(not owner.reserve_and_queue_c_for_verification(site, self))
 	assert(not owner.physical_action_for_verification(site, driver, &"launch"))
 	assert(not owner.i2c_b_dispatch(driver, RefCounted.new(), &"logistics", site, owner._guard_token, &"launch", 0.0))
+	assert(not bool(driver.call("_send", &"logistics", site, &"launch", 0.0)))
 	_pass("C", "Verification callers and forged driver dispatch rejected")
 	assert(await _wait(func() -> bool: return owner._authorized_unclaimed, "queue"))
 	assert(stock.get_total_amount() == 15 and owner._b_helper().has_claim())
@@ -123,6 +157,7 @@ func _run() -> void:
 	_pass("F", "Finite allocation, arrival, slot and bounded work")
 	var first_job := site.job
 	var first_generation := owner._guard_token
+	var first_id := site.get_instance_id()
 	assert(await _wait(_ready_idle, "completion and rearm"))
 	assert(owner._c2_press_count() == 1 and stock.get_total_amount() == 10 and owner.i2c_history_snapshot().committed == 5 and _conserved())
 	_pass("G", "Actual activation, commitment, exit, return and rearm")
@@ -131,7 +166,10 @@ func _run() -> void:
 	site = await _authorize(SECOND)
 	assert(await _wait(func() -> bool: return owner._authorized_unclaimed, "reserved"))
 	await _cancel_to_idle(site, 10)
-	_pass("H", "Planned and reserved cancellation")
+	site = await _authorize(SECOND)
+	assert(await _wait(func() -> bool: return _log_phase(&"pickup_outbound"), "unpicked flight"))
+	await _cancel_to_idle(site, 10)
+	_pass("H", "Planned, reserved and outbound unpicked cancellation")
 	site = await _authorize(SECOND)
 	assert(await _wait(func() -> bool: return _log_phase(&"cargo_held"), "loaded cancel"))
 	await _cancel_to_idle(site, 10)
@@ -144,13 +182,22 @@ func _run() -> void:
 	assert(await _wait(func() -> bool: return owner._a_token != null, "sealed cancel"))
 	await _cancel_to_idle(site, 10)
 	site = await _authorize(SECOND)
-	assert(await _wait(func() -> bool: return _build_phase(&"working"), "active cancel"))
+	assert(await _wait(func() -> bool: return _build_phase(&"completion_pending"), "preterminal cancel"))
 	await _cancel_to_idle(site, 10)
-	_pass("K", "Sealed and active cancellation")
+	var button := world.get_node("ConstructionStatus/Panel/Margin/Rows/Generator") as Button
+	site = await _authorize(SECOND)
+	assert(await _wait(func() -> bool: return _build_phase(&"working"), "working for paused cancellation"))
+	button.pressed.emit()
+	assert(await _wait(func() -> bool: return _build_phase(&"i2c_parked"), "park before cancellation"))
+	assert(adapter._cancel_blueprint_site(site))
+	assert(await _wait(func() -> bool: return owner._i2c_cancel_phase != &"idle", "paused cancel intent"))
+	button.pressed.emit()
+	assert(await _wait(_ready_idle, "paused cancellation settled"))
+	assert(stock.get_total_amount() == 10 and _conserved())
+	_pass("K", "Sealed, preterminal active and paused cancellation")
 	site = await _authorize(SECOND)
 	assert(await _wait(func() -> bool: return _build_phase(&"working"), "working for outage"))
 	assert(await _wait(func() -> bool: return site.job._lifecycle.elapsed_seconds >= 0.5, "pre-outage work"))
-	var button := world.get_node("ConstructionStatus/Panel/Margin/Rows/Generator") as Button
 	button.pressed.emit()
 	assert(await _wait(func() -> bool: return _build_phase(&"i2c_parked"), "park"))
 	var elapsed: float = site.job._lifecycle.elapsed_seconds
@@ -159,21 +206,49 @@ func _run() -> void:
 	assert(site.job._lifecycle.elapsed_seconds == elapsed and _conserved())
 	_pass("L", "Actual outage and frozen clock")
 	button.pressed.emit()
+	assert(await _wait(func() -> bool: return _build_phase(&"i2c_resume_outbound"), "resume flight"))
+	button.pressed.emit()
+	assert(await _wait(func() -> bool: return _build_phase(&"i2c_parked"), "repeat outage"))
+	assert(site.job._lifecycle.elapsed_seconds == elapsed)
+	button.pressed.emit()
 	assert(await _wait(func() -> bool: return _build_phase(&"working"), "resume"))
 	assert(site.job._lifecycle.elapsed_seconds == elapsed and owner._a_allocator().get_allocated_units(site) == 7)
 	_pass("M", "Restored allocation and original job resumption")
 	assert(site.job != first_job and owner._guard_token != first_generation)
+	first_job.state_changed.emit(ConstructionJob.State.CONSTRUCTING)
+	first_job.job_cancelled.emit()
+	owner._on_site_exited(first_id)
+	assert(not owner._quarantined and site.job.state == ConstructionJob.State.CONSTRUCTING)
 	assert(await _wait(_ready_idle, "second completion"))
 	assert(owner._c2_press_count() == 2 and stock.get_total_amount() == 5 and owner.i2c_history_snapshot().committed == 10 and _conserved())
-	_pass("N", "Successor identities and cumulative conservation")
-	site = await _plan_at(Transform3D(Basis.IDENTITY, Vector3(-6.5, 0, 0.5)))
+	site = await _authorize(THIRD)
+	assert(await _wait(_ready_idle, "third completion"))
+	assert(owner._c2_press_count() == 3 and stock.get_total_amount() == 0 and owner.i2c_history_snapshot().committed == 15 and _conserved())
+	site = await _plan_at(FOURTH)
+	assert(adapter._authorize_blueprint_site(site))
+	assert(await _wait(func() -> bool: return owner.b_last_result == &"insufficient_stock", "depletion denial"))
+	assert(site.job.state == ConstructionJob.State.PLANNED and stock.get_total_amount() == 0 and not owner._b_helper().has_claim())
+	_pass("N", "Successors, stale callbacks, cumulative conservation and depletion")
 	assert(not bool(driver.call("request_intent", self, site, &"authorize")))
 	assert(not owner.cancel_planned_site(site, adapter))
-	await _cancel_to_idle(site, 5)
-	_pass("O", "Foreign intents and direct cancellation route rejected")
+	await _cancel_to_idle(site, 0)
 	var snapshot: Dictionary = driver.call("status_snapshot")
-	assert(snapshot.stock == 5 and snapshot.committed == 10 and snapshot.accounted == 15 and snapshot.presses == 2 and snapshot.grant == 0)
+	assert(snapshot.ready and snapshot.stock == 0 and snapshot.committed == 15 and snapshot.accounted == 15 and snapshot.presses == 3 and snapshot.grant == 0)
 	assert(not owner.is_physics_processing() and not owner._c_worker().is_physics_processing() and not owner._c2_worker().is_physics_processing())
-	_pass("P", "Authoritative telemetry and single driver")
+	# A competing driver invalidates the exact composition without advancing.
+	var duplicate := Node.new()
+	duplicate.set_script(driver.get_script())
+	duplicate.name = "ForeignInteractiveDriver"
+	world.add_child(duplicate)
+	await _frames(3)
+	assert(owner._quarantined and not owner._i2c_b_context())
+	await _setup()
+	var dock := world.get_node("MainHub/ReservationPickupDock")
+	dock.queue_free()
+	await _frames(15)
+	assert(owner._quarantined and stock.get_total_amount() == 15 and owner._c2_press_count() == 0)
+	_pass("O", "Foreign intents, direct routes, competing driver and lost dependency")
+	assert(snapshot.accounted == 15 and snapshot.presses == 3 and snapshot.elapsed == 0.0)
+	_pass("P", "Authoritative telemetry, conservation and single driver")
 	assert(passed == 16)
 	print("I2C-B INTERACTIVE SMOKE: 16/16 sections passed")

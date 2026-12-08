@@ -24,7 +24,7 @@ func _live(node: Variant) -> bool:
 	return is_instance_valid(node) and node is Node and node.is_inside_tree() and not node.is_queued_for_deletion()
 
 func exact_context(owner: Node, caller: Node) -> bool:
-	if _live(owner) and bool(owner.get("enable_interactive_construction")):
+	if _live(owner) and owner is MainOrdinaryConstructionAuthorityC5BI2B and bool(owner.get("enable_interactive_construction")):
 		var world := get_parent()
 		return _enabled_at_start and enable_recovery_verification and _live(self) and not is_processing() and not is_physics_processing() and _live(caller) and _live(world) and world.get_node_or_null("RecoveryVerification") == self and world.get_node_or_null("OrdinaryConstructionAuthority") == owner and world.get_node_or_null("InteractiveConstructionDriver") == caller and bool(owner.call("_i2c_b_context")) and bool(owner.call("_i2c_context"))
 	if not _enabled_at_start or not enable_recovery_verification or not _live(self) or is_processing() or is_physics_processing() or not _live(owner) or not _live(caller) or caller != get_tree().current_scene:

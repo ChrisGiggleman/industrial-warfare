@@ -63,7 +63,7 @@ func _take_dispatch(owner: Node, token: RefCounted, family: StringName, site: Co
 	return true
 
 func _send(family: StringName, site: ConstructionSite, action: StringName, delta: float = 0.0) -> bool:
-	if not _busy or not _context() or not _dispatch.is_empty():
+	if not Engine.is_in_physics_frame() or not _busy or not _context() or not _dispatch.is_empty():
 		return false
 	var frame := Engine.get_physics_frames()
 	var token := RefCounted.new()
@@ -82,9 +82,11 @@ func _send(family: StringName, site: ConstructionSite, action: StringName, delta
 	return ok and taken
 
 func _physics_process(delta: float) -> void:
-	if _busy:
+	if _busy or not Engine.is_in_physics_frame():
 		return
 	if not _context():
+		if _live(_owner) and _owner._latched and _owner._i2c_b_driver() == self:
+			_owner._quarantined = true
 		last_result = &"scope_unavailable"
 		_credit = 0.0
 		_refresh_hud()
@@ -106,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		var hub := _owner._c2_hub()
 		var requested := _generator_intent == 1
 		_generator_intent = -1
-		if _live(hub) and hub.get_health().is_intact() and hub.service_enabled:
+		if _live(hub) and _live(hub.get_health()) and hub.get_health().is_intact() and hub.service_enabled:
 			last_result = &"generator_switched" if hub.set_generator_enabled(requested) else &"generator_denied"
 		_credit = 0.0
 	elif _credit + 0.000001 >= QUANTUM:
@@ -116,11 +118,13 @@ func _physics_process(delta: float) -> void:
 	_refresh_hud()
 
 func _advance() -> void:
+	if not _busy or not _context() or not Engine.is_in_physics_frame():
+		return
 	var a := _owner
 	var site := a._original_site()
 	var hub := a._c2_hub()
 	var helper := a._b_helper()
-	if not _live(hub) or not _live(helper) or not _live(a._c_worker()) or not _live(a._c2_worker()) or not _live(a._c_controller()) or not _live(a._i2b2_b_controller()) or not _live(a._a_escrow()) or not _live(a._c_stage()) or not _live(a._a_allocator()) or not a._i2c_history_valid() or not helper.valid_ledger() or not hub.get_health().is_intact() or not hub.service_enabled:
+	if not _live(hub) or not _live(helper) or not _live(a._c_worker()) or not _live(a._c2_worker()) or not _live(a._c_controller()) or not _live(a._i2b2_b_controller()) or not _live(a._a_escrow()) or not _live(a._c_stage()) or not _live(a._a_allocator()) or not a._i2c_history_valid() or not helper.valid_ledger() or not _live(hub.get_health()) or not _live(hub.get_power_node()) or not hub.get_health().is_intact() or not hub.service_enabled:
 		a._quarantined = true
 		last_result = &"dependency_or_custody_fault"
 		return
@@ -132,7 +136,7 @@ func _advance() -> void:
 	if not _intent.is_empty():
 		var requested := _intent
 		if not _live(site) or requested.site.get_ref() != site or requested.id != site.get_instance_id() or requested.generation != a._guard_token:
-			_intent.clear()
+			_intent = {}
 			last_result = &"stale_intent"
 			return
 		if requested.action == &"cancel":
@@ -194,6 +198,11 @@ func _advance() -> void:
 			&"retired": _send(&"recovery", null, &"rearm")
 		return
 	if not _live(site) or a._settling or not a._authorized_unclaimed:
+		# An idle, settled world still has the original authoritative ledger.
+		# A missing or replaced service must not become an implicit reset.
+		if not a._settling and powered and not a._foundation_snapshot(site).ready:
+			a._quarantined = true
+			last_result = &"idle_integrity_fault"
 		return
 	if a._i2c_open:
 		match bp:
@@ -260,7 +269,7 @@ func status_snapshot() -> Dictionary:
 	var history := a.i2c_history_snapshot()
 	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
 	var active_committed: int = int(es.get("committed_amount", 0))
-	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)})
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
 	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
 	return result
 
@@ -272,6 +281,12 @@ func _refresh_hud() -> void:
 		_label.text = "Interactive Press construction\n" + str(s.reason)
 		return
 	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
+	var logistics_label := get_parent().get_node_or_null("LogisticsDrone/RoleLabel") as Label3D
+	var builder_label := get_parent().get_node_or_null("ConstructionDrone/RoleLabel") as Label3D
+	if _live(logistics_label):
+		logistics_label.text = "LOGISTICS / " + str(s.logistics)
+	if _live(builder_label):
+		builder_label.text = "BUILDER / " + str(s.builder)
 	if _live(_button):
 		_button.text = "Turn generator OFF" if s.generator else "Turn generator ON"
 		_button.disabled = not s.ready

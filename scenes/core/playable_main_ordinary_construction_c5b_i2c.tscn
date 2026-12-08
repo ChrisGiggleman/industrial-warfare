@@ -34,7 +34,7 @@ font_size = 32
 pixel_size = 0.008
 outline_size = 6
 
-[node name="ReservationPickupDock" type="Node3D" parent="MainHub"]
+[node name="ReservationPickupDock" type="Marker3D" parent="MainHub"]
 position = Vector3(0, 2, 0)
 script = ExtResource("9_dock")
 enable_isolated_dock = true
@@ -53,7 +53,7 @@ script = ExtResource("5_drone")
 [node name="RoleLabel" type="Label3D" parent="LogisticsDrone"]
 position = Vector3(-0.4, 0.65, 0)
 billboard = 1
-text = "LOGISTICS / IDLE"
+text = "LOGISTICS"
 modulate = Color(0.35, 0.8, 1, 1)
 font_size = 26
 pixel_size = 0.006
@@ -66,7 +66,7 @@ script = ExtResource("5_drone")
 [node name="RoleLabel" type="Label3D" parent="ConstructionDrone"]
 position = Vector3(0.4, 1.0, 0)
 billboard = 1
-text = "BUILDER / IDLE"
+text = "BUILDER"
 modulate = Color(1, 0.68, 0.25, 1)
 font_size = 26
 pixel_size = 0.006
