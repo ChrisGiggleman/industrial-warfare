@@ -1,6 +1,24 @@
 # I2B2-B — Physical construction drone dispatch and bounded powered execution
 
-## Current status — I2B2-B isolated ACCEPTED / focused compatibility ready (2026-12-07)
+## Current status — I2B2-B focused compatibility Wave 1 ACCEPTED (2026-12-07)
+
+Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at pinned runtime `eefcc4ebb6548e7c73eaec3c83e1f3a2d036263c`. Fresh focused compatibility progress **15/23 suites / 250/367 expected sections**. Distinct accepted automated inventory remains **109 suites / 1433 expected sections**; B isolated 18/18 at the same runtime remains accepted and separate from existing-suite reruns. I2B2-A full fresh 108/108 suites / 1415/1415 expected sections at f19ae5f remains historical accepted evidence. No assistant engine execution or independent inspection of local HEAD/status/raw logs.
+
+Final Wave 2 READY / NOT RUN: 8 scenes / 117 expected sections, exact order from [focused compatibility manifest](../tools/industrial_warfare_c5b_i2b2b_focused_compatibility.csv), immutable blob `37ecde55e4d71ac45b2cccb712dd47005c165a8f`:
+
+1. `res://tests/prototype_construction_worker_drone_e3d5c4u_test.tscn` — 16 expected sections (manifest order 16)
+2. `res://tests/prototype_construction_drone_fleet_e3d5c4w_test.tscn` — 21 expected sections (manifest order 17)
+3. `res://tests/prototype_construction_drone_tick_e3d5c4z_test.tscn` — 20 expected sections (manifest order 18)
+4. `res://tests/specialized_drone_builder_e3d5c6f_b3_test.tscn` — 12 expected sections (manifest order 19)
+5. `res://tests/specialized_drone_builder_blackout_e3d5c6f_c4a_test.tscn` — 14 expected sections (manifest order 20)
+6. `res://tests/specialized_drone_builder_cancel_e3d5c6f_c4b_test.tscn` — 14 expected sections (manifest order 21)
+7. `res://tests/construction_job_test.tscn` — 14 expected sections (manifest order 22)
+8. `res://tests/construction_lifecycle_test.tscn` — 6 expected sections (manifest order 23)
+
+Upon developer-local Wave 2 acceptance at the same pinned runtime, fresh focused compatibility becomes 23/23 suites / 367/367 expected sections; only then close I2B2-B and prepare one scoped I2B2-C implementation proposal for the final authorized construction tick, actual building completion, escrow commitment, allocation release, physical builder return and successful job retirement. No later runtime changes authorized by this verification update. Full fresh regression remains planned at I2B2-D; I2C and Main integration follow. Main verified at `7763828e076ec2663fa614fc7d927eff567723d3`. Historical A manifest blob `c6ce3b711cc06618900dff5becbd9f199417bd55` and B focused manifest unchanged; no gameplay code, existing tests or historical manifests modified, no PR or merge. Stop on unexpected failure.
+
+
+## Previous status — I2B2-B isolated ACCEPTED / focused compatibility ready (2026-12-07)
 
 Developer confirms all 18/18 labeled A–R sections and associated subtrials passed locally in Godot at pinned runtime `eefcc4ebb6548e7c73eaec3c83e1f3a2d036263c`. Isolated B acceptance recorded; distinct accepted automated inventory increases from 108 suites / 1415 expected sections to **109 suites / 1433 expected sections**. I2B2-A full fresh 108/108 suites / 1415/1415 sections remains historical accepted evidence at f19ae5f; do not count reruns as new suites. No assistant engine execution or independent examination of developer-local raw logs. Actual physical builder dispatch, arrival, exclusive slot, finite powered nonterminal work and fault guards accepted in the exact opt-in B verification fixture. Terminal construction, escrow commitment, builder return and Main activation remain outside B.
 
