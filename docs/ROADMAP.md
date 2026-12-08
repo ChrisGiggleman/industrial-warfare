@@ -1,6 +1,13 @@
 # Industrial Warfare — Development Roadmap
 
-## Current status — I2B2-C focused compatibility Wave 1 ACCEPTED / final Wave 2 READY (2026-12-07)
+## Current status — I2B2-C CLOSED / I2B2-D full fresh regression PROPOSED (2026-12-08)
+
+Developer explicitly confirms all 13/13 final Wave 2 F6 scenes passed locally in Godot against 175/175 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. I2B2-C is formally closed: **28/28 focused compatibility suites / 425/425 expected sections** (W1 15/250; W2 13/175); isolated 1/1 suite / 20/20 sections remains separately accepted; combined C 29/29 suites / 445/445 expected sections. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**. Evidence is developer-local, not independent engine execution or raw log inspection. Complete successful ordinary construction lifecycle accepted in opt-in fixture; not playable Main activation or full regression acceptance.
+
+Next gate: [I2B2-D full fresh regression proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B2_D_PLAN.md) and [proposed immutable manifest](../tools/industrial_warfare_c5b_i2b2d_proposed_regression.csv), blob `3b5adb3413b51dd9f4e025108b5b34fb80c185d1`. **Awaiting explicit approval**, fresh D progress 0/110 suites / 0/1453 expected sections. Manifest preserves all 108 historical A rows in exact order, appends B isolated 18 and C isolated 20 to Wave 8; 110 unique scenes, 1453 sections; all scene paths verified present at pinned runtime, all 28 C compatibility counts match. Eight waves: 1 15/250; 2 15/270; 3 15/210; 4 15/168; 5 15/175; 6 15/158; 7 15/151; 8 5/71. Prior reruns do not count toward fresh D. Stop on unexpected failure, pin runtime and seek scoped correction approval if needed; no test weakening, no exclusions, no runtime edits under regression-only approval. Main protected at `7763828e076ec2663fa614fc7d927eff567723d3`. Historical A/B/C manifests and existing tests unchanged. No I2C implementation, PR or merge. D acceptance precedes separately approved I2C recovery and Main integration.
+
+
+## Previous status — I2B2-C focused compatibility Wave 1 ACCEPTED / final Wave 2 READY (2026-12-07)
 
 Developer explicitly confirms 15/15 Wave 1 F6 scenes passed locally in Godot against 250/250 manifest-expected sections at runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Fresh focused compatibility **15/28 suites / 250/425 expected sections**. Wave 2 READY: orders 16–28, 13 scenes / 175 expected sections. Isolated acceptance remains 1/1 suite / 20/20 sections, separately recorded. Combined C progress 16/29 suites / 270/445 sections. Distinct accepted inventory remains **110 suites / 1453 expected sections**. Developer-local evidence; no independent engine run or logs inspected.
 

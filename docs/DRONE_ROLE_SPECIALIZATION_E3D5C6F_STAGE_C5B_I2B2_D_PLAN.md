@@ -1,0 +1,40 @@
+# I2B2-D — Full fresh regression of completed ordinary construction
+
+2026-12-08 — PROPOSED / AWAITING EXPLICIT APPROVAL / NOT RUN.
+
+## Current status — I2B2-C CLOSED / I2B2-D full fresh regression PROPOSED (2026-12-08)
+
+Developer explicitly confirms all 13/13 final Wave 2 F6 scenes passed locally in Godot against 175/175 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. I2B2-C is formally closed: **28/28 focused compatibility suites / 425/425 expected sections** (W1 15/250; W2 13/175); isolated 1/1 suite / 20/20 sections remains separately accepted; combined C 29/29 suites / 445/445 expected sections. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**. Evidence is developer-local, not independent engine execution or raw log inspection. Complete successful ordinary construction lifecycle accepted in opt-in fixture; not playable Main activation or full regression acceptance.
+
+Next gate: [I2B2-D full fresh regression proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2B2_D_PLAN.md) and [proposed immutable manifest](../tools/industrial_warfare_c5b_i2b2d_proposed_regression.csv), blob `3b5adb3413b51dd9f4e025108b5b34fb80c185d1`. **Awaiting explicit approval**, fresh D progress 0/110 suites / 0/1453 expected sections. Manifest preserves all 108 historical A rows in exact order, appends B isolated 18 and C isolated 20 to Wave 8; 110 unique scenes, 1453 sections; all scene paths verified present at pinned runtime, all 28 C compatibility counts match. Eight waves: 1 15/250; 2 15/270; 3 15/210; 4 15/168; 5 15/175; 6 15/158; 7 15/151; 8 5/71. Prior reruns do not count toward fresh D. Stop on unexpected failure, pin runtime and seek scoped correction approval if needed; no test weakening, no exclusions, no runtime edits under regression-only approval. Main protected at `7763828e076ec2663fa614fc7d927eff567723d3`. Historical A/B/C manifests and existing tests unchanged. No I2C implementation, PR or merge. D acceptance precedes separately approved I2C recovery and Main integration.
+
+## 1. Entry evidence and scope
+
+- C isolated: 20/20; focused: 28/28 / 425/425, combined 29/445, developer-local at `65abd02392d547035d97be7e2cb2c46067e7a358`.
+- Prior A full fresh: 108/108 / 1415/1415 at f19ae5f; B isolated 18/18 at eefcc4e; C isolated 20/20 at 65abd023. Distinct 110/1453, no double counting.
+- Proposed D is verification-only; no new runtime or tests, no Main activation, no I2C, PR or merge.
+- Source: [A approved regression](../tools/industrial_warfare_c5b_i2b2a_approved_regression.csv), blob `c6ce3b711cc06618900dff5becbd9f199417bd55`; [B focused](../tools/industrial_warfare_c5b_i2b2b_focused_compatibility.csv), blob `37ecde55e4d71ac45b2cccb712dd47005c165a8f`; [C focused](../tools/industrial_warfare_c5b_i2b2c_focused_compatibility.csv), blob `3867ff9bb1077c4b0fc32a307e197e8078c29a9c`.
+- Reuse exact A CSV header and all 108 rows, append B/C isolated to Wave 8 (orders 4/5). Keep historical wave ordering stable for repeatable comparisons. B/C already accepted in focused/isolated coverage at current runtime, but still require fresh runs in D. All 110 distinct scenes present in nontruncated recursive runtime tree; 28 C focused scene/count pairs match proposed full manifest; total unique 110/1453. Counts are labeled expected sections, not raw assertions or subtrials. No manual coverage included.
+- Proposed manifest blob `3b5adb3413b51dd9f4e025108b5b34fb80c185d1` remains immutable on approval; record approval in docs without editing the CSV. File name remains proposed for stable identity; approval status belongs to docs. No fresh D evidence until explicit approval and new local runs.
+
+## 2. Execution plan
+
+| Wave | Scenes | Expected sections | Cumulative scenes | Cumulative sections |
+|---|---:|---:|---:|---:|
+| 1 | 15 | 250 | 15 | 250 |
+| 2 | 15 | 270 | 30 | 520 |
+| 3 | 15 | 210 | 45 | 730 |
+| 4 | 15 | 168 | 60 | 898 |
+| 5 | 15 | 175 | 75 | 1073 |
+| 6 | 15 | 158 | 90 | 1231 |
+| 7 | 15 | 151 | 105 | 1382 |
+| 8 | 5 | 71 | 110 | 1453 |
+| Total | 110 | 1453 | 110 | 1453 |
+
+Run in manifest order, one F6 scene at a time in developer-local Godot 4.6.2 stable; verify local HEAD equals pinned runtime or a descendant whose runtime/tests are identical, and no local relevant modifications. Use manifest scene paths under res://tests/. Confirm every labeled section and associated subtrial and successful footer as applicable; stop on unexpected parser, runtime, assertion, missing section or hang. Report scene/order, checkpoint, observed error and evidence; no test edits, skips or reduced assertions to gain acceptance. Corrections require separately scoped approval and a new pinned runtime; prior evidence stays historical and final full fresh acceptance must be at one identical runtime. No implied approval for runtime changes.
+
+Record each wave separately in docs, validate manifest hash and runtime equivalence, check Main unchanged, advance only after developer-local confirmation of all scenes/sections of that wave. No assistant claim of engine execution. Distinct inventory remains 110/1453 throughout. Full D closure requires 110/110 fresh suites and 1453/1453 expected sections; after closure propose I2C scope for separate explicit approval (recovery/outage/resume, ordinary playable Main integration), not implementation. Main merge requires its own future approval.
+
+## 3. Approval gate
+
+Approve verification-only full fresh regression at `65abd02392d547035d97be7e2cb2c46067e7a358` using the proposed CSV blob above, eight waves, 110/1453. After approval, mark manifest approved by reference without content change and prepare Wave 1 F6 Copy navigator (15/250). No new runtime implementation or I2C.
