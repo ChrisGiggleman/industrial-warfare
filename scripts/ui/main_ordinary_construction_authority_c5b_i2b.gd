@@ -735,7 +735,7 @@ func _on_job_state_changed(state: int) -> void:
 			return
 		if state == ConstructionJob.State.PAUSED and _job._i2b2_b_revoking:
 			return
-		if state in [ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED, ConstructionJob.State.COMPLETE]:
+		if _i2b2_b_token != null or state in [ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED, ConstructionJob.State.COMPLETE]:
 			_a_fault(&"unexpected_builder_state")
 			return
 	if _permit_open:

@@ -462,7 +462,10 @@ func _checks() -> void:
 	site = await _working()
 	site.job.job_completed.emit()
 	assert(site.job.state == ConstructionJob.State.PAUSED and escrow.snapshot().fault == &"unexpected_completion" and escrow.snapshot().sealed_amount == 5 and _press_count() == 0)
-	_pass("P", "builder, controller, authority, site loss and unexpected completion signal")
+	site = await _working()
+	site.job.state_changed.emit(ConstructionJob.State.QUEUED)
+	assert(site.job.state == ConstructionJob.State.PAUSED and execution.snapshot().slot_count == 0 and escrow.snapshot().sealed_amount == 5)
+	_pass("P", "builder, controller, authority, site loss and unexpected lifecycle signals")
 	site = await _working()
 	for i: int in range(181):
 		if execution.phase == &"completion_pending":
