@@ -1657,6 +1657,12 @@ func _c2_press_count() -> int:
 	var count := 0
 	for node: Node in _scope().get_children():
 		if _live(node) and node.scene_file_path == C2_PRESS_SCENE:
+			# Only the exact I2C-B adapter's registered inert visual preview
+			# is not a physical building. Every other Press still counts.
+			if _i2c_b_mode and _i2c_b_context():
+				var interaction := _scope().get_node_or_null("WorldInteraction")
+				if _live(interaction) and (not _latched or _caller_valid(interaction)) and interaction.has_method("_i2c_b_is_press_preview") and bool(interaction.call("_i2c_b_is_press_preview", node)):
+					continue
 			count += 1
 	return count
 
