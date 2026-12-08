@@ -477,8 +477,8 @@ func _staged_rearm(owner: Node, token: RefCounted) -> bool:
 
 
 func _ready() -> void:
-	_i2b_c_scope_latched = _i2b_c_scope_latched or _i2b_c_scope()
-	_i2b2_b_role_latched = _i2b_c_scope_latched and get_parent().get_node_or_null("ConstructionDrone") == self and get_tree().current_scene.scene_file_path in ["res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn", "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn", "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn"]
+	_i2b_c_scope_latched = _i2b_c_scope_latched or _i2c_b_worker_scope(true) or _i2b_c_scope()
+	_i2b2_b_role_latched = _i2b_c_scope_latched and get_parent().get_node_or_null("ConstructionDrone") == self and (_i2c_b_worker_scope(true) or (is_instance_valid(get_tree().current_scene) and get_tree().current_scene.scene_file_path in ["res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn", "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn", "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn"]))
 	# A basic 3D placeholder, deliberately independent of future Blender art.
 	var body := MeshInstance3D.new()
 	body.name = "DroneBody"
@@ -1914,7 +1914,19 @@ var _i2b_c_token: RefCounted
 var _i2b_c_site: WeakRef
 var _i2b_c_job: ConstructionJob
 
+func _i2c_b_worker_scope(startup: bool = false) -> bool:
+	var root := get_parent()
+	if not _delivery_live(root) or root.scene_file_path != "res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn" or (root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self):
+		return false
+	var owner := root.get_node_or_null("OrdinaryConstructionAuthority")
+	if not is_instance_valid(owner):
+		return false
+	var script := owner.get_script() as Script
+	return script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and bool(owner.call("_i2c_b_authored", true) if startup else owner.call("_i2c_b_context"))
+
 func _i2b_c_scope() -> bool:
+	if _i2c_b_worker_scope():
+		return true
 	if not is_inside_tree() or is_queued_for_deletion() or not _delivery_live(get_parent()) or get_parent().scene_file_path != I2B_C_ROOT:
 		return false
 	var root := get_parent()

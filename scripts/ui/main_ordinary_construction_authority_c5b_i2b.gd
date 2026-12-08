@@ -155,7 +155,111 @@ var _guard_action: StringName = &""
 var _permit_open: bool = false
 var _authorized_unclaimed: bool = false
 
+# I2C-B: separately authored, startup-only player admission.
+@export var enable_interactive_construction: bool = false
+const I2C_B_WORLD := "res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn"
+const I2C_B_HOST := "res://tests/main_ordinary_construction_interactive_c5b_i2c_test.tscn"
+const I2C_B_HOST_SCRIPT := "res://tests/main_ordinary_construction_interactive_c5b_i2c_test.gd"
+const I2C_B_DRIVER_SCRIPT := "res://scripts/ui/main_ordinary_construction_driver_c5b_i2c.gd"
+const I2C_B_INTERACTION_SCRIPT := "res://scripts/ui/main_ordinary_construction_interaction_c5b_i2c.gd"
+var _i2c_b_mode: bool = false
+var _i2c_b_driver_ref: WeakRef
+var _i2c_b_dispatch_active: bool = false
+var _i2c_b_pending: Dictionary = {}
+var _i2c_b_last_frame: int = -1
+
+# Used only by the authored workers during their ready callbacks, before
+# the authority's own startup latch. Runtime actions require the latch.
+func _i2c_b_authored(startup: bool = false) -> bool:
+	var world := _scope()
+	if not enable_interactive_construction or not _live(world) or world.scene_file_path != I2C_B_WORLD or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
+		return false
+	var current := get_tree().current_scene
+	var parent := world.get_parent()
+	var direct := parent == get_tree().root and (current == world or (startup and current == null))
+	var host_script := parent.get_script() as Script if is_instance_valid(parent) else null
+	var hosted := is_instance_valid(parent) and parent.scene_file_path == I2C_B_HOST and host_script != null and host_script.resource_path == I2C_B_HOST_SCRIPT and parent.get_node_or_null("PlayableMainOrdinaryConstructionC5BI2C") == world and (current == parent or (startup and current == null))
+	if not direct and not hosted:
+		return false
+	var driver := world.get_node_or_null("InteractiveConstructionDriver")
+	var interaction := world.get_node_or_null("WorldInteraction")
+	if not is_instance_valid(driver) or not is_instance_valid(interaction):
+		return false
+	var ds := driver.get_script() as Script
+	var ins := interaction.get_script() as Script
+	if ds == null or ds.resource_path != I2C_B_DRIVER_SCRIPT or ins == null or ins.resource_path != I2C_B_INTERACTION_SCRIPT or not bool(driver.get("enable_interactive_driver")):
+		return false
+	if not enable_foundation or not enable_reservation_verification or not enable_physical_logistics_verification or not enable_physical_return_verification or not enable_escrow_verification or not enable_builder_execution_verification or not enable_construction_completion_verification or not enable_recovery_verification:
+		return false
+	var count := 0
+	for node: Node in world.find_children("*", "", true, false):
+		var script := node.get_script() as Script
+		if script != null and script.resource_path == I2C_B_DRIVER_SCRIPT:
+			count += 1
+	return count == 1
+
+func _i2c_b_driver() -> Node:
+	return _i2c_b_driver_ref.get_ref() as Node if _i2c_b_driver_ref != null else null
+
+func _i2c_b_context() -> bool:
+	if not _i2c_b_mode or not _i2c_b_authored() or not _live(_i2c_b_driver()):
+		return false
+	var driver := _i2c_b_driver()
+	return driver == _scope().get_node_or_null("InteractiveConstructionDriver") and bool(driver.get("_enabled_at_start")) and not driver.is_processing()
+
+func _i2c_b_action_caller(caller: Node) -> bool:
+	if _i2c_b_mode:
+		return _i2c_b_context() and _i2c_b_dispatch_active and caller == _i2c_b_driver()
+	return caller == get_tree().current_scene
+
+func _i2c_b_enter(family: StringName, site: ConstructionSite, caller: Node, action: StringName, delta: float) -> bool:
+	if not _i2c_b_mode:
+		return true
+	if not _i2c_b_action_caller(caller) or _i2c_b_pending.is_empty() or _i2c_b_pending.family != family or _i2c_b_pending.site != site or _i2c_b_pending.action != action or _i2c_b_pending.delta != delta or _i2c_b_pending.generation != _guard_token or _i2c_b_pending.frame != Engine.get_physics_frames():
+		return false
+	_i2c_b_pending.clear()
+	return true
+
+# Only the registered driver can consume its single frame-bound request.
+# Existing verification entrypoints cannot act in B without this envelope.
+func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: ConstructionSite, generation: RefCounted, action: StringName, delta: float) -> bool:
+	var frame := Engine.get_physics_frames()
+	if not _i2c_b_context() or not _latched or _quarantined or _exiting or driver != _i2c_b_driver() or _i2c_b_dispatch_active or frame == _i2c_b_last_frame or generation != _guard_token or (site != null and site != _original_site()):
+		return false
+	var allowed: Dictionary = {
+		&"queue": [&"queue"], &"early_cancel": [&"cancel"],
+		&"logistics": [&"launch", &"step", &"collect", &"begin_delivery", &"unload", &"home"],
+		&"escrow": [&"seal", &"allocate"],
+		&"builder": [&"dispatch", &"step", &"grant", &"work"],
+		&"completion": [&"terminal", &"confirm_exit", &"return_begin", &"return_step", &"retire"],
+		&"recovery": [&"pause", &"park_step", &"resume_begin", &"resume_step", &"repark", &"resume_grant", &"cancel_begin", &"cancel_retry", &"cancel_builder_step", &"cancel_to_stage", &"cancel_pickup", &"cancel_to_dock", &"cancel_deposit", &"cancel_to_home", &"cancel_finish", &"cancel_confirm", &"rearm"]}
+	if not allowed.has(family) or action not in allowed[family] or not bool(driver.call("_take_dispatch", self, token, family, site, generation, action, delta, frame)):
+		return false
+	_i2c_b_last_frame = frame
+	_i2c_b_dispatch_active = true
+	_i2c_b_pending = {"family": family, "site": site, "action": action, "delta": delta, "generation": generation, "frame": frame}
+	var ok := false
+	match family:
+		&"queue": ok = reserve_and_queue_c_for_verification(site, driver)
+		&"early_cancel":
+			if _i2c_b_enter(family, site, driver, action, delta):
+				ok = delta == 0.0 and _b_cancel(site, (_refs["interaction"] as WeakRef).get_ref() as Node)
+		&"logistics": ok = physical_action_for_verification(site, driver, action, delta)
+		&"escrow": ok = delta == 0.0 and escrow_action_for_verification(site, driver, action)
+		&"builder": ok = builder_action_for_verification(site, driver, action, delta)
+		&"completion": ok = completion_action_for_verification(site, driver, action, delta)
+		&"recovery":
+			var recovery := _i2c_recovery_controller()
+			ok = _live(recovery) and bool(recovery.call("request", self, driver, site, action, delta))
+	var consumed := _i2c_b_pending.is_empty()
+	_i2c_b_pending.clear()
+	_i2c_b_dispatch_active = false
+	return ok and consumed
+
 func _ready() -> void:
+	_i2c_b_mode = enable_interactive_construction
+	if _i2c_b_mode and _i2c_b_authored(true):
+		_i2c_b_driver_ref = weakref(_scope().get_node("InteractiveConstructionDriver"))
 	_b_mode = enable_reservation_verification
 	_c_mode = enable_physical_logistics_verification
 	_d_mode = enable_physical_return_verification
@@ -176,7 +280,7 @@ func _scope() -> Node3D:
 
 func _exact_scope() -> bool:
 	var world := _scope()
-	return _live(self) and _live(world) and world.scene_file_path == SCOPE and world.get_node_or_null("OrdinaryConstructionAuthority") == self and not is_processing() and not is_physics_processing()
+	return _live(self) and _live(world) and ((_i2c_b_context() if _i2c_b_mode else (not enable_interactive_construction and world.scene_file_path == SCOPE))) and world.get_node_or_null("OrdinaryConstructionAuthority") == self and not is_processing() and not is_physics_processing()
 
 func _initialize() -> void:
 	# Real physics registration is not simulated or replaced by a flag from
@@ -239,7 +343,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	for n: Node in [hub, network, allocator, logistics, builder, self, nodes.interaction, nodes.hud, nodes.destruction]:
 		if n.get_parent() != world:
 			return &"foreign_service"
-	if nodes.interaction.get_script() == null or nodes.interaction.get_script().resource_path != INTERACTION_PATH or nodes.hud.get_script() != BUILD_HUD or not nodes.camera is Camera3D or not nodes.destruction is WorldDestructionService or not nodes.ground is StaticBody3D:
+	if nodes.interaction.get_script() == null or nodes.interaction.get_script().resource_path != (I2C_B_INTERACTION_SCRIPT if _i2c_b_mode else INTERACTION_PATH) or nodes.hud.get_script() != BUILD_HUD or not nodes.camera is Camera3D or not nodes.destruction is WorldDestructionService or not nodes.ground is StaticBody3D:
 		return &"invalid_inherited_main"
 	if nodes.interaction.get("camera") != nodes.camera or nodes.interaction.get("build_hud") != nodes.hud or nodes.interaction.get("production_debug_hud") != world.get_node_or_null("ProductionDebugHUD"):
 		return &"invalid_inherited_bindings"
@@ -711,6 +815,8 @@ func authorize_unclaimed_for_verification(site: ConstructionSite, caller: Node) 
 	return not _quarantined
 
 func cancel_planned_site(site: ConstructionSite, caller: Node) -> bool:
+	if _i2c_b_mode:
+		return false
 	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_rearm_busy or _i2c_cancel_busy or _i2c_cancel_phase != &"idle"):
 		return false
 	if _c_mode and (_c_launched or _c_busy):
@@ -1088,11 +1194,13 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_recovery_verification == _i2c_mode and (not _i2c_mode or _i2b2_c_mode) and enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_interactive_construction == _i2c_b_mode and (not _i2c_b_mode or _i2c_b_context()) and enable_recovery_verification == _i2c_mode and (not _i2c_mode or _i2b2_c_mode) and enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
+	if _i2c_b_mode:
+		return _i2c_b_context()
 	var current := get_tree().current_scene
 	if not _live(current) or current.scene_file_path != (I2C_SCOPE if _i2c_mode else (C2_SCOPE if _i2b2_c_mode else (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE))))) or _scope().get_parent() != current:
 		return false
@@ -1112,7 +1220,7 @@ func _c_worker() -> PrototypeConstructionWorkerDrone:
 	return (_refs["logistics"] as WeakRef).get_ref() as PrototypeConstructionWorkerDrone if _refs.has("logistics") else null
 
 func _c_fixture_caller(caller: Node) -> bool:
-	return _c_context() and _live(caller) and caller == get_tree().current_scene
+	return _c_context() and _live(caller) and _i2c_b_action_caller(caller)
 
 func _c_custody_valid(site: ConstructionSite) -> bool:
 	if not _c_context() or not _c_launched or not _live(site) or site != _original_site() or _job == null or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or not (_i2b2_b_site_valid(site) if _i2b2_b_token != null else _site_pristine(site, _job, _plan_transform, ConstructionJob.State.QUEUED)) or not _b_bill_matches(site) or not _live(_c_controller()) or not _live(_c_stage()) or _b_dock_ref == null:
@@ -1120,6 +1228,8 @@ func _c_custody_valid(site: ConstructionSite) -> bool:
 	return _c_controller().valid_custody(self, _c_worker(), site, _job, _guard_token, _b_dock_ref.get_ref() as PrototypeDroneStorageDock, _c_stage(), _b_bill.item, _b_bill.amount, _b_helper())
 
 func reserve_and_queue_c_for_verification(site: ConstructionSite, caller: Node) -> bool:
+	if not _i2c_b_enter(&"queue", site, caller, &"queue", 0.0):
+		return false
 	if not _c_fixture_caller(caller) or _c_launched or _c_busy or not _refs.has("interaction"):
 		return false
 	return _reserve_and_queue(site, (_refs["interaction"] as WeakRef).get_ref() as Node)
@@ -1148,6 +1258,8 @@ func i2b_c_debit(controller: Node) -> bool:
 	return debited
 
 func physical_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _i2c_b_enter(&"logistics", site, caller, action, delta):
+		return false
 	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_rearm_busy or _i2c_cancel_busy or _i2c_cancel_phase != &"idle"):
 		return false
 	if _a_mode and (_a_busy or _a_token != null or action not in [&"launch", &"step", &"collect", &"begin_delivery", &"unload", &"home"]):
@@ -1320,6 +1432,8 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
+	if not _i2c_b_enter(&"escrow", site, caller, action, 0.0):
+		return false
 	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_rearm_busy or _i2c_cancel_busy or _i2c_cancel_phase != &"idle"):
 		return false
 	if _i2b2_c_mode and _c2_phase != &"idle":
@@ -1456,14 +1570,16 @@ func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	_a_fault(&"builder_dependency_exiting")
 
 func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _i2c_b_enter(&"builder", site, caller, action, delta):
+		return false
 	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_rearm_busy or _i2c_cancel_busy or _i2c_cancel_phase != &"idle"):
 		return false
-	if _i2c_mode and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and not _a_allocation_matches(site) and _i2c_power_integrity(site):
+	if _i2c_mode and _i2c_context() and _i2c_b_action_caller(caller) and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and not _a_allocation_matches(site) and _i2c_power_integrity(site):
 		# A genuine outage has a separate explicit recovery action. No work or implicit quarantine.
 		return false
 	if _i2b2_c_mode and _c2_phase != &"idle":
 		return false
-	if not _i2b2_b_mode or not _live(caller) or caller != get_tree().current_scene or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or site != _original_site():
+	if not _i2b2_b_mode or not _live(caller) or not _i2c_b_action_caller(caller) or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or site != _original_site():
 		return false
 	if not _i2b2_b_context() or not _live(site) or site.job != _job:
 		if _i2b2_b_token != null:
@@ -1861,11 +1977,13 @@ func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
 	return true
 
 func completion_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _i2c_b_enter(&"completion", site, caller, action, delta):
+		return false
 	if _i2c_mode and (_i2c_busy or _i2c_open or _i2c_rearm_busy or _i2c_cancel_busy or _i2c_cancel_phase != &"idle"):
 		return false
-	if _i2c_mode and action == &"terminal" and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and _i2c_power_integrity(site) and not _a_allocation_matches(site):
+	if _i2c_mode and action == &"terminal" and _i2c_context() and _i2c_b_action_caller(caller) and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and _i2c_power_integrity(site) and not _a_allocation_matches(site):
 		return false
-	if not _i2b2_c_mode or not _live(caller) or caller != get_tree().current_scene or caller.scene_file_path != (I2C_SCOPE if _i2c_mode else C2_SCOPE) or _c2_busy or _c2_permit != &"" or _quarantined or _exiting or _a_busy or _b_busy or _c_busy or _i2b2_b_action != &"" or _c2_phase == &"retired":
+	if not _i2b2_c_mode or not _live(caller) or not _i2c_b_action_caller(caller) or (not _i2c_b_mode and caller.scene_file_path != (I2C_SCOPE if _i2c_mode else C2_SCOPE)) or _c2_busy or _c2_permit != &"" or _quarantined or _exiting or _a_busy or _b_busy or _c_busy or _i2b2_b_action != &"" or _c2_phase == &"retired":
 		return false
 	if not _i2b2_c_context() or not _c_fixture_caller(caller):
 		if _i2b2_b_token != null:
@@ -1959,7 +2077,7 @@ func _i2c_recovery_controller() -> Node:
 	if not _live(n):
 		return null
 	var sc := n.get_script() as Script
-	if sc == null or sc.resource_path != "res://scripts/ui/main_construction_recovery_c5b_i2c.gd" or (_latched and (_i2c_controller_ref == null or _i2c_controller_ref.get_ref() != n)) or not bool(n.call("exact_context", self, get_tree().current_scene)):
+	if sc == null or sc.resource_path != "res://scripts/ui/main_construction_recovery_c5b_i2c.gd" or (_latched and (_i2c_controller_ref == null or _i2c_controller_ref.get_ref() != n)) or not bool(n.call("exact_context", self, _i2c_b_driver() if _i2c_b_mode else get_tree().current_scene)):
 		return null
 	return n
 
@@ -2002,7 +2120,9 @@ func _i2c_end_power_action() -> void:
 	_i2c_delta = 0.0
 
 func i2c_power_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
-	if not _i2c_context() or _i2c_rearm_busy or _i2c_cancel_phase != &"idle" or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or not _live(requester) or _i2c_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or _i2b2_b_action != &"" or _quarantined or not _live(site) or site != _original_site():
+	if not _i2c_b_enter(&"recovery", site, caller, action, delta):
+		return false
+	if not _i2c_context() or _i2c_rearm_busy or _i2c_cancel_phase != &"idle" or not _live(caller) or not _i2c_b_action_caller(caller) or requester != _i2c_recovery_controller() or not _live(requester) or _i2c_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or _i2b2_b_action != &"" or _quarantined or not _live(site) or site != _original_site():
 		return false
 	if not bool(requester.call("take_request", self, caller, site, action, delta)):
 		return false
@@ -2211,7 +2331,9 @@ func _i2c_cancel_live(site: ConstructionSite) -> bool:
 
 
 func i2c_cancel_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
-	if not _i2c_context() or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or _quarantined or _i2c_busy or _i2c_rearm_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _i2b2_b_action != &"" or _guard_action != &"" or _c2_phase != &"idle" or not bool(requester.call("take_request", self, caller, site, action, delta)):
+	if not _i2c_b_enter(&"recovery", site, caller, action, delta):
+		return false
+	if not _i2c_context() or not _live(caller) or not _i2c_b_action_caller(caller) or requester != _i2c_recovery_controller() or _quarantined or _i2c_busy or _i2c_rearm_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _i2b2_b_action != &"" or _guard_action != &"" or _c2_phase != &"idle" or not bool(requester.call("take_request", self, caller, site, action, delta)):
 		return false
 	var motion := action in [&"cancel_to_stage", &"cancel_to_dock", &"cancel_to_home", &"cancel_builder_step"]
 	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
@@ -2535,7 +2657,9 @@ func i2c_take_rearm(service: Node, generation: RefCounted, receipt: Dictionary, 
 	return true
 
 func i2c_rearm_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
-	if not _i2c_context() or _quarantined or _exiting or _i2c_rearm_busy or _i2c_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or requester != _i2c_recovery_controller() or caller != get_tree().current_scene or site != null or action != &"rearm" or delta != 0.0 or not bool(requester.call("take_request", self, caller, site, action, delta)):
+	if not _i2c_b_enter(&"recovery", site, caller, action, delta):
+		return false
+	if not _i2c_context() or _quarantined or _exiting or _i2c_rearm_busy or _i2c_busy or _i2c_cancel_busy or _a_busy or _b_busy or _c_busy or _c2_busy or requester != _i2c_recovery_controller() or not _i2c_b_action_caller(caller) or site != null or action != &"rearm" or delta != 0.0 or not bool(requester.call("take_request", self, caller, site, action, delta)):
 		return false
 	var frame := Engine.get_physics_frames()
 	if frame in [_i2c_cancel_last_frame, _i2b2_b_last_frame, _i2c_rearm_frame]:

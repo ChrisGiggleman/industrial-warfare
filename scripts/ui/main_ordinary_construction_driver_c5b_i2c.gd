@@ -1,0 +1,277 @@
+extends Node
+
+@export var enable_interactive_driver: bool = false
+const QUANTUM := 0.1
+var _enabled_at_start: bool = false
+var _owner: MainOrdinaryConstructionAuthorityC5BI2B
+var _intent: Dictionary = {}
+var _generator_intent: int = -1
+var _dispatch: Dictionary = {}
+var _busy: bool = false
+var _last_frame: int = -1
+var _credit: float = 0.0
+var _label: Label
+var _button: Button
+var last_result: StringName = &"initializing"
+var _tick_count: int = 0
+var _last_action: StringName = &""
+var _last_action_frame: int = -1
+
+func _ready() -> void:
+	_enabled_at_start = enable_interactive_driver
+	_owner = get_parent().get_node_or_null("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
+	_label = get_parent().get_node_or_null("ConstructionStatus/Panel/Margin/Rows/Status") as Label
+	_button = get_parent().get_node_or_null("ConstructionStatus/Panel/Margin/Rows/Generator") as Button
+	if is_instance_valid(_button):
+		_button.pressed.connect(_generator_pressed)
+	set_process(false)
+	set_physics_process(_enabled_at_start)
+
+func _live(n: Variant) -> bool:
+	return is_instance_valid(n) and n is Node and n.is_inside_tree() and not n.is_queued_for_deletion()
+
+func _context() -> bool:
+	return _enabled_at_start and enable_interactive_driver and _live(_owner) and _owner._i2c_b_driver() == self and _owner._i2c_b_context() and not is_processing()
+
+func request_intent(caller: Node, site: ConstructionSite, action: StringName) -> bool:
+	if not _context() or not _owner._latched or _owner._quarantined or caller != get_parent().get_node_or_null("WorldInteraction") or not _owner._caller_valid(caller) or not _live(site) or site != _owner._original_site() or action not in [&"authorize", &"cancel"]:
+		return false
+	if _owner._settling or _owner._c2_phase != &"idle" or _owner._i2c_cancel_phase != &"idle":
+		return false
+	if action == &"authorize" and (_owner._authorized_unclaimed or not _intent.is_empty() or _owner._job.state != ConstructionJob.State.PLANNED):
+		return false
+	if action == &"cancel" and not _intent.is_empty() and _intent.action == &"cancel":
+		return false
+	_intent = {"site": weakref(site), "id": site.get_instance_id(), "generation": _owner._guard_token, "action": action}
+	last_result = &"intent_queued"
+	return true
+
+func request_generator(caller: Node, enabled: bool) -> bool:
+	if not _context() or not _owner._latched or _owner._quarantined or caller != _button or not _live(_button):
+		return false
+	_generator_intent = 1 if enabled else 0
+	return true
+
+func _generator_pressed() -> void:
+	if _context() and _live(_owner._c2_hub()):
+		request_generator(_button, not _owner._c2_hub().generator_enabled)
+
+func _take_dispatch(owner: Node, token: RefCounted, family: StringName, site: ConstructionSite, generation: RefCounted, action: StringName, delta: float, frame: int) -> bool:
+	if not _busy or not _context() or owner != _owner or _dispatch.is_empty() or _dispatch.token != token or _dispatch.family != family or _dispatch.site != site or _dispatch.generation != generation or _dispatch.action != action or _dispatch.delta != delta or _dispatch.frame != frame or frame != Engine.get_physics_frames():
+		return false
+	_dispatch.clear()
+	return true
+
+func _send(family: StringName, site: ConstructionSite, action: StringName, delta: float = 0.0) -> bool:
+	if not _busy or not _context() or not _dispatch.is_empty():
+		return false
+	var frame := Engine.get_physics_frames()
+	var token := RefCounted.new()
+	var generation := _owner._guard_token
+	_dispatch = {"token": token, "family": family, "site": site, "generation": generation, "action": action, "delta": delta, "frame": frame}
+	var ok := _owner.i2c_b_dispatch(self, token, family, site, generation, action, delta)
+	var taken := _dispatch.is_empty()
+	_dispatch.clear()
+	if ok and taken:
+		_tick_count += 1
+		_last_action = action
+		_last_action_frame = frame
+		last_result = action
+	else:
+		last_result = &"action_wait_or_denied"
+	return ok and taken
+
+func _physics_process(delta: float) -> void:
+	if _busy:
+		return
+	if not _context():
+		last_result = &"scope_unavailable"
+		_credit = 0.0
+		_refresh_hud()
+		return
+	if not _owner._latched or _owner._quarantined:
+		last_result = &"quarantined" if _owner._quarantined else &"initializing"
+		_credit = 0.0
+		_refresh_hud()
+		return
+	var frame := Engine.get_physics_frames()
+	if frame == _last_frame or not is_finite(delta) or delta <= 0.0:
+		return
+	_last_frame = frame
+	_busy = true
+	# The only time accumulation is this bounded driver quantum. No debt
+	# is banked while idle and excess elapsed time is discarded.
+	_credit = minf(QUANTUM, _credit + minf(delta, QUANTUM))
+	if _generator_intent >= 0:
+		var hub := _owner._c2_hub()
+		var requested := _generator_intent == 1
+		_generator_intent = -1
+		if _live(hub) and hub.get_health().is_intact() and hub.service_enabled:
+			last_result = &"generator_switched" if hub.set_generator_enabled(requested) else &"generator_denied"
+		_credit = 0.0
+	elif _credit + 0.000001 >= QUANTUM:
+		_credit = 0.0
+		_advance()
+	_busy = false
+	_refresh_hud()
+
+func _advance() -> void:
+	var a := _owner
+	var site := a._original_site()
+	var hub := a._c2_hub()
+	var helper := a._b_helper()
+	if not _live(hub) or not _live(helper) or not _live(a._c_worker()) or not _live(a._c2_worker()) or not _live(a._c_controller()) or not _live(a._i2b2_b_controller()) or not _live(a._a_escrow()) or not _live(a._c_stage()) or not _live(a._a_allocator()) or not a._i2c_history_valid() or not helper.valid_ledger() or not hub.get_health().is_intact() or not hub.service_enabled:
+		a._quarantined = true
+		last_result = &"dependency_or_custody_fault"
+		return
+	var powered := hub.generator_enabled
+	var bp: StringName = a._i2b2_b_controller().phase
+	var cp: StringName = a._i2c_cancel_phase
+	var terminal: StringName = a._c2_phase
+	# Consume user intent before any ordinary advance or final tick.
+	if not _intent.is_empty():
+		var requested := _intent
+		if not _live(site) or requested.site.get_ref() != site or requested.id != site.get_instance_id() or requested.generation != a._guard_token:
+			_intent.clear()
+			last_result = &"stale_intent"
+			return
+		if requested.action == &"cancel":
+			if not powered and a._i2b2_b_token == null:
+				last_result = &"cancel_waiting_for_power"
+				return
+			_intent = {}
+			if a._c_launched:
+				_send(&"recovery", site, &"cancel_begin")
+			else:
+				_send(&"early_cancel", site, &"cancel")
+			return
+		if not powered:
+			last_result = &"waiting_for_power"
+			return
+		if not a._b_geometry_ready:
+			return
+		_intent = {}
+		_send(&"queue", site, &"queue")
+		if not a._authorized_unclaimed:
+			last_result = a.b_last_result
+		return
+	if cp != &"idle":
+		if cp == &"retired":
+			if powered:
+				_send(&"recovery", null, &"rearm")
+			return
+		if cp == &"site_exited":
+			_send(&"recovery", null, &"cancel_confirm")
+			return
+		if cp == &"site_pending" or not _live(site):
+			return
+		if bp == &"i2c_park_return":
+			_send(&"recovery", site, &"cancel_builder_step", QUANTUM)
+			return
+		match cp:
+			&"capacity_wait":
+				var dock := a._b_dock_ref.get_ref() as PrototypeDroneStorageDock
+				if _live(dock) and dock.available and helper.stock().get_available_space() >= 5:
+					_send(&"recovery", site, &"cancel_retry")
+				else:
+					last_result = &"waiting_for_return_destination"
+			&"to_stage": _send(&"recovery", site, &"cancel_to_stage", QUANTUM)
+			&"at_stage": _send(&"recovery", site, &"cancel_pickup")
+			&"loaded", &"to_dock": _send(&"recovery", site, &"cancel_to_dock", QUANTUM)
+			&"at_dock": _send(&"recovery", site, &"cancel_deposit")
+			&"returned", &"to_home": _send(&"recovery", site, &"cancel_to_home", QUANTUM)
+			&"home": _send(&"recovery", site, &"cancel_finish")
+		return
+	if terminal != &"idle":
+		if not powered:
+			last_result = &"retirement_waiting_for_power"
+			return
+		match terminal:
+			&"site_exited": _send(&"completion", null, &"confirm_exit")
+			&"return_ready": _send(&"completion", null, &"return_begin")
+			&"returning": _send(&"completion", null, &"return_step", QUANTUM)
+			&"home": _send(&"completion", null, &"retire")
+			&"retired": _send(&"recovery", null, &"rearm")
+		return
+	if not _live(site) or a._settling or not a._authorized_unclaimed:
+		return
+	if a._i2c_open:
+		match bp:
+			&"i2c_park_return": _send(&"recovery", site, &"park_step", QUANTUM)
+			&"i2c_parked":
+				if powered and a._a_allocation_matches(site):
+					_send(&"recovery", site, &"resume_begin")
+				else:
+					last_result = &"paused_waiting_for_power"
+			&"i2c_resume_outbound", &"i2c_resume_arrived":
+				if not powered:
+					_send(&"recovery", site, &"repark")
+				elif bp == &"i2c_resume_outbound":
+					_send(&"recovery", site, &"resume_step", QUANTUM)
+				else:
+					_send(&"recovery", site, &"resume_grant")
+		return
+	if not powered:
+		if a._job.state == ConstructionJob.State.CONSTRUCTING and bp in [&"working", &"completion_pending"]:
+			_send(&"recovery", site, &"pause")
+		else:
+			last_result = &"waiting_for_power"
+		return
+	if not a._c_launched:
+		_send(&"logistics", site, &"launch")
+		return
+	if a._a_token == null:
+		match a._c_controller().phase:
+			&"pickup_outbound", &"delivery_outbound", &"return_home": _send(&"logistics", site, &"step", QUANTUM)
+			&"at_pickup": _send(&"logistics", site, &"collect")
+			&"cargo_held": _send(&"logistics", site, &"begin_delivery")
+			&"at_delivery": _send(&"logistics", site, &"unload")
+			&"staged_hold": _send(&"logistics", site, &"home")
+			&"parked": _send(&"escrow", site, &"seal")
+		return
+	if a._a_allocation_order < 0:
+		_send(&"escrow", site, &"allocate")
+		return
+	if not a._a_allocation_matches(site):
+		last_result = &"waiting_for_finite_allocation"
+		return
+	if a._i2b2_b_token == null:
+		_send(&"builder", site, &"dispatch")
+		return
+	match bp:
+		&"outbound": _send(&"builder", site, &"step", QUANTUM)
+		&"arrived": _send(&"builder", site, &"grant")
+		&"working": _send(&"builder", site, &"work", QUANTUM)
+		&"completion_pending": _send(&"completion", site, &"terminal", QUANTUM)
+
+func status_snapshot() -> Dictionary:
+	var result := {"ready": false, "reason": last_result, "ticks": _tick_count, "last_action": _last_action, "last_frame": _last_action_frame}
+	if not _live(_owner) or not _owner._latched:
+		return result
+	var a := _owner
+	var stock := a._c2_stock()
+	var hub := a._c2_hub()
+	var worker := a._c_worker()
+	var builder := a._c2_worker()
+	var stage := a._c_stage()
+	var escrow := a._a_escrow()
+	var allocator := a._a_allocator()
+	var site := a._original_site()
+	var history := a.i2c_history_snapshot()
+	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
+	var active_committed: int = int(es.get("committed_amount", 0))
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)})
+	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
+	return result
+
+func _refresh_hud() -> void:
+	if not _live(_label):
+		return
+	var s := status_snapshot()
+	if not s.has("stock"):
+		_label.text = "Interactive Press construction\n" + str(s.reason)
+		return
+	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
+	if _live(_button):
+		_button.text = "Turn generator OFF" if s.generator else "Turn generator ON"
+		_button.disabled = not s.ready
