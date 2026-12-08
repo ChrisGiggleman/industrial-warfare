@@ -203,6 +203,14 @@ func _advance() -> void:
 		if not a._settling and powered and not a._foundation_snapshot(site).ready:
 			a._quarantined = true
 			last_result = &"idle_integrity_fault"
+		elif a._settling:
+			last_result = &"waiting_for_site_exit"
+		elif not powered:
+			last_result = &"waiting_for_power"
+		elif not _live(site):
+			last_result = &"ready_for_planning"
+		elif last_result != &"insufficient_stock":
+			last_result = &"planned_waiting_authorization"
 		return
 	if a._i2c_open:
 		match bp:
@@ -269,7 +277,7 @@ func status_snapshot() -> Dictionary:
 	var history := a.i2c_history_snapshot()
 	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
 	var active_committed: int = int(es.get("committed_amount", 0))
-	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
 	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
 	return result
 
@@ -280,7 +288,7 @@ func _refresh_hud() -> void:
 	if not s.has("stock"):
 		_label.text = "Interactive Press construction\n" + str(s.reason)
 		return
-	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
+	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
 	var logistics_label := get_parent().get_node_or_null("LogisticsDrone/RoleLabel") as Label3D
 	var builder_label := get_parent().get_node_or_null("ConstructionDrone/RoleLabel") as Label3D
 	if _live(logistics_label):
