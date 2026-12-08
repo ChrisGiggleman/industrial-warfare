@@ -48,6 +48,13 @@ func _setup() -> void:
 		world.queue_free()
 		await _frames(3)
 	world = WORLD.instantiate() as Node3D
+	# Positive lifecycle trials require a stable completed-building history.
+	# Keep the real inherited enemy, health and destruction services; isolate
+	# unrelated autonomous attacks only in this automated test host. O below
+	# restores its ordinary processing and checks genuine destructive loss.
+	var enemy := world.get_node("PrototypeMovingZombie") as Node3D
+	assert(is_instance_valid(enemy))
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(world)
 	authority = world.get_node("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
 	adapter = world.get_node("WorldInteraction") as MainOrdinaryConstructionInteractionC5BI2B
@@ -247,6 +254,23 @@ func _run() -> void:
 	var snapshot: Dictionary = driver.call("status_snapshot")
 	assert(snapshot.ready and snapshot.stock == 0 and snapshot.committed == 15 and snapshot.accounted == 15 and snapshot.presses == 3 and snapshot.grant == 0)
 	assert(not authority.is_physics_processing() and not authority._c_worker().is_physics_processing() and not authority._c2_worker().is_physics_processing())
+	# Real inherited hostile AI must still destroy structures and trigger the
+	# original history quarantine, without treating a completed bill as refundable.
+	var enemy := world.get_node("PrototypeMovingZombie") as Node3D
+	var melee := enemy.get_node("MeleeComponent") as ZombieMeleeComponent
+	var destruction := world.get_node("WorldDestructionService") as WorldDestructionService
+	assert(enemy.process_mode == Node.PROCESS_MODE_DISABLED and melee.attacks_landed == 0)
+	assert(destruction.destroy_on_zero_hp and authority.i2c_history_snapshot().valid)
+	var ticks_before: int = int(driver.call("status_snapshot").ticks)
+	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+	assert(await _wait(func() -> bool: return authority._quarantined, "real inherited zombie destroys retired Press"))
+	assert(melee.attacks_landed > 0 and destruction.successful_destructions > 0)
+	assert(authority._c2_press_count() < 3 and not authority.i2c_history_snapshot().valid)
+	assert(stock.get_total_amount() == 0 and authority.i2c_history_snapshot().committed == 15 and _conserved())
+	await _frames(6)
+	assert(int(driver.call("status_snapshot").ticks) == ticks_before)
+	print("O combat subtrial: real inherited destruction, history quarantine and no construction refund PASS")
+	await _setup()
 	# A competing driver invalidates the exact composition without advancing.
 	var duplicate := Node.new()
 	duplicate.set_script(driver.get_script())
@@ -259,7 +283,7 @@ func _run() -> void:
 	dock.queue_free()
 	await _frames(15)
 	assert(authority._quarantined and stock.get_total_amount() == 15 and authority._c2_press_count() == 0)
-	_pass("O", "Foreign intents, direct routes, competing driver and lost dependency")
+	_pass("O", "Foreign intents, direct routes, real combat destruction, competing driver and lost dependency")
 	assert(snapshot.accounted == 15 and snapshot.presses == 3 and snapshot.elapsed == 0.0)
 	_pass("P", "Authoritative telemetry, conservation and single driver")
 	assert(passed == 16)
