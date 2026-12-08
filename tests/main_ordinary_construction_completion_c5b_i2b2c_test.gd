@@ -428,15 +428,17 @@ func _checks() -> void:
 	_pass("E", "preterminal geometry, worker, blackout, source, stage, allocation and slot faults")
 
 	site = await _cap_site()
-	var original_scene := PRESS.building_scene
+	var definition: BuildingDefinition = site.target_definition
+	assert(definition == PRESS)
+	var original_scene: PackedScene = definition.building_scene
 	var wrong_scene := PackedScene.new()
 	var wrong_root := Node.new()
 	assert(wrong_scene.pack(wrong_root) == OK)
 	wrong_root.free()
-	PRESS.building_scene = wrong_scene
+	definition.building_scene = wrong_scene
 	await _frames(1)
 	var candidate_result := _terminal(site)
-	PRESS.building_scene = original_scene
+	definition.building_scene = original_scene
 	assert(not candidate_result)
 	_assert_preterminal_failure(site)
 	assert(not is_instance_valid(site._i2b2_c_candidate) and not site._collision.disabled)
@@ -447,8 +449,8 @@ func _checks() -> void:
 	gen = authority._guard_token
 	slot = execution.slot_token()
 	var sealed: Dictionary = escrow.snapshot().sealed
-	var old_site_ref := weakref(site)
-	var old_body_ref := weakref(site.get_node("ReservedFootprint"))
+	var old_site_ref: WeakRef = weakref(site)
+	var old_body_ref: WeakRef = weakref(site.get_node("ReservedFootprint"))
 	var events: Array[String] = []
 	var reentry := [false, false]
 	job._lifecycle.progress_changed.connect(func(p: float) -> void:
