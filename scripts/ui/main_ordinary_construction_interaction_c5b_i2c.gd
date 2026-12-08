@@ -25,6 +25,43 @@ func _i2_scope() -> bool:
 	var owner := root.get_node_or_null("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
 	return script != null and script.resource_path == DRIVER_PATH and is_instance_valid(owner) and (owner._i2c_b_authored(true) if _interactive_startup else owner._i2c_b_context())
 
+
+# Record only the actual instance produced by the inherited placement tool.
+# The Press PackedScene itself carries player_built, so neither that group
+# nor construction_preview alone can distinguish a ghost from a real Press.
+var _i2c_b_preview_ref: WeakRef
+
+func _create_placement_ghost(scene_override: PackedScene = null) -> void:
+	_i2c_b_preview_ref = null
+	super._create_placement_ghost(scene_override)
+	if _i2_scope() and is_instance_valid(placement_ghost) and placement_ghost.scene_file_path == I2_PRESS.building_scene.resource_path:
+		_i2c_b_preview_ref = weakref(placement_ghost)
+
+func _destroy_placement_ghost() -> void:
+	_i2c_b_preview_ref = null
+	super._destroy_placement_ghost()
+
+# Read-only, exact-instance classification. Never admit a different Press,
+# even if it copies the preview group, disabled mode and collision flags.
+func _i2c_b_is_press_preview(candidate: Node) -> bool:
+	if not _i2_scope() or not placement_mode_active or demolition_mode_active or _get_selected_building_definition() != I2_PRESS or _i2c_b_preview_ref == null:
+		return false
+	var world := get_parent()
+	if not is_instance_valid(candidate) or candidate != placement_ghost or _i2c_b_preview_ref.get_ref() != candidate or candidate.get_parent() != world or get_tree().current_scene != world or not candidate.is_inside_tree() or candidate.is_queued_for_deletion():
+		return false
+	if candidate.scene_file_path != I2_PRESS.building_scene.resource_path or not candidate.is_in_group("construction_preview") or candidate.process_mode != Node.PROCESS_MODE_DISABLED or candidate.can_process():
+		return false
+	var runtime := candidate.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	var body_shape := candidate.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	if not is_instance_valid(runtime) or runtime.building_definition != null or not is_instance_valid(body_shape) or body_shape.shape == null or not placement_ghost_collisions.has(body_shape):
+		return false
+	for child: Node in candidate.find_children("*", "", true, false):
+		if child.can_process():
+			return false
+		if child is CollisionShape3D and (not child.disabled or (child.get_parent() is PhysicsBody3D and not placement_ghost_collisions.has(child))):
+			return false
+	return true
+
 func _interactive_driver() -> Node:
 	return get_parent().get_node_or_null("InteractiveConstructionDriver") if _i2_scope() else null
 
