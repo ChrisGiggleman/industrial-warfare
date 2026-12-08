@@ -69,6 +69,7 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 	_i2b_guard_owner = weakref(owner)
 	_i2b_guard_token = token
 	_i2b_guard_latched = true
+	_i2c_guard_latched = owner.has_method("_i2c_context") and bool(owner.call("_i2c_context"))
 	# The A authority must explicitly prove its startup-latched fixture context.
 	# Until that authority is installed, all existing I2B1 jobs remain unchanged.
 	_i2b_a_guard_latched = owner.has_method("_a_context") and bool(owner.call("_a_context"))
@@ -444,3 +445,41 @@ func i2b2_c_release_original(owner: Node, generation: RefCounted, slot: RefCount
 	_workers_available = false
 	_i2b2_c_released = true
 	return true
+
+
+# I2C expected outage pause keeps the permanent B/C clock latch intact.
+# No regrant after permanent invalidation; a fresh slot is required.
+var _i2c_guard_latched: bool = false
+var _i2c_paused: bool = false
+var _i2c_state_emitting: bool = false
+
+func i2c_pause_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
+	if not _i2c_guard_latched or not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2c_paused or _i2b2_b_clock_permit != &"" or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.CONSTRUCTING or slot == null or slot != _i2b2_b_slot or _lifecycle.state != ConstructionLifecycle.State.CONSTRUCTING or not i2b_guard_matches(owner, generation):
+		return false
+	if not bool(owner.call("i2c_take_job_permit", self, generation, slot, &"pause")):
+		return false
+	_i2b2_b_clock_permit = &""
+	_i2b2_b_slot = null
+	_power_available = false
+	_materials_available = false
+	_workers_available = false
+	_i2c_paused = true
+	_i2c_state_emitting = true
+	_set_state(State.PAUSED)
+	_i2c_state_emitting = false
+	return state == State.PAUSED and not _i2b2_b_invalidated
+
+func i2c_resume_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
+	if not _i2c_guard_latched or not _i2c_paused or _i2b2_b_invalidated or _i2b2_b_clock_permit != &"" or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.PAUSED or slot == null or _i2b2_b_slot != null or not _i2b2_b_ever_granted or _lifecycle.state != ConstructionLifecycle.State.CONSTRUCTING or not i2b_guard_matches(owner, generation):
+		return false
+	if not bool(owner.call("i2c_take_job_permit", self, generation, slot, &"resume_grant")):
+		return false
+	_i2b2_b_slot = slot
+	_power_available = true
+	_materials_available = true
+	_workers_available = true
+	_i2c_paused = false
+	_i2c_state_emitting = true
+	_set_state(State.CONSTRUCTING)
+	_i2c_state_emitting = false
+	return state == State.CONSTRUCTING and not _i2b2_b_invalidated

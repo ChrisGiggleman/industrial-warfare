@@ -478,7 +478,7 @@ func _staged_rearm(owner: Node, token: RefCounted) -> bool:
 
 func _ready() -> void:
 	_i2b_c_scope_latched = _i2b_c_scope_latched or _i2b_c_scope()
-	_i2b2_b_role_latched = _i2b_c_scope_latched and get_parent().get_node_or_null("ConstructionDrone") == self and get_tree().current_scene.scene_file_path in ["res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn", "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn"]
+	_i2b2_b_role_latched = _i2b_c_scope_latched and get_parent().get_node_or_null("ConstructionDrone") == self and get_tree().current_scene.scene_file_path in ["res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn", "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn", "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn"]
 	# A basic 3D placeholder, deliberately independent of future Blender art.
 	var body := MeshInstance3D.new()
 	body.name = "DroneBody"
@@ -1928,7 +1928,8 @@ func _i2b_c_scope() -> bool:
 		"res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn": "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd",
 		"res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn": "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd",
 		"res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn": "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd",
-		"res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn": "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.gd"
+		"res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn": "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.gd",
+		"res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn": "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.gd"
 	}
 	var fixture_script := fixture.get_script() as Script
 	if not fixtures.has(fixture.scene_file_path) or fixture_script == null or fixture_script.resource_path != fixtures[fixture.scene_file_path]:
@@ -1937,10 +1938,11 @@ func _i2b_c_scope() -> bool:
 	if not _delivery_live(authority):
 		return false
 	var authority_script := authority.get_script() as Script
-	var completion_scope := fixture.scene_file_path == "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn"
+	var recovery_scope := fixture.scene_file_path == "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn"
+	var completion_scope := recovery_scope or fixture.scene_file_path == "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn"
 	var b_scope := completion_scope or fixture.scene_file_path == "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn"
 	var a_scope := b_scope or fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn"
-	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE) and authority.get("enable_escrow_verification") == a_scope and authority.get("enable_builder_execution_verification") == b_scope and authority.get("enable_construction_completion_verification") == completion_scope
+	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE) and authority.get("enable_escrow_verification") == a_scope and authority.get("enable_builder_execution_verification") == b_scope and authority.get("enable_construction_completion_verification") == completion_scope and authority.get("enable_recovery_verification") == recovery_scope
 
 func _i2b_c_legacy_blocked() -> bool:
 	return _i2b_c_scope_latched or _i2b_c_logistics_latched or _i2b_c_scope()
@@ -2141,3 +2143,36 @@ func i2b2_c_return_step(owner: Node, token: RefCounted, receipt: Dictionary, del
 
 func i2b2_c_home_proof(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
 	return not _i2b2_c_return_receipt.is_empty() and i2b2_c_completion_matches(owner, token, receipt) and _state == FlightState.DOCKED and global_position.distance_to(_i2b2_c_original_home) <= 0.00001 and not grants_worker_readiness()
+
+
+# Same original B mission, no completion receipt or legacy flight fallback.
+func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
+	if _i2b2_b_site == null or not i2b2_b_matches(owner, token, _i2b2_b_site.get_ref() as ConstructionSite, _i2b2_b_job, _i2b2_b_generation) or not _i2b2_b_job._i2c_guard_latched or not _i2b2_b_job._i2c_paused or _i2b2_b_job._i2b2_b_invalidated or not global_position.is_finite():
+		return false
+	var motion := action in [&"park_step", &"resume_step"]
+	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
+		return false
+	match action:
+		&"pause":
+			if _state != FlightState.AT_SITE or target != _i2b2_c_original_home: return false
+		&"repark":
+			if _state not in [FlightState.OUTBOUND, FlightState.AT_SITE] or target != _i2b2_c_original_home: return false
+		&"park_step":
+			if _state != FlightState.RETURNING or target != _i2b2_c_original_home: return false
+		&"resume_begin":
+			if _state != FlightState.DOCKED or global_position.distance_to(_i2b2_c_original_home) > 0.00001 or target != _i2b2_b_target: return false
+		&"resume_step":
+			if _state != FlightState.OUTBOUND or target != _i2b2_b_target: return false
+		_: return false
+	if not bool(owner.call("i2c_take_drone_permit", self, token, action, target, delta)):
+		return false
+	match action:
+		&"pause", &"repark":
+			_state = FlightState.RETURNING
+		&"resume_begin":
+			_state = FlightState.OUTBOUND
+		&"park_step", &"resume_step":
+			global_position = global_position.move_toward(target, 2.0 * delta)
+			if global_position.distance_to(target) <= 0.00001:
+				_state = FlightState.DOCKED if action == &"park_step" else FlightState.AT_SITE
+	return true

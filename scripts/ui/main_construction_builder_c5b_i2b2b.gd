@@ -111,10 +111,18 @@ func i2b2_b_take_drone_permit(worker: Node, token: RefCounted, action: StringNam
 	return true
 
 func matches_original(owner: Node, token: RefCounted, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted) -> bool:
-	if not exact_context() or _busy or phase not in [&"outbound", &"arrived", &"working", &"completion_pending"] or _owner == null or _owner.get_ref() != owner or token == null or token != _token or _worker == null or _worker.get_ref() != worker or _site == null or _site.get_ref() != site or not _live(worker) or not _live(site) or site.job != job or job != _job or generation != _generation or _assignment.is_empty() or not _assignment.is_read_only():
+	if not exact_context() or _busy or phase not in [&"outbound", &"arrived", &"working", &"completion_pending", &"i2c_park_return", &"i2c_parked", &"i2c_resume_outbound", &"i2c_resume_arrived"] or _owner == null or _owner.get_ref() != owner or token == null or token != _token or _worker == null or _worker.get_ref() != worker or _site == null or _site.get_ref() != site or not _live(worker) or not _live(site) or site.job != job or job != _job or generation != _generation or _assignment.is_empty() or not _assignment.is_read_only():
 		return false
 	if not worker.i2b2_b_matches(self, token, site, job, generation) or not worker.global_transform.is_equal_approx(_expected) or not _target.is_equal_approx(site.global_position + Vector3.UP * 2.0):
 		return false
+	if phase in [&"i2c_park_return", &"i2c_parked", &"i2c_resume_outbound", &"i2c_resume_arrived"]:
+		if not bool(owner.call("_i2c_context")) or _slot != null:
+			return false
+		match phase:
+			&"i2c_park_return": return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING
+			&"i2c_parked": return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.DOCKED and worker.global_position.distance_to(_home) <= 0.00001
+			&"i2c_resume_outbound": return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.OUTBOUND
+			&"i2c_resume_arrived": return arrival_proof()
 	if phase == &"outbound":
 		return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.OUTBOUND and _slot == null and _arrival.is_empty()
 	return arrival_proof() and ((_slot == null) if phase == &"arrived" else (_slot != null))
@@ -246,3 +254,61 @@ func i2b2_c_retire(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
 		return false
 	phase = &"retired"
 	return true
+
+
+# I2C parking/resume uses the same mission and a new slot, not the C success
+# receipt and not the B quarantine path.
+func i2c_take_drone_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
+	var owner := _owner.get_ref() as Node if _owner != null else null
+	if not exact_context() or not _live(owner) or not bool(owner.call("_i2c_context")) or not _busy or _drone_permit != action or token == null or token != _token or _worker == null or _worker.get_ref() != worker or delta != _delta:
+		return false
+	var expected_target := _home if action in [&"pause", &"repark", &"park_step"] else _target
+	if target != expected_target:
+		return false
+	_drone_permit = &""
+	return true
+
+func i2c_power_action(owner: Node, token: RefCounted, action: StringName, delta: float) -> bool:
+	var worker := _worker.get_ref() as PrototypeConstructionWorkerDrone if _worker != null else null
+	var site := _site.get_ref() as ConstructionSite if _site != null else null
+	if not _live(owner) or not bool(owner.call("_i2c_context")) or not matches_original(owner, token, worker, site, _job, _generation):
+		return false
+	if not bool(owner.call("i2c_take_builder_permit", self, token, action, delta)):
+		return false
+	_busy = true
+	var ok := false
+	if action == &"resume_grant":
+		if phase == &"i2c_resume_arrived" and _slot == null and arrival_proof():
+			_slot = RefCounted.new()
+			phase = &"completion_pending" if _job._lifecycle.elapsed_seconds >= 17.9 else &"working"
+			ok = true
+	else:
+		var target := _home if action in [&"pause", &"repark", &"park_step"] else _target
+		var predicted := _expected.origin
+		if action in [&"park_step", &"resume_step"]:
+			predicted = predicted.move_toward(target, 2.0 * delta)
+		_drone_permit = action
+		_delta = delta
+		ok = worker.i2c_builder_motion(self, token, action, target, delta) and _drone_permit == &""
+		_expected.origin = predicted
+		ok = ok and worker.global_transform.is_equal_approx(_expected)
+		if ok:
+			match action:
+				&"pause", &"repark":
+					_slot = null
+					_arrival = {}
+					phase = &"i2c_park_return"
+				&"park_step":
+					if worker.global_position.distance_to(_home) <= 0.00001:
+						phase = &"i2c_parked"
+				&"resume_begin":
+					phase = &"i2c_resume_outbound"
+				&"resume_step":
+					if worker.i2b2_b_at_target(self, token):
+						phase = &"i2c_resume_arrived"
+						_arrival = {"assignment": _assignment, "position": worker.global_position, "frame": Engine.get_physics_frames()}
+						_arrival.make_read_only()
+	_drone_permit = &""
+	_delta = 0.0
+	_busy = false
+	return ok

@@ -21,6 +21,11 @@ const B2B_SCOPE := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_tes
 const B2B_SCRIPT := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd"
 var _i2b2_b_mode: bool = false
 @export var enable_construction_completion_verification: bool = false
+@export var enable_recovery_verification: bool = false
+const I2C_SCOPE := "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.tscn"
+const I2C_SCRIPT := "res://tests/main_ordinary_construction_recovery_c5b_i2c_test.gd"
+var _i2c_mode: bool = false
+var _i2c_controller_ref: WeakRef
 const C2_SCOPE := "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.tscn"
 const C2_SCRIPT := "res://tests/main_ordinary_construction_completion_c5b_i2b2c_test.gd"
 const C2_PRESS_SCENE := "res://scenes/buildings/prototype_ammunition_press.tscn"
@@ -157,6 +162,7 @@ func _ready() -> void:
 	_a_mode = enable_escrow_verification
 	_i2b2_b_mode = enable_builder_execution_verification
 	_i2b2_c_mode = enable_construction_completion_verification
+	_i2c_mode = enable_recovery_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -250,10 +256,13 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var c_stage_count: int = 0
 	var a_escrow_count: int = 0
 	var builder_count: int = 0
+	var recovery_count: int = 0
 	for candidate: Node in world.find_children("*", "", true, false):
 		if not _live(candidate):
 			continue
 		var script: Script = candidate.get_script() as Script
+		if script != null and script.resource_path == "res://scripts/ui/main_construction_recovery_c5b_i2c.gd":
+			recovery_count += 1
 		if script != null and script.resource_path in COMPETING_SCRIPTS:
 			return &"competing_authority"
 		if candidate is MainConstructionLogisticsC5BI2B:
@@ -285,6 +294,12 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			counts.drone += 1
 		if candidate is MainConstructionFoundationC5BI1 or candidate is MainOrdinaryConstructionAuthorityC5BI2 or candidate is MainOrdinaryConstructionAuthorityC5BI2B:
 			counts.controller += 1
+	if _i2c_mode:
+		var recovery := _i2c_recovery_controller()
+		if recovery_count != 1 or not _live(recovery):
+			return &"invalid_recovery_service"
+	elif recovery_count != 0:
+		return &"competing_recovery_service"
 	if _a_mode:
 		var escrow := world.get_node_or_null("EscrowVerification") as MainConstructionEscrowC5BI2B2A
 		if a_escrow_count != 1 or not _live(escrow) or not escrow.exact_context():
@@ -432,6 +447,8 @@ func configure_foundation() -> bool:
 		return false
 	for key: String in nodes:
 		_refs[key] = weakref(nodes[key])
+	if _i2c_mode:
+		_i2c_controller_ref = weakref(_i2c_recovery_controller())
 	_latched = true
 	if _a_mode:
 		_a_escrow_ref = weakref(_scope().get_node("EscrowVerification"))
@@ -687,6 +704,8 @@ func authorize_unclaimed_for_verification(site: ConstructionSite, caller: Node) 
 	return not _quarantined
 
 func cancel_planned_site(site: ConstructionSite, caller: Node) -> bool:
+	if _i2c_mode and (_i2c_busy or _i2c_open):
+		return false
 	if _c_mode and (_c_launched or _c_busy):
 		return false
 	if _b_mode:
@@ -755,6 +774,9 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 	return true
 
 func _on_job_state_changed(state: int) -> void:
+	if _i2c_mode and _i2c_busy and not _i2c_state_seen and _job != null and _job._i2c_state_emitting and _job.state == state and ((_i2c_action == &"pause" and state == ConstructionJob.State.PAUSED) or (_i2c_action == &"resume_grant" and state == ConstructionJob.State.CONSTRUCTING)) and not _quarantined:
+		_i2c_state_seen = true
+		return
 	if _i2b2_c_mode and _c2_busy and _c2_phase == &"terminal" and state == ConstructionJob.State.COMPLETE and not _c2_state_seen and not _quarantined and _job != null and _job.state == ConstructionJob.State.COMPLETE and _job._i2b2_c_setting_complete and _job._lifecycle._i2b2_c_emitting and _job._lifecycle.state == ConstructionLifecycle.State.COMPLETE:
 		_c2_state_seen = true
 		return
@@ -1037,16 +1059,16 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_recovery_verification == _i2c_mode and (not _i2c_mode or _i2b2_c_mode) and enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
-	if not _live(current) or current.scene_file_path != (C2_SCOPE if _i2b2_c_mode else (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE)))) or _scope().get_parent() != current:
+	if not _live(current) or current.scene_file_path != (I2C_SCOPE if _i2c_mode else (C2_SCOPE if _i2b2_c_mode else (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE))))) or _scope().get_parent() != current:
 		return false
 	var script := current.get_script() as Script
-	return script != null and script.resource_path == (C2_SCRIPT if _i2b2_c_mode else (B2B_SCRIPT if _i2b2_b_mode else (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT))))
+	return script != null and script.resource_path == (I2C_SCRIPT if _i2c_mode else (C2_SCRIPT if _i2b2_c_mode else (B2B_SCRIPT if _i2b2_b_mode else (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT)))))
 
 func _reservation_context() -> bool:
 	return _c_context() if _c_mode else _b_context()
@@ -1097,6 +1119,8 @@ func i2b_c_debit(controller: Node) -> bool:
 	return debited
 
 func physical_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if _i2c_mode and (_i2c_busy or _i2c_open):
+		return false
 	if _a_mode and (_a_busy or _a_token != null or action not in [&"launch", &"step", &"collect", &"begin_delivery", &"unload", &"home"]):
 		return false
 	if not _c_fixture_caller(caller) or _exiting or _c_busy or _b_busy or _quarantined or _settling or site != _original_site() or not _authorized_unclaimed or _guard_action != &"":
@@ -1267,6 +1291,8 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
+	if _i2c_mode and (_i2c_busy or _i2c_open):
+		return false
 	if _i2b2_c_mode and _c2_phase != &"idle":
 		return false
 	if _i2b2_b_action != &"" or (_i2b2_b_token != null and action != &"observe"):
@@ -1340,6 +1366,8 @@ func _i2b2_b_job_phase_matches(site: ConstructionSite, job: ConstructionJob) -> 
 		return c.phase in [&"outbound", &"arrived"] and job.get_progress() == 0.0 and job._lifecycle.state == ConstructionLifecycle.State.PLANNED and not job._power_available and not job._materials_available and not job._workers_available
 	if job.state == ConstructionJob.State.CONSTRUCTING:
 		return c.phase in [&"working", &"completion_pending"] and c.slot_matches(job._i2b2_b_slot) and job.get_wait_reasons().is_empty() and job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and job.get_progress() >= 0.0 and job.get_progress() < 1.0
+	if _i2c_mode and job.state == ConstructionJob.State.PAUSED and job._i2c_paused and not job._i2b2_b_invalidated:
+		return _i2c_open and c.phase in [&"i2c_park_return", &"i2c_parked", &"i2c_resume_outbound", &"i2c_resume_arrived"] and c.slot_token() == null and not job._power_available and not job._workers_available and not job._materials_available and job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and job.get_progress() < 1.0
 	return job.state == ConstructionJob.State.PAUSED and c.phase == &"quarantined" and job._i2b2_b_invalidated and not job._power_available and not job._materials_available and not job._workers_available and job.get_progress() < 1.0
 
 func _i2b2_b_site_valid(site: ConstructionSite) -> bool:
@@ -1397,6 +1425,11 @@ func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	_a_fault(&"builder_dependency_exiting")
 
 func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if _i2c_mode and (_i2c_busy or _i2c_open):
+		return false
+	if _i2c_mode and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and not _a_allocation_matches(site) and _i2c_power_integrity(site):
+		# A genuine outage has a separate explicit recovery action. No work or implicit quarantine.
+		return false
 	if _i2b2_c_mode and _c2_phase != &"idle":
 		return false
 	if not _i2b2_b_mode or not _live(caller) or caller != get_tree().current_scene or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or site != _original_site():
@@ -1481,6 +1514,8 @@ func _c2_press_count() -> int:
 	return count
 
 func _c2_services_live() -> bool:
+	if _i2c_mode and not _live(_i2c_recovery_controller()):
+		return false
 	if not _i2b2_c_context() or not enable_foundation or not _latched or _quarantined or _exiting or not _modes_match():
 		return false
 	var nodes := _named(_scope())
@@ -1793,7 +1828,11 @@ func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
 	return true
 
 func completion_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
-	if not _i2b2_c_mode or not _live(caller) or caller != get_tree().current_scene or caller.scene_file_path != C2_SCOPE or _c2_busy or _c2_permit != &"" or _quarantined or _exiting or _a_busy or _b_busy or _c_busy or _i2b2_b_action != &"" or _c2_phase == &"retired":
+	if _i2c_mode and (_i2c_busy or _i2c_open):
+		return false
+	if _i2c_mode and action == &"terminal" and _i2c_context() and caller == get_tree().current_scene and site == _original_site() and _job != null and _job.state == ConstructionJob.State.CONSTRUCTING and _i2c_power_integrity(site) and not _a_allocation_matches(site):
+		return false
+	if not _i2b2_c_mode or not _live(caller) or caller != get_tree().current_scene or caller.scene_file_path != (I2C_SCOPE if _i2c_mode else C2_SCOPE) or _c2_busy or _c2_permit != &"" or _quarantined or _exiting or _a_busy or _b_busy or _c_busy or _i2b2_b_action != &"" or _c2_phase == &"retired":
 		return false
 	if not _i2b2_c_context() or not _c_fixture_caller(caller):
 		if _i2b2_b_token != null:
@@ -1861,3 +1900,143 @@ func completion_action_for_verification(site: ConstructionSite, caller: Node, ac
 
 func i2b2_c_snapshot() -> Dictionary:
 	return {"enabled": _i2b2_c_context(), "phase": _c2_phase, "fault": _c2_fault_reason, "fault_phase": _c2_fault_phase, "quarantined": _quarantined, "active_job": _job != null, "completion": _c2_receipt, "site_exit": _c2_exit_receipt, "retirement": _c2_retirement, "state_seen": _c2_state_seen, "job_seen": _c2_job_seen, "building_seen": _c2_building_seen, "escrow_exit_seen": _c2_escrow_exit_seen, "builder_exit_seen": _c2_builder_exit_seen}
+
+
+# I2C-A power recovery: expected power loss is distinct from permanent B
+# fault invalidation. The clock remains constructing but only the live job
+# and one-shot owner permit can advance it; no clock reset or direct mutation.
+var _i2c_open: bool = false
+var _i2c_busy: bool = false
+var _i2c_action: StringName = &""
+var _i2c_job_permit: bool = false
+var _i2c_builder_permit: bool = false
+var _i2c_state_seen: bool = false
+var _i2c_delta: float = 0.0
+var _i2c_outage: Dictionary = {}
+var _i2c_power_history: Array[Dictionary] = []
+
+func _i2c_context() -> bool:
+	return _i2c_mode and enable_recovery_verification and _i2b2_c_context()
+
+func _i2c_recovery_controller() -> Node:
+	var world := _scope()
+	if not _live(world):
+		return null
+	var n := world.get_node_or_null("RecoveryVerification")
+	if not _live(n):
+		return null
+	var sc := n.get_script() as Script
+	if sc == null or sc.resource_path != "res://scripts/ui/main_construction_recovery_c5b_i2c.gd" or (_latched and (_i2c_controller_ref == null or _i2c_controller_ref.get_ref() != n)) or not bool(n.call("exact_context", self, get_tree().current_scene)):
+		return null
+	return n
+
+func _i2c_power_integrity(site: ConstructionSite) -> bool:
+	if not _i2c_context() or _quarantined or _exiting or not _latched or not _live(site) or site != _original_site() or _job == null or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or not _job._i2c_guard_latched or _job._i2b2_b_invalidated or not _i2b2_b_site_valid(site) or not _b_bill_matches(site) or not _b_geometry(site) or not _a_allocation_identity(site) or not _a_sealed_valid(site):
+		return false
+	var nodes := _named(_scope())
+	if _composition_reason(nodes, site) != &"valid_composition":
+		return false
+	for key: String in _refs:
+		if not nodes.has(key) or (_refs[key] as WeakRef).get_ref() != nodes[key]:
+			return false
+	var network := nodes.network as ConstructionPowerCoverageNetwork
+	var allocator := _a_allocator()
+	var hub := nodes.hub as PrototypePowerStructure
+	var power_node := hub.get_power_node()
+	return network._nodes.size() == 1 and network._nodes[0].get_ref() == power_node and network._edges.is_empty() and allocator._network == network and hub.service_enabled and hub.get_health().is_intact() and power_node.operational and power_node.source_online == hub.generator_enabled and _live(_i2c_recovery_controller())
+
+func _i2c_outage_matches(site: ConstructionSite) -> bool:
+	return _i2c_open and not _i2c_outage.is_empty() and _i2c_outage.is_read_only() and _i2c_outage.site_id == site.get_instance_id() and _i2c_outage.job == _job and _i2c_outage.generation == _guard_token and _i2c_outage.mission == _i2b2_b_token and _i2c_outage.sealed == _a_escrow().snapshot().sealed and _i2c_outage.order == _a_allocation_order and _i2c_outage.elapsed == _job._lifecycle.elapsed_seconds
+
+func i2c_take_job_permit(job: ConstructionJob, generation: RefCounted, slot: RefCounted, action: StringName) -> bool:
+	var controller := _i2b2_b_controller()
+	if not _i2c_context() or _quarantined or not _i2c_busy or not _i2c_job_permit or job != _job or generation != _guard_token or action != _i2c_action or not _live(controller) or not controller.slot_matches(slot):
+		return false
+	_i2c_job_permit = false
+	return true
+
+func i2c_take_builder_permit(controller: Node, token: RefCounted, action: StringName, delta: float) -> bool:
+	if not _i2c_context() or _quarantined or not _i2c_busy or not _i2c_builder_permit or controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token or action != _i2c_action or delta != _i2c_delta:
+		return false
+	_i2c_builder_permit = false
+	return true
+
+func _i2c_end_power_action() -> void:
+	_i2c_busy = false
+	_i2c_action = &""
+	_i2c_job_permit = false
+	_i2c_builder_permit = false
+	_i2c_delta = 0.0
+
+func i2c_power_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
+	if not _i2c_context() or not _live(caller) or caller != get_tree().current_scene or requester != _i2c_recovery_controller() or not _live(requester) or _i2c_busy or _a_busy or _b_busy or _c_busy or _c2_busy or _c2_phase != &"idle" or _i2b2_b_action != &"" or _quarantined or not _live(site) or site != _original_site():
+		return false
+	if not bool(requester.call("take_request", self, caller, site, action, delta)):
+		return false
+	if action not in [&"pause", &"park_step", &"resume_begin", &"resume_step", &"repark", &"resume_grant"]:
+		return false
+	if _job == null or _i2b2_b_token == null or _a_token == null or _job.state not in [ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED]:
+		return false
+	var motion := action in [&"park_step", &"resume_step"]
+	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
+		return false
+	var frame := Engine.get_physics_frames()
+	if _i2b2_b_last_frame == frame:
+		return false
+	if not _i2c_power_integrity(site):
+		_a_fault(&"i2c_power_integrity_lost")
+		return false
+	var controller := _i2b2_b_controller()
+	var powered := _a_allocation_matches(site)
+	if action == &"pause":
+		if _i2c_open or powered or _a_allocator().get_allocated_units(site) != 0 or _c2_hub().generator_enabled or _job.state != ConstructionJob.State.CONSTRUCTING or controller.phase not in [&"working", &"completion_pending"]:
+			return false
+	else:
+		if not _i2c_outage_matches(site) or not _job._i2c_paused or _job.state != ConstructionJob.State.PAUSED:
+			return false
+		match action:
+			&"park_step":
+				if controller.phase != &"i2c_park_return": return false
+			&"resume_begin":
+				if not powered or not _b_live_admission(site) or controller.phase != &"i2c_parked": return false
+			&"resume_step":
+				if not powered or not _b_live_admission(site) or controller.phase != &"i2c_resume_outbound": return false
+			&"repark":
+				if powered or _a_allocator().get_allocated_units(site) != 0 or _c2_hub().generator_enabled or controller.phase not in [&"i2c_resume_outbound", &"i2c_resume_arrived"]: return false
+			&"resume_grant":
+				if not powered or not _b_live_admission(site) or controller.phase != &"i2c_resume_arrived": return false
+	_i2b2_b_last_frame = frame
+	_i2c_busy = true
+	_i2c_action = action
+	_i2c_delta = delta
+	_i2c_state_seen = false
+	var ok := true
+	if action == &"pause":
+		var old_slot := controller.slot_token()
+		_i2c_outage = {"site_id": _plan_id, "job": _job, "generation": _guard_token, "mission": _i2b2_b_token, "sealed": _a_escrow().snapshot().sealed, "order": _a_allocation_order, "elapsed": _job._lifecycle.elapsed_seconds, "old_slot": old_slot, "arrival": controller.snapshot().arrival}
+		_i2c_outage.make_read_only()
+		_i2c_open = true
+		_i2c_job_permit = true
+		ok = _job.i2c_pause_original(self, _guard_token, old_slot) and not _i2c_job_permit and _i2c_state_seen and not _quarantined
+	if ok:
+		_i2c_builder_permit = true
+		ok = controller.i2c_power_action(self, _i2b2_b_token, action, delta) and not _i2c_builder_permit and not _quarantined
+	if ok and action == &"resume_grant":
+		var slot := controller.slot_token()
+		_i2c_job_permit = true
+		ok = slot != _i2c_outage.old_slot and _job.i2c_resume_original(self, _guard_token, slot) and not _i2c_job_permit and _i2c_state_seen and not _quarantined
+	_i2c_end_power_action()
+	if not ok or not _i2c_power_integrity(site) or not _i2c_outage_matches(site):
+		_a_fault(&"i2c_power_action_unproved")
+		return false
+	if action == &"resume_grant":
+		var history := {"outage": _i2c_outage, "resumed_slot": controller.slot_token(), "arrival": controller.snapshot().arrival, "frame": frame}
+		history.make_read_only()
+		_i2c_power_history.append(history)
+		_i2c_open = false
+		_i2c_outage = {}
+	site._refresh_progress_label()
+	return true
+
+func i2c_power_snapshot() -> Dictionary:
+	return {"open": _i2c_open, "outage": _i2c_outage, "history": _i2c_power_history.duplicate(), "quarantined": _quarantined}
