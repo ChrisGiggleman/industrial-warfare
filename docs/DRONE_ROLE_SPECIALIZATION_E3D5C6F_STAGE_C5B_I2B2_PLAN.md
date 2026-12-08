@@ -1,6 +1,13 @@
 # I2B2 — Guarded builder execution, escrow and successful completion
 
-## Current status — I2B2-D full fresh regression Wave 3 ACCEPTED / Wave 4 READY (2026-12-08)
+## Current status — I2B2-D full fresh regression Wave 4 ACCEPTED / Wave 5 READY (2026-12-08)
+
+Developer explicitly confirms all 15/15 Wave 4 F6 scenes passed locally in Godot against 168/168 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Waves 1–3 remain accepted at 45/45 suites / 730/730 sections. Fresh I2B2-D regression progress **60/110 suites / 898/1453 expected sections**. Wave 5 READY / NOT RUN: 15 scenes / 175 expected sections in exact manifest order. After Wave 5 passes, cumulative fresh progress becomes 75/110 suites / 1073/1453 expected sections. Remaining waves 6–8: 15/158, 15/151, 5/71. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**; fresh reruns do not add distinct coverage. Prior I2B2-C isolated 20/20 and focused 28/425 remain separately accepted. Results are developer-local confirmation, not independent engine execution or raw log inspection.
+
+Use unchanged [approved immutable D regression manifest](../tools/industrial_warfare_c5b_i2b2d_proposed_regression.csv), blob `3b5adb3413b51dd9f4e025108b5b34fb80c185d1`, approved at documentation checkpoint `5166983ca2adf53a2ddb45b738c09041cb8824e6`. Run at pinned runtime or runtime/test-identical documentation descendant, with no relevant local modifications. Stop on unexpected failures, report evidence, and seek separately scoped correction approval if required; no exclusions, test weakening or runtime changes under regression-only approval. Main protected at `7763828e076ec2663fa614fc7d927eff567723d3`. Preserve gameplay, existing tests and historical manifests. No I2C implementation, PR or merge. Full D closure requires all 110/1453 fresh at one identical runtime before separately proposed I2C recovery and Main integration.
+
+
+## Previous status — I2B2-D full fresh regression Wave 3 ACCEPTED / Wave 4 READY (2026-12-08)
 
 Developer explicitly confirms all 15/15 Wave 3 F6 scenes passed locally in Godot against 210/210 manifest-expected sections at pinned runtime `65abd02392d547035d97be7e2cb2c46067e7a358`. Waves 1–2 remain accepted at 30/30 suites / 520/520 sections. Fresh I2B2-D regression progress **45/110 suites / 730/1453 expected sections**. Wave 4 READY / NOT RUN: 15 scenes / 168 expected sections in exact manifest order. After Wave 4 passes, cumulative fresh progress becomes 60/110 suites / 898/1453 expected sections. Remaining waves 5–8: 15/175, 15/158, 15/151, 5/71. Distinct accepted automated inventory remains **110 suites / 1453 expected sections**; fresh reruns do not add distinct coverage. Prior I2B2-C isolated 20/20 and focused 28/425 remain separately accepted. Results are developer-local confirmation, not independent engine execution or raw log inspection.
 
