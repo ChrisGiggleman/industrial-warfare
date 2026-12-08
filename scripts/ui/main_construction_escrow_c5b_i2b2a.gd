@@ -55,10 +55,16 @@ func bind_original(owner: Node, site: ConstructionSite, job: ConstructionJob, ge
 	_token = token
 	_stage_ref = weakref(stage)
 	_logistics_ref = weakref(logistics)
-	job.job_cancelled.connect(_observe_cancelled)
-	job.job_completed.connect(_observe_job_completed)
-	site.building_completed.connect(_observe_completed)
-	site.tree_exiting.connect(_observe_site_exiting)
+	if job._i2c_guard_latched:
+		job.job_cancelled.connect(_i2c_observe_cancelled.bind(job, generation))
+		job.job_completed.connect(_i2c_observe_job_completed.bind(job, generation))
+		site.building_completed.connect(_i2c_observe_completed.bind(job, generation))
+		site.tree_exiting.connect(_i2c_observe_site_exiting.bind(job, generation))
+	else:
+		job.job_cancelled.connect(_observe_cancelled)
+		job.job_completed.connect(_observe_job_completed)
+		site.building_completed.connect(_observe_completed)
+		site.tree_exiting.connect(_observe_site_exiting)
 	return true
 
 func _bound_context(owner: Node, token: RefCounted, sealed_read: bool = false) -> bool:
@@ -187,3 +193,46 @@ func i2c_settle_cancel(owner: Node, recovery_token: RefCounted, seal_token: RefC
 	_i2c_settlement = {"sealed": _sealed, "recovery_token": recovery_token, "amount": _sealed.amount, "buffer_revision": stage.inventory().get_mutation_revision()}
 	_i2c_settlement.make_read_only()
 	return true
+
+func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool:
+	if not exact_context() or _busy or _fault != &"" or (_token != null and (_generation != generation or _job != receipt.job or (_committed.is_empty() and _i2c_settlement.is_empty()))) or not bool(owner.call("i2c_take_rearm", self, generation, receipt, &"escrow")):
+		return false
+	if _job != null:
+		var cancel_cb := _i2c_observe_cancelled.bind(_job, _generation)
+		var complete_cb := _i2c_observe_job_completed.bind(_job, _generation)
+		if _job.job_cancelled.is_connected(cancel_cb):
+			_job.job_cancelled.disconnect(cancel_cb)
+		if _job.job_completed.is_connected(complete_cb):
+			_job.job_completed.disconnect(complete_cb)
+		if _job.job_cancelled.is_connected(_observe_cancelled):
+			_job.job_cancelled.disconnect(_observe_cancelled)
+		if _job.job_completed.is_connected(_observe_job_completed):
+			_job.job_completed.disconnect(_observe_job_completed)
+	_owner_ref = null
+	_site_ref = null
+	_job = null
+	_generation = null
+	_token = null
+	_stage_ref = null
+	_logistics_ref = null
+	_journal = {}
+	_sealed = {}
+	_committed = {}
+	_i2c_settlement = {}
+	return pristine()
+
+func _i2c_observe_cancelled(job: ConstructionJob, generation: RefCounted) -> void:
+	if job == _job and generation == _generation:
+		_observe_cancelled()
+
+func _i2c_observe_job_completed(job: ConstructionJob, generation: RefCounted) -> void:
+	if job == _job and generation == _generation:
+		_observe_job_completed()
+
+func _i2c_observe_completed(building: Node3D, job: ConstructionJob, generation: RefCounted) -> void:
+	if job == _job and generation == _generation:
+		_observe_completed(building)
+
+func _i2c_observe_site_exiting(job: ConstructionJob, generation: RefCounted) -> void:
+	if job == _job and generation == _generation:
+		_observe_site_exiting()

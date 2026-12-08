@@ -2209,3 +2209,33 @@ func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName,
 			_cargo_amount = 0
 			_state = FlightState.DELIVERED
 	return true
+
+func i2c_rearm(authority: Node, generation: RefCounted, receipt: Dictionary, role: StringName) -> bool:
+	if not _i2b_c_scope() or not _i2b_c_scope_latched or _cargo_amount != 0 or _cargo_item != null or _state not in [FlightState.IDLE, FlightState.DOCKED] or not bool(authority.call("i2c_take_rearm", self, generation, receipt, role)):
+		return false
+	if role == &"logistics_drone":
+		if _i2b_c_job != receipt.job or _i2b_c_token != receipt.flight:
+			return false
+		_i2b_c_logistics_latched = false
+		_i2b_c_owner = null
+		_i2b_c_token = null
+		_i2b_c_site = null
+		_i2b_c_job = null
+		_cargo_site = null
+		_cargo_job = null
+		_cargo_definition = null
+	elif role == &"builder_drone":
+		if _i2b2_b_token != null and (_i2b2_b_job != receipt.job or _i2b2_b_generation != generation):
+			return false
+		_i2b2_b_owner = null
+		_i2b2_b_token = null
+		_i2b2_b_site = null
+		_i2b2_b_job = null
+		_i2b2_b_generation = null
+		_i2b2_c_original_site_id = 0
+		_i2b2_c_return_receipt = {}
+	else:
+		return false
+	# Scope latch is intentionally permanent, so old legacy APIs stay denied.
+	_state = FlightState.IDLE
+	return true

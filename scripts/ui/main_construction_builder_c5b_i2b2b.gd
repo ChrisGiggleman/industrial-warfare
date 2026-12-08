@@ -61,9 +61,14 @@ func bind_original(owner: Node, token: RefCounted, worker: PrototypeConstruction
 	_expected = worker.global_transform
 	_assignment = {"job": job, "generation": generation, "token": token, "site_id": site.get_instance_id(), "builder_id": worker.get_instance_id(), "home": _home, "target": _target, "escrow": receipt, "allocation_order": order}
 	_assignment.make_read_only()
-	worker.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
-	site.tree_exiting.connect(_site_exiting, CONNECT_ONE_SHOT)
-	owner.tree_exiting.connect(_owner_exiting, CONNECT_ONE_SHOT)
+	if job._i2c_guard_latched:
+		worker.tree_exiting.connect(_i2c_dependency_exiting.bind(token, generation), CONNECT_ONE_SHOT)
+		site.tree_exiting.connect(_i2c_site_exiting.bind(token, generation), CONNECT_ONE_SHOT)
+		owner.tree_exiting.connect(_i2c_owner_exiting.bind(token, generation), CONNECT_ONE_SHOT)
+	else:
+		worker.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
+		site.tree_exiting.connect(_site_exiting, CONNECT_ONE_SHOT)
+		owner.tree_exiting.connect(_owner_exiting, CONNECT_ONE_SHOT)
 	return true
 
 func run_action(owner: Node, token: RefCounted, action: StringName, delta: float, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, receipt: Dictionary, order: int) -> bool:
@@ -315,3 +320,45 @@ func i2c_power_action(owner: Node, token: RefCounted, action: StringName, delta:
 	_delta = 0.0
 	_busy = false
 	return ok
+
+func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool:
+	if not exact_context() or _busy or _slot != null or (_token != null and (_generation != generation or _job != receipt.job or not _exit_seen or phase not in [&"retired", &"i2c_parked"])) or not bool(owner.call("i2c_take_rearm", self, generation, receipt, &"builder")):
+		return false
+	if _worker != null:
+		var worker := _worker.get_ref() as Node
+		if _live(worker):
+			var cb := _i2c_dependency_exiting.bind(_token, _generation)
+			if worker.tree_exiting.is_connected(cb):
+				worker.tree_exiting.disconnect(cb)
+			if worker.tree_exiting.is_connected(_dependency_exiting):
+				worker.tree_exiting.disconnect(_dependency_exiting)
+	var owner_cb := _i2c_owner_exiting.bind(_token, _generation)
+	if owner.tree_exiting.is_connected(owner_cb):
+		owner.tree_exiting.disconnect(owner_cb)
+	if owner.tree_exiting.is_connected(_owner_exiting):
+		owner.tree_exiting.disconnect(_owner_exiting)
+	_owner = null
+	_worker = null
+	_site = null
+	_job = null
+	_generation = null
+	_token = null
+	_assignment = {}
+	_arrival = {}
+	_completion = {}
+	_exit_seen = false
+	_drone_permit = &""
+	phase = &"idle"
+	return pristine()
+
+func _i2c_dependency_exiting(token: RefCounted, generation: RefCounted) -> void:
+	if token == _token and generation == _generation:
+		_dependency_exiting()
+
+func _i2c_site_exiting(token: RefCounted, generation: RefCounted) -> void:
+	if token == _token and generation == _generation:
+		_site_exiting()
+
+func _i2c_owner_exiting(token: RefCounted, generation: RefCounted) -> void:
+	if token == _token and generation == _generation:
+		_owner_exiting()

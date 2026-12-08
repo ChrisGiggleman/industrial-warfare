@@ -185,3 +185,27 @@ func i2c_cancel_pickup(authority: Node, token: RefCounted, site: ConstructionSit
 	_revision += 1
 	_received = 0
 	return true
+
+func i2c_rearm(authority: Node, generation: RefCounted, receipt: Dictionary) -> bool:
+	if not _bound or _generation != generation or _job != receipt.job or not _live(marker()) or not _live(inventory()) or physical_amount() != 0 or not inventory()._drone_stock_claims.is_empty() or not inventory()._drone_return_claims.is_empty() or inventory().get_mutation_revision() != _revision or not bool(authority.call("i2c_take_rearm", self, generation, receipt, &"staging")):
+		return false
+	# Empty, retired physical stage only; retain its original receipt in history.
+	marker().free()
+	inventory().free()
+	_owner_ref = null
+	_site_ref = null
+	_job = null
+	_generation = null
+	_definition = null
+	_item = null
+	_amount = 0
+	_marker_ref = null
+	_buffer_ref = null
+	_received = 0
+	_revision = 0
+	_bound = false
+	_a_debited = 0
+	_a_seal_token = null
+	_a_debit_receipt = {}
+	_a_rollback_receipt = {}
+	return get_child_count() == 0

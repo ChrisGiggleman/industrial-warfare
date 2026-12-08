@@ -15,6 +15,7 @@ var _hub_ref: WeakRef
 var _stock_ref: WeakRef
 var _dock_ref: WeakRef
 var _expected_stock: int = 0
+var _i2c_base_stock: int = 15
 var _expected_revision: int = 0
 var _withdrawn: int = 0
 var _claim_token: RefCounted
@@ -87,7 +88,7 @@ func valid_ledger() -> bool:
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
 	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims != bool(owner.call("_d_context")) or not _d_claim_valid(inventory):
 		return false
-	if _expected_stock != 15 - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+	if _expected_stock != _i2c_base_stock - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
 		return false
 	if _picked_amount != 0:
 		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != (_d_pickup_revision if bool(owner.call("_d_context")) else _expected_revision) or _claim_token != null:
@@ -268,3 +269,18 @@ func d_release_return(owner: Node, item: ItemDefinition, amount: int) -> bool:
 	_d_released_return_tokens.append(_d_return_token)
 	_d_return_token = null
 	return true
+
+# Rearm is an exact authority transaction, never a stock reseed.
+func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool:
+	if not valid_ledger() or has_claim() or _d_return_token != null or _withdrawn != 0 or not stock()._drone_stock_claims.is_empty() or not stock()._drone_return_claims.is_empty() or receipt.stock != _expected_stock or receipt.revision != _expected_revision or not bool(owner.call("i2c_take_rearm", self, generation, receipt, &"reservations")):
+		return false
+	_i2c_base_stock = _expected_stock
+	_picked_amount = 0
+	_picked_receipt = {}
+	_d_pickup_revision = 0
+	_d_returned = 0
+	_d_return_receipt = {}
+	_d_aux_balance = 0
+	_d_aux_added = false
+	_d_aux_removed = false
+	return valid_ledger()

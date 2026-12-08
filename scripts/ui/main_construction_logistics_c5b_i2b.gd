@@ -230,7 +230,7 @@ func valid_custody(owner: Node, worker: PrototypeConstructionWorkerDrone, site: 
 		return false
 	var cargo := 0 if unpicked or delivered else amount
 	var staged := amount if delivered else 0
-	return worker.cargo_amount() == cargo and worker.cargo_item() == (item if cargo > 0 else null) and stage.physical_amount() == staged and helper.stock().get_total_amount() + cargo + staged + helper._withdrawn == 15 + (helper._d_aux_balance if d_context() else 0)
+	return worker.cargo_amount() == cargo and worker.cargo_item() == (item if cargo > 0 else null) and stage.physical_amount() == staged and helper.stock().get_total_amount() + cargo + staged + helper._withdrawn == helper._i2c_base_stock + (helper._d_aux_balance if d_context() else 0)
 
 func snapshot() -> Dictionary:
 	var worker := drone()
@@ -350,7 +350,7 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 			return false
 	else:
 		return false
-	return helper.stock().get_total_amount() + cargo + staged + held + helper._withdrawn == 15 + helper._d_aux_balance
+	return helper.stock().get_total_amount() + cargo + staged + held + helper._withdrawn == helper._i2c_base_stock + helper._d_aux_balance
 
 # A may seal only the original successful delivered-and-parked mission.
 # The old D custody validation remains authoritative before the debit.
@@ -359,7 +359,7 @@ func i2b_a_delivered_parked_proof(owner: Node) -> bool:
 		return false
 	var helper := _d_helper()
 	var worker := drone()
-	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != 10:
+	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != helper._i2c_base_stock - 5:
 		return false
 	return valid_custody(owner, worker, _site_ref.get_ref() as ConstructionSite, _job, _generation, _dock_ref.get_ref() as PrototypeDroneStorageDock, staging(), _item, _amount, helper)
 
@@ -381,3 +381,23 @@ func i2b_a_accept_handoff(owner: Node, token: RefCounted, receipt: Dictionary) -
 
 func i2b_a_handoff_matches(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
 	return exact_context() and _live(owner) and owner == get_parent().get_node_or_null("OrdinaryConstructionAuthority") and owner.has_method("_a_context") and bool(owner.call("_a_context")) and token != null and phase == &"parked" and _d_outcome == &"delivered" and _active == &"" and not _a_handoff_receipt.is_empty() and _a_handoff_receipt.is_read_only() and _a_handoff_receipt.token == token and _a_handoff_receipt.job == _job and _a_handoff_receipt.generation == _generation and _a_handoff_receipt.flight_token == _flight_token and _a_handoff_receipt.escrow == receipt
+
+func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool:
+	if not exact_context() or _active != &"" or _drone_permit or _staging_permit or _transfer_open or _generation != generation or _flight_token != receipt.flight or _job != receipt.job or not bool(owner.call("i2c_take_rearm", self, generation, receipt, &"logistics")):
+		return false
+	_owner_ref = null
+	_drone_ref = null
+	_site_ref = null
+	_stage_ref = null
+	_dock_ref = null
+	_job = null
+	_generation = null
+	_flight_token = null
+	_item = null
+	_amount = 0
+	_d_outcome = &""
+	_d_released_token = null
+	_d_release_receipt = {}
+	_a_handoff_receipt = {}
+	phase = &"idle"
+	return true
