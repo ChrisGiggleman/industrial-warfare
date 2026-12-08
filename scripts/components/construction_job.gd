@@ -368,7 +368,7 @@ func i2b2_b_work_original(owner: Node, generation: RefCounted, slot: RefCounted,
 	return ok and state == State.CONSTRUCTING and not _i2b2_b_invalidated
 
 func i2b2_b_revoke_original(owner: Node, generation: RefCounted) -> bool:
-	if not _i2b2_b_guard_latched or _i2b_guard_owner == null or _i2b_guard_owner.get_ref() != owner or generation != _i2b_guard_token:
+	if not _i2b2_b_guard_latched or _i2b_guard_owner == null or _i2b_guard_owner.get_ref() != owner or generation != _i2b_guard_token or not is_instance_valid(owner) or not bool(owner.call("i2b2_b_take_revoke_permit", self, generation)):
 		return false
 	_i2b2_b_invalidate()
 	return true

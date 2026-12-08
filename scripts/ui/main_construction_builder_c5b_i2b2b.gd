@@ -140,6 +140,13 @@ func invalidate(owner: Node, token: RefCounted) -> void:
 	if _owner == null or _owner.get_ref() != owner or token == null or token != _token:
 		return
 	_drone_permit = &""
+	release_slot(owner, token)
+	phase = &"quarantined"
+
+func release_slot(owner: Node, token: RefCounted) -> void:
+	# Removal only; there is deliberately no re-arm or reacquisition path.
+	if _owner == null or _owner.get_ref() != owner or token == null or token != _token:
+		return
 	_slot = null
 	phase = &"quarantined"
 

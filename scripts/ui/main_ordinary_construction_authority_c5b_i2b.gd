@@ -28,6 +28,7 @@ var _i2b2_b_job_permit: bool = false
 var _i2b2_b_delta: float = 0.0
 var _i2b2_b_last_frame: int = -1
 var _i2b2_b_faulting: bool = false
+var _i2b2_b_revoke_permit: bool = false
 var _i2b2_b_fault_reason: StringName = &""
 var _a_escrow_ref: WeakRef
 var _a_token: RefCounted
@@ -785,9 +786,11 @@ func _finish_retirement(id: int) -> void:
 	print("I2B1-A: original site retired; slot available")
 
 func _exit_tree() -> void:
-	if _i2b2_b_mode and _job != null:
-		_job.i2b2_b_revoke_original(self, _guard_token)
 	_exiting = true
+	if _i2b2_b_mode and _job != null:
+		_i2b2_b_revoke_permit = true
+		_job.i2b2_b_revoke_original(self, _guard_token)
+		_i2b2_b_revoke_permit = false
 	_a_permits.clear()
 	_a_busy = false
 	_a_action = &""
@@ -1212,7 +1215,7 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
-	if _i2b2_b_token != null and action != &"observe":
+	if _i2b2_b_action != &"" or (_i2b2_b_token != null and action != &"observe"):
 		return false
 	if not _a_context() or not _c_fixture_caller(caller) or not _latched or _exiting or _quarantined or _settling or _a_busy or _c_busy or _b_busy or not _live(site) or site != _original_site() or site.job != _job or not _authorized_unclaimed:
 		return false
@@ -1322,8 +1325,17 @@ func _i2b2_b_fault(reason: StringName) -> void:
 	if is_instance_valid(c):
 		c.invalidate(self, _i2b2_b_token)
 	if _job != null:
+		_i2b2_b_revoke_permit = true
 		_job.i2b2_b_revoke_original(self, _guard_token)
+		_i2b2_b_revoke_permit = false
 	_i2b2_b_faulting = false
+
+func i2b2_b_take_revoke_permit(job: ConstructionJob, generation: RefCounted) -> bool:
+	# Revocation must survive failure of live admission, but is one-way.
+	if not _i2b2_b_mode or not _i2b2_b_revoke_permit or not (_i2b2_b_faulting or _exiting) or job != _job or generation != _guard_token:
+		return false
+	_i2b2_b_revoke_permit = false
+	return true
 
 func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	if _exiting or _i2b2_b_faulting or controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token:
@@ -1331,7 +1343,11 @@ func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
 	_a_fault(&"builder_dependency_exiting")
 
 func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
-	if not _i2b2_b_context() or not _c_fixture_caller(caller) or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or not _live(site) or site != _original_site() or site.job != _job:
+	if not _i2b2_b_mode or not _live(caller) or caller != get_tree().current_scene or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or site != _original_site():
+		return false
+	if not _i2b2_b_context() or not _live(site) or site.job != _job:
+		if _i2b2_b_token != null:
+			_a_fault(&"builder_scope_or_site_lost")
 		return false
 	if action not in [&"dispatch", &"step", &"grant", &"work", &"observe"]:
 		return false
@@ -1340,7 +1356,7 @@ func builder_action_for_verification(site: ConstructionSite, caller: Node, actio
 		return false
 	var c := _i2b2_b_controller()
 	if not _i2b2_b_live_execution(site):
-		if _i2b2_b_token != null:
+		if _i2b2_b_token != null or (_a_token != null and _a_allocation_order >= 0):
 			_a_fault(&"builder_live_execution_fault")
 		return false
 	if action == &"observe":
