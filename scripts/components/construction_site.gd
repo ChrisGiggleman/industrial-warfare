@@ -260,6 +260,9 @@ func _build_area_selection_highlight() -> void:
 
 
 func _cancel_job_site() -> void:
+	# In I2C a synthetic cancel signal must never delete a stocked site.
+	if job != null and job._i2c_guard_latched and (job.state != ConstructionJob.State.CANCELLED or (job._i2c_cancel_frozen and not job._i2c_cancel_emitting)):
+		return
 	# The isolated job owns no delivered items. Future cancellation of
 	# stocked sites must perform a guarded material recovery transaction.
 	_reserved_belts.clear()

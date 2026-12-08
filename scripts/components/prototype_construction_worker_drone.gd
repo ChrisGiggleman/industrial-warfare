@@ -2147,7 +2147,7 @@ func i2b2_c_home_proof(owner: Node, token: RefCounted, receipt: Dictionary) -> b
 
 # Same original B mission, no completion receipt or legacy flight fallback.
 func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
-	if _i2b2_b_site == null or not i2b2_b_matches(owner, token, _i2b2_b_site.get_ref() as ConstructionSite, _i2b2_b_job, _i2b2_b_generation) or not _i2b2_b_job._i2c_guard_latched or not _i2b2_b_job._i2c_paused or _i2b2_b_job._i2b2_b_invalidated or not global_position.is_finite():
+	if _i2b2_b_site == null or not i2b2_b_matches(owner, token, _i2b2_b_site.get_ref() as ConstructionSite, _i2b2_b_job, _i2b2_b_generation) or not _i2b2_b_job._i2c_guard_latched or (not _i2b2_b_job._i2c_paused and not (_i2b2_b_job._i2c_cancel_frozen and action in [&"cancel_repark", &"park_step"])) or _i2b2_b_job._i2b2_b_invalidated or not global_position.is_finite():
 		return false
 	var motion := action in [&"park_step", &"resume_step"]
 	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
@@ -2155,7 +2155,8 @@ func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, targ
 	match action:
 		&"pause":
 			if _state != FlightState.AT_SITE or target != _i2b2_c_original_home: return false
-		&"repark":
+		&"repark", &"cancel_repark":
+			if action == &"cancel_repark" and not _i2b2_b_job._i2c_cancel_frozen: return false
 			if _state not in [FlightState.OUTBOUND, FlightState.AT_SITE] or target != _i2b2_c_original_home: return false
 		&"park_step":
 			if _state != FlightState.RETURNING or target != _i2b2_c_original_home: return false
@@ -2167,7 +2168,7 @@ func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, targ
 	if not bool(owner.call("i2c_take_drone_permit", self, token, action, target, delta)):
 		return false
 	match action:
-		&"pause", &"repark":
+		&"pause", &"repark", &"cancel_repark":
 			_state = FlightState.RETURNING
 		&"resume_begin":
 			_state = FlightState.OUTBOUND
@@ -2179,7 +2180,7 @@ func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, targ
 
 
 func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName, target: Vector3, delta: float, item: ItemDefinition, amount: int) -> bool:
-	if not _i2b_c_scope_latched or not _i2b_c_logistics_latched or not _i2b_c_scope() or not _delivery_live(authority) or authority != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or get_parent().get_node_or_null("LogisticsDrone") != self or _i2b_c_job == null or not _i2b_c_job._i2c_guard_latched or _i2b_c_job.state != ConstructionJob.State.QUEUED or _i2b_c_site == null or not _delivery_live(_i2b_c_site.get_ref()) or not target.is_finite() or item == null or amount != 5:
+	if not _i2b_c_scope_latched or not _i2b_c_logistics_latched or not _i2b_c_scope() or not _delivery_live(authority) or authority != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or get_parent().get_node_or_null("LogisticsDrone") != self or _i2b_c_job == null or not _i2b_c_job._i2c_guard_latched or _i2b_c_job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or not _i2b_c_job._i2c_cancel_frozen or _i2b_c_site == null or not _delivery_live(_i2b_c_site.get_ref()) or not target.is_finite() or item == null or amount != 5:
 		return false
 	if action == &"fly":
 		if not is_finite(delta) or delta <= 0.0 or delta > 0.1: return false

@@ -354,7 +354,7 @@ func i2b2_b_take_lifecycle_permit(clock: RefCounted, generation: RefCounted, act
 	return true
 
 func i2b2_b_grant_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
-	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or _i2b2_b_ever_granted or slot == null or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation):
+	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or _i2b2_b_ever_granted or _i2c_cancel_frozen or slot == null or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation):
 		return false
 	if not bool(owner.call("i2b2_b_take_job_permit", self, generation, slot, &"grant", 0.0)):
 		return false
@@ -470,7 +470,7 @@ func i2c_pause_original(owner: Node, generation: RefCounted, slot: RefCounted) -
 	return state == State.PAUSED and not _i2b2_b_invalidated
 
 func i2c_resume_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
-	if not _i2c_guard_latched or not _i2c_paused or _i2b2_b_invalidated or _i2b2_b_clock_permit != &"" or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.PAUSED or slot == null or _i2b2_b_slot != null or not _i2b2_b_ever_granted or _lifecycle.state != ConstructionLifecycle.State.CONSTRUCTING or not i2b_guard_matches(owner, generation):
+	if not _i2c_guard_latched or not _i2c_paused or _i2c_cancel_frozen or _i2b2_b_invalidated or _i2b2_b_clock_permit != &"" or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.PAUSED or slot == null or _i2b2_b_slot != null or not _i2b2_b_ever_granted or _lifecycle.state != ConstructionLifecycle.State.CONSTRUCTING or not i2b_guard_matches(owner, generation):
 		return false
 	if not bool(owner.call("i2c_take_job_permit", self, generation, slot, &"resume_grant")):
 		return false
@@ -486,12 +486,20 @@ func i2c_resume_original(owner: Node, generation: RefCounted, slot: RefCounted) 
 
 
 var _i2c_cancel_emitting: bool = false
+var _i2c_cancel_frozen: bool = false
 
 func i2c_cancel_settled(owner: Node, generation: RefCounted, token: RefCounted) -> bool:
-	if not _i2c_guard_latched or _i2b2_b_invalidated or _i2c_cancel_emitting or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation) or not bool(owner.call("i2c_take_cancel_permit", self, token, &"cancel")):
+	if not _i2c_guard_latched or _i2b2_b_invalidated or _i2c_cancel_emitting or not _i2c_cancel_frozen or state not in [State.QUEUED, State.PAUSED] or _i2b2_b_slot != null or _power_available or _materials_available or _workers_available or _i2b2_b_clock_permit != &"" or _i2b2_c_event_consumed or not i2b_guard_matches(owner, generation) or not bool(owner.call("i2c_take_cancel_permit", self, token, &"cancel")):
 		return false
 	_i2c_cancel_emitting = true
 	_set_state(State.CANCELLED)
 	job_cancelled.emit()
 	_i2c_cancel_emitting = false
 	return state == State.CANCELLED
+
+
+func i2c_freeze_cancel(owner: Node, generation: RefCounted, token: RefCounted) -> bool:
+	if not _i2c_guard_latched or _i2c_cancel_frozen or _i2b2_b_invalidated or state not in [State.QUEUED, State.PAUSED] or _i2b2_b_slot != null or _power_available or _materials_available or _workers_available or _i2b2_b_clock_permit != &"" or _i2b2_c_terminal_open or _i2b2_c_event_consumed or not i2b_guard_matches(owner, generation) or not bool(owner.call("i2c_take_cancel_permit", self, token, &"freeze")):
+		return false
+	_i2c_cancel_frozen = true
+	return true

@@ -186,6 +186,9 @@ func i2b2_c_context() -> bool:
 func _site_exiting() -> void:
 	var owner := _owner.get_ref() as Node if _owner != null else null
 	var site := _site.get_ref() as ConstructionSite if _site != null else null
+	if _live(owner) and not _exit_seen and phase == &"i2c_parked" and is_instance_valid(site) and bool(owner.call("i2c_accept_cancel_builder_exit", self, _token, site)):
+		_exit_seen = true
+		return
 	if i2b2_c_context() and not _exit_seen and not _completion.is_empty() and phase == &"site_pending" and is_instance_valid(site) and bool(owner.call("i2b2_c_accept_builder_site_exit", self, _token, site)):
 		_exit_seen = true
 		return
@@ -262,7 +265,7 @@ func i2c_take_drone_permit(worker: Node, token: RefCounted, action: StringName, 
 	var owner := _owner.get_ref() as Node if _owner != null else null
 	if not exact_context() or not _live(owner) or not bool(owner.call("_i2c_context")) or not _busy or _drone_permit != action or token == null or token != _token or _worker == null or _worker.get_ref() != worker or delta != _delta:
 		return false
-	var expected_target := _home if action in [&"pause", &"repark", &"park_step"] else _target
+	var expected_target := _home if action in [&"pause", &"repark", &"park_step", &"cancel_repark"] else _target
 	if target != expected_target:
 		return false
 	_drone_permit = &""
@@ -283,7 +286,7 @@ func i2c_power_action(owner: Node, token: RefCounted, action: StringName, delta:
 			phase = &"completion_pending" if _job._lifecycle.elapsed_seconds >= 17.9 else &"working"
 			ok = true
 	else:
-		var target := _home if action in [&"pause", &"repark", &"park_step"] else _target
+		var target := _home if action in [&"pause", &"repark", &"park_step", &"cancel_repark"] else _target
 		var predicted := _expected.origin
 		if action in [&"park_step", &"resume_step"]:
 			predicted = predicted.move_toward(target, 2.0 * delta)
@@ -294,7 +297,7 @@ func i2c_power_action(owner: Node, token: RefCounted, action: StringName, delta:
 		ok = ok and worker.global_transform.is_equal_approx(_expected)
 		if ok:
 			match action:
-				&"pause", &"repark":
+				&"pause", &"repark", &"cancel_repark":
 					_slot = null
 					_arrival = {}
 					phase = &"i2c_park_return"
