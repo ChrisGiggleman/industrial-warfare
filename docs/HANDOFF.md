@@ -1,6 +1,10 @@
 # Industrial Warfare — Current Development Handoff
 
-## Current status — I2C-A CLOSED / final focused compatibility ACCEPTED (2026-12-08)
+## Current status — I2C-A CLOSED / I2C-B scoped implementation PROPOSED (2026-12-08)
+
+A closure `1572eda8d5c41f9312f302ee8240526ca8e57888`: 24/24 isolated sections, 29/29 subtrials, 29/29 focused suites / 445/445 sections, combined 30/469. Distinct inventory **111/1477** unchanged. [I2C-B scoped implementation proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2C_B_PLAN.md) prepared for explicit approval. New Main-derived playable scene, separate exact interactive admission, one fixed 0.1s bounded driver, actual P/E/Ctrl+E/X routing, real generator control and read-only HUD. Five new files / three narrowly modified shared runtime files proposed; 16 isolated sections, 12 manual scenarios, minimum proposed focused 30/469 subject to post-diff scope review. Existing A fixture contracts preserved; no normal Main activation. B NOT APPROVED / NOT IMPLEMENTED / NOT RUN; no C, PR or merge. Source review only; no independent Godot execution. Preserve runtime `282f9139f7af5efa06a538298ec56d1759e8dc3f`, protected Main `7763828e076ec2663fa614fc7d927eff567723d3`, all accepted tests and 27 historical manifests. Stop for explicit B implementation approval.
+
+## Previous status — I2C-A CLOSED / final focused compatibility ACCEPTED (2026-12-08)
 
 Developer confirms all 14/14 final Wave 2 F6 scenes passed locally in Godot against 195/195 manifest-expected sections at pinned runtime `282f9139f7af5efa06a538298ec56d1759e8dc3f`. Wave 1 15/250 remains accepted. **I2C-A CLOSED / ACCEPTED: 29/29 fresh focused compatibility suites / 445/445 expected sections**, using approved immutable manifest `tools/industrial_warfare_c5b_i2ca_focused_compatibility.csv` blob `19f5c3bffe278df2819156ffbd142cab8f6b0a01`. Final isolated A–X 24/24 sections and 29/29 actual subtrials separately accepted at the same runtime. Combined I2C-A verification **30 suites / 469 expected sections**. Distinct accepted project inventory remains **111 suites / 1477 expected sections**; compatibility reruns and subtrials are not additive. Prior I2B2-D 110/1453 remains historical. Results are developer-local confirmation, not independent engine execution, raw-log or local working-tree inspection.
 
