@@ -1,0 +1,160 @@
+extends Node
+class_name MainConstructionBuilderC5BI2B2B
+
+@export var enable_builder_execution_verification: bool = false
+var _enabled_at_start: bool = false
+var phase: StringName = &"idle"
+var _owner: WeakRef
+var _worker: WeakRef
+var _site: WeakRef
+var _job: ConstructionJob
+var _generation: RefCounted
+var _token: RefCounted
+var _slot: RefCounted
+var _expected: Transform3D
+var _home: Vector3
+var _target: Vector3
+var _assignment: Dictionary = {}
+var _arrival: Dictionary = {}
+var _drone_permit: StringName = &""
+var _delta: float = 0.0
+var _busy: bool = false
+
+func _ready() -> void:
+	_enabled_at_start = enable_builder_execution_verification
+	set_process(false)
+	set_physics_process(false)
+
+func _live(n: Variant) -> bool:
+	return is_instance_valid(n) and n is Node and n.is_inside_tree() and not n.is_queued_for_deletion()
+
+func exact_context() -> bool:
+	if not _enabled_at_start or not enable_builder_execution_verification or not _live(self) or not _live(get_parent()) or get_parent().get_node_or_null("BuilderExecutionVerification") != self or is_processing() or is_physics_processing():
+		return false
+	var owner := get_parent().get_node_or_null("OrdinaryConstructionAuthority")
+	if not _live(owner):
+		return false
+	var sc := owner.get_script() as Script
+	return sc != null and sc.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and bool(owner.call("_i2b2_b_context"))
+
+func pristine() -> bool:
+	return exact_context() and phase == &"idle" and _token == null and _slot == null and _assignment.is_empty() and _arrival.is_empty() and not _busy
+
+func can_action(action: StringName) -> bool:
+	match action:
+		&"step": return phase == &"outbound"
+		&"grant": return phase == &"arrived" and _slot == null
+		&"work": return phase == &"working" and _slot != null
+	return false
+
+func bind_original(owner: Node, token: RefCounted, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, receipt: Dictionary, order: int) -> bool:
+	if not _busy or _token != null or not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not _live(worker) or worker != get_parent().get_node_or_null("ConstructionDrone") or not _live(site) or site.job != job or job == null or not job.i2b_guard_matches(owner, generation) or not job.i2b2_b_guarded() or token == null or receipt.is_empty() or not receipt.is_read_only() or receipt.get("job") != job or receipt.get("generation") != generation or receipt.get("amount") != 5 or order < 0:
+		return false
+	_owner = weakref(owner)
+	_worker = weakref(worker)
+	_site = weakref(site)
+	_job = job
+	_generation = generation
+	_token = token
+	_home = worker.global_position
+	_target = site.global_position + Vector3.UP * 2.0
+	_expected = worker.global_transform
+	_assignment = {"job": job, "generation": generation, "token": token, "site_id": site.get_instance_id(), "builder_id": worker.get_instance_id(), "home": _home, "target": _target, "escrow": receipt, "allocation_order": order}
+	_assignment.make_read_only()
+	worker.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
+	site.tree_exiting.connect(_dependency_exiting, CONNECT_ONE_SHOT)
+	owner.tree_exiting.connect(_owner_exiting, CONNECT_ONE_SHOT)
+	return true
+
+func run_action(owner: Node, token: RefCounted, action: StringName, delta: float, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, receipt: Dictionary, order: int) -> bool:
+	if _busy or not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority"):
+		return false
+	if action == &"dispatch":
+		if not pristine():
+			return false
+	elif not can_action(action) or not matches_original(owner, token, worker, site, job, generation) or _assignment.escrow != receipt or _assignment.allocation_order != order:
+		return false
+	if not bool(owner.call("i2b2_b_take_controller_permit", self, token, action, delta)):
+		return false
+	_busy = true
+	var ok := false
+	match action:
+		&"dispatch":
+			if bind_original(owner, token, worker, site, job, generation, receipt, order):
+				_drone_permit = &"launch"
+				_delta = 0.0
+				ok = worker.i2b2_b_launch(self, token, site, job, generation, _target) and _drone_permit == &""
+				phase = &"outbound"
+		&"step":
+			_drone_permit = &"step"
+			_delta = delta
+			var predicted := _expected.origin.move_toward(_target, 2.0 * delta)
+			ok = worker.i2b2_b_step(self, token, delta) and _drone_permit == &""
+			_expected.origin = predicted
+			ok = ok and worker.global_transform.is_equal_approx(_expected)
+			if ok and worker.i2b2_b_at_target(self, token):
+				phase = &"arrived"
+				_arrival = {"assignment": _assignment, "position": worker.global_position, "frame": Engine.get_physics_frames()}
+				_arrival.make_read_only()
+		&"grant":
+			ok = acquire_slot()
+		&"work":
+			ok = arrival_proof() and slot_matches(_slot)
+	_drone_permit = &""
+	_busy = false
+	return ok
+
+func i2b2_b_take_drone_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
+	if not exact_context() or not _busy or _drone_permit != action or action == &"" or token != _token or _worker == null or _worker.get_ref() != worker or target != _target or delta != _delta:
+		return false
+	_drone_permit = &""
+	return true
+
+func matches_original(owner: Node, token: RefCounted, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted) -> bool:
+	if not exact_context() or _busy or phase not in [&"outbound", &"arrived", &"working", &"completion_pending"] or _owner == null or _owner.get_ref() != owner or token == null or token != _token or _worker == null or _worker.get_ref() != worker or _site == null or _site.get_ref() != site or not _live(worker) or not _live(site) or site.job != job or job != _job or generation != _generation or _assignment.is_empty() or not _assignment.is_read_only():
+		return false
+	if not worker.i2b2_b_matches(self, token, site, job, generation) or not worker.global_transform.is_equal_approx(_expected) or not _target.is_equal_approx(site.global_position + Vector3.UP * 2.0):
+		return false
+	if phase == &"outbound":
+		return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.OUTBOUND and _slot == null and _arrival.is_empty()
+	return arrival_proof() and ((_slot == null) if phase == &"arrived" else (_slot != null))
+
+func arrival_proof() -> bool:
+	var worker := _worker.get_ref() as PrototypeConstructionWorkerDrone if _worker != null else null
+	return _live(worker) and not _arrival.is_empty() and _arrival.is_read_only() and _arrival.assignment == _assignment and worker.global_transform.is_equal_approx(_expected) and worker.i2b2_b_at_target(self, _token)
+
+func acquire_slot() -> bool:
+	if not _busy or phase != &"arrived" or _slot != null or not arrival_proof():
+		return false
+	_slot = RefCounted.new()
+	phase = &"working"
+	return true
+
+func slot_token() -> RefCounted:
+	return _slot
+
+func slot_matches(slot: RefCounted) -> bool:
+	return slot != null and slot == _slot and phase in [&"working", &"completion_pending"] and arrival_proof()
+
+func invalidate(owner: Node, token: RefCounted) -> void:
+	if _owner == null or _owner.get_ref() != owner or token == null or token != _token:
+		return
+	_drone_permit = &""
+	_slot = null
+	phase = &"quarantined"
+
+func _dependency_exiting() -> void:
+	var owner := _owner.get_ref() as Node if _owner != null else null
+	if _live(owner):
+		owner.call("i2b2_b_dependency_exiting", self, _token)
+
+func _owner_exiting() -> void:
+	var owner := _owner.get_ref() as Node if _owner != null else null
+	if is_instance_valid(owner):
+		invalidate(owner, _token)
+
+func _exit_tree() -> void:
+	_dependency_exiting()
+
+func snapshot() -> Dictionary:
+	return {"phase": phase, "assignment": _assignment, "arrival": _arrival, "slot_count": 1 if _slot != null else 0, "position": _expected.origin}

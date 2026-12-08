@@ -59,11 +59,14 @@ func bind_original(owner: Node, site: ConstructionSite, job: ConstructionJob, ge
 	site.tree_exiting.connect(_observe_site_exiting)
 	return true
 
-func _bound_context(owner: Node, token: RefCounted) -> bool:
+func _bound_context(owner: Node, token: RefCounted, sealed_read: bool = false) -> bool:
 	if not exact_context() or _owner_ref == null or _owner_ref.get_ref() != owner or token == null or token != _token or _job == null or _site_ref == null:
 		return false
 	var site := _site_ref.get_ref() as ConstructionSite
-	return _live(site) and site.job == _job and _job.state == ConstructionJob.State.QUEUED and _job.i2b_guard_matches(owner, _generation) and _live(_stage_ref.get_ref()) and _live(_logistics_ref.get_ref())
+	var phase_ok := _job.state == ConstructionJob.State.QUEUED
+	if sealed_read and _job.i2b2_b_guarded() and _job.state in [ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED]:
+		phase_ok = owner.has_method("_i2b2_b_job_phase_matches") and bool(owner.call("_i2b2_b_job_phase_matches", site, _job))
+	return _live(site) and site.job == _job and phase_ok and _job.i2b_guard_matches(owner, _generation) and _live(_stage_ref.get_ref()) and _live(_logistics_ref.get_ref())
 
 func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false) -> bool:
 	if not _bound_context(owner, token) or _busy or _fault != &"" or not _journal.is_empty() or not _sealed.is_empty():
@@ -110,7 +113,7 @@ func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false)
 	return matches_sealed(owner, token)
 
 func matches_sealed(owner: Node, token: RefCounted) -> bool:
-	if not _bound_context(owner, token) or _busy or _fault != &"" or _sealed.is_empty() or not _sealed.is_read_only():
+	if not _bound_context(owner, token, true) or _busy or _fault != &"" or _sealed.is_empty() or not _sealed.is_read_only():
 		return false
 	var stage := _stage_ref.get_ref() as MainConstructionStagingC5BI2B
 	var logistics := _logistics_ref.get_ref() as MainConstructionLogisticsC5BI2B

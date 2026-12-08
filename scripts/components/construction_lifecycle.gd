@@ -24,6 +24,8 @@ var work_multiplier: float = 1.0
 
 
 func configure(duration: float) -> bool:
+	if _i2b2_b_latched:
+		return false
 	if not is_finite(duration) or duration < 0.0:
 		return false
 	state = State.PLANNED
@@ -34,6 +36,13 @@ func configure(duration: float) -> bool:
 
 
 func start() -> bool:
+	if _i2b2_b_latched:
+		return false
+	return _start_internal()
+
+func _start_internal() -> bool:
+	if _i2b2_b_latched:
+		return false
 	if state != State.PLANNED:
 		return false
 	state = State.CONSTRUCTING
@@ -43,6 +52,13 @@ func start() -> bool:
 
 
 func advance(delta: float) -> void:
+	if _i2b2_b_latched:
+		return
+	_advance_internal(delta)
+
+func _advance_internal(delta: float) -> void:
+	if _i2b2_b_latched:
+		return
 	if state != State.CONSTRUCTING:
 		return
 	if not is_finite(delta) or delta <= 0.0:
@@ -58,6 +74,8 @@ func advance(delta: float) -> void:
 
 
 func set_work_multiplier(value: float) -> bool:
+	if _i2b2_b_latched:
+		return false
 	if not is_finite(value) or value <= 0.0:
 		return false
 	work_multiplier = value
@@ -81,9 +99,45 @@ func get_remaining_seconds() -> float:
 
 
 func _complete() -> void:
+	if _i2b2_b_latched:
+		return
 	if state == State.COMPLETE:
 		return
 	elapsed_seconds = required_seconds
 	state = State.COMPLETE
 	progress_changed.emit(1.0)
 	construction_completed.emit()
+
+# B-only permanent guard, separate from all legacy clocks.
+var _i2b2_b_latched: bool = false
+var _i2b2_b_owner: WeakRef
+var _i2b2_b_generation: RefCounted
+
+func i2b2_b_latch(job: RefCounted, generation: RefCounted) -> bool:
+	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or required_seconds != 18.0 or elapsed_seconds != 0.0 or work_multiplier != 1.0:
+		return false
+	if not job.has_method("i2b2_b_take_lifecycle_permit") or not bool(job.call("i2b2_b_take_lifecycle_permit", self, generation, &"latch")):
+		return false
+	_i2b2_b_latched = true
+	_i2b2_b_owner = weakref(job)
+	_i2b2_b_generation = generation
+	return true
+
+func _i2b2_b_take(job: RefCounted, generation: RefCounted, action: StringName) -> bool:
+	return _i2b2_b_latched and job != null and _i2b2_b_owner.get_ref() == job and generation == _i2b2_b_generation and bool(job.call("i2b2_b_take_lifecycle_permit", self, generation, action))
+
+func i2b2_b_start(job: RefCounted, generation: RefCounted) -> bool:
+	if state != State.PLANNED or required_seconds != 18.0 or work_multiplier != 1.0 or not _i2b2_b_take(job, generation, &"start"):
+		return false
+	state = State.CONSTRUCTING
+	return true
+
+func i2b2_b_advance_nonterminal(job: RefCounted, generation: RefCounted, delta: float) -> bool:
+	if state != State.CONSTRUCTING or required_seconds != 18.0 or work_multiplier != 1.0 or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not is_finite(elapsed_seconds) or elapsed_seconds < 0.0 or elapsed_seconds >= 17.9:
+		return false
+	var next := minf(17.9, elapsed_seconds + delta)
+	if next <= elapsed_seconds or next >= required_seconds or not _i2b2_b_take(job, generation, &"work"):
+		return false
+	elapsed_seconds = next
+	progress_changed.emit(get_progress())
+	return true

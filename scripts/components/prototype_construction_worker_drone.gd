@@ -478,6 +478,7 @@ func _staged_rearm(owner: Node, token: RefCounted) -> bool:
 
 func _ready() -> void:
 	_i2b_c_scope_latched = _i2b_c_scope_latched or _i2b_c_scope()
+	_i2b2_b_role_latched = _i2b_c_scope_latched and get_parent().get_node_or_null("ConstructionDrone") == self and get_tree().current_scene.scene_file_path == "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn"
 	# A basic 3D placeholder, deliberately independent of future Blender art.
 	var body := MeshInstance3D.new()
 	body.name = "DroneBody"
@@ -1920,16 +1921,24 @@ func _i2b_c_scope() -> bool:
 	if root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self:
 		return false
 	var fixture := get_tree().current_scene
-	if not _delivery_live(fixture) or fixture.scene_file_path not in [I2B_C_FIXTURE, "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn", "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn"] or root.get_parent() != fixture:
+	if not _delivery_live(fixture) or root.get_parent() != fixture:
 		return false
-	var script := fixture.get_script() as Script
-	if script == null or script.resource_path != (I2B_C_FIXTURE_SCRIPT if fixture.scene_file_path == I2B_C_FIXTURE else ("res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd" if fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn" else "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd")):
+	var fixtures := {
+		I2B_C_FIXTURE: I2B_C_FIXTURE_SCRIPT,
+		"res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn": "res://tests/main_ordinary_construction_physical_return_c5b_i2b1d_test.gd",
+		"res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn": "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd",
+		"res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn": "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd"
+	}
+	var fixture_script := fixture.get_script() as Script
+	if not fixtures.has(fixture.scene_file_path) or fixture_script == null or fixture_script.resource_path != fixtures[fixture.scene_file_path]:
 		return false
 	var authority := root.get_node_or_null("OrdinaryConstructionAuthority")
 	if not _delivery_live(authority):
 		return false
 	var authority_script := authority.get_script() as Script
-	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE) and authority.get("enable_escrow_verification") == (fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn")
+	var b_scope := fixture.scene_file_path == "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn"
+	var a_scope := b_scope or fixture.scene_file_path == "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn"
+	return authority_script != null and authority_script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and authority.get("enable_physical_logistics_verification") == true and authority.get("enable_reservation_verification") == true and authority.get("enable_physical_return_verification") == (fixture.scene_file_path != I2B_C_FIXTURE) and authority.get("enable_escrow_verification") == a_scope and authority.get("enable_builder_execution_verification") == b_scope
 
 func _i2b_c_legacy_blocked() -> bool:
 	return _i2b_c_scope_latched or _i2b_c_logistics_latched or _i2b_c_scope()
@@ -2047,3 +2056,47 @@ func i2b_d_deposit(owner: Node, token: RefCounted, target: Vector3, item: ItemDe
 	_cargo_item = null
 	_state = FlightState.DELIVERED
 	return true
+
+var _i2b2_b_role_latched: bool = false
+var _i2b2_b_owner: WeakRef
+var _i2b2_b_token: RefCounted
+var _i2b2_b_site: WeakRef
+var _i2b2_b_job: ConstructionJob
+var _i2b2_b_generation: RefCounted
+var _i2b2_b_target: Vector3
+
+func _i2b2_b_owner_valid(owner: Node) -> bool:
+	if not _i2b2_b_role_latched or not _i2b_c_scope() or not _delivery_live(owner) or owner.get_parent() != get_parent() or get_parent().get_node_or_null("ConstructionDrone") != self or get_parent().get_node_or_null("BuilderExecutionVerification") != owner:
+		return false
+	var sc := owner.get_script() as Script
+	return sc != null and sc.resource_path == "res://scripts/ui/main_construction_builder_c5b_i2b2b.gd" and bool(owner.call("exact_context")) and not is_processing() and not is_physics_processing()
+
+func i2b2_b_matches(owner: Node, token: RefCounted, site: ConstructionSite, job: ConstructionJob, generation: RefCounted) -> bool:
+	return _i2b2_b_owner_valid(owner) and token != null and token == _i2b2_b_token and _i2b2_b_owner != null and _i2b2_b_owner.get_ref() == owner and _i2b2_b_site != null and _i2b2_b_site.get_ref() == site and _delivery_live(site) and site.job == job and job == _i2b2_b_job and generation == _i2b2_b_generation and _cargo_amount == 0 and _cargo_item == null and _assignment_job == null and _site_ref == null and _pickup_token == null and _return_token == null and _charging_owner == null and _charging_token == null and not _battery_configured and not _c5p_automated and not _c5p_builder_runtime_latched and not _i2b_c_logistics_latched
+
+func i2b2_b_launch(owner: Node, token: RefCounted, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, target: Vector3) -> bool:
+	if not _i2b2_b_owner_valid(owner) or _i2b2_b_token != null or token == null or generation == null or not _delivery_live(site) or site.job != job or job == null or not job.i2b2_b_guarded() or job.state != ConstructionJob.State.QUEUED or _state != FlightState.IDLE or _cargo_amount != 0 or _cargo_item != null or not target.is_finite() or not global_position.is_finite():
+		return false
+	if not bool(owner.call("i2b2_b_take_drone_permit", self, token, &"launch", target, 0.0)):
+		return false
+	_i2b2_b_owner = weakref(owner)
+	_i2b2_b_token = token
+	_i2b2_b_site = weakref(site)
+	_i2b2_b_job = job
+	_i2b2_b_generation = generation
+	_i2b2_b_target = target
+	_state = FlightState.OUTBOUND
+	return true
+
+func i2b2_b_step(owner: Node, token: RefCounted, delta: float) -> bool:
+	if _state != FlightState.OUTBOUND or _i2b2_b_site == null or not i2b2_b_matches(owner, token, _i2b2_b_site.get_ref() as ConstructionSite, _i2b2_b_job, _i2b2_b_generation) or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not global_position.is_finite() or not _i2b2_b_target.is_finite():
+		return false
+	if not bool(owner.call("i2b2_b_take_drone_permit", self, token, &"step", _i2b2_b_target, delta)):
+		return false
+	global_position = global_position.move_toward(_i2b2_b_target, 2.0 * delta)
+	if global_position.distance_to(_i2b2_b_target) <= 0.00001:
+		_state = FlightState.AT_SITE
+	return true
+
+func i2b2_b_at_target(owner: Node, token: RefCounted) -> bool:
+	return _i2b2_b_site != null and i2b2_b_matches(owner, token, _i2b2_b_site.get_ref() as ConstructionSite, _i2b2_b_job, _i2b2_b_generation) and _state == FlightState.AT_SITE and global_position.distance_to(_i2b2_b_target) <= 0.00001

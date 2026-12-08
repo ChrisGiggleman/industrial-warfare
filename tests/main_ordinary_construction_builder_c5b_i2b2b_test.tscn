@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd" id="1"]
+
+[node name="MainOrdinaryConstructionBuilderI2B2BTest" type="Node3D"]
+script = ExtResource("1")

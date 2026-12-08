@@ -72,6 +72,14 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 	# The A authority must explicitly prove its startup-latched fixture context.
 	# Until that authority is installed, all existing I2B1 jobs remain unchanged.
 	_i2b_a_guard_latched = owner.has_method("_a_context") and bool(owner.call("_a_context"))
+	if owner.has_method("_i2b2_b_context") and bool(owner.call("_i2b2_b_context")):
+		_i2b2_b_guard_latched = true
+		_i2b2_b_clock_permit = &"latch"
+		var ok := _lifecycle.i2b2_b_latch(self, token)
+		_i2b2_b_clock_permit = &""
+		if not ok:
+			return false
+		owner.tree_exiting.connect(_i2b2_b_invalidate, CONNECT_ONE_SHOT)
 	return true
 
 func i2b_a_guarded() -> bool:
@@ -216,6 +224,8 @@ func get_wait_reasons() -> Array[StringName]:
 
 
 func _refresh_readiness() -> void:
+	if _i2b2_b_guard_latched:
+		return
 	if state == State.PLANNED or state == State.COMPLETE or state == State.CANCELLED:
 		return
 
@@ -273,6 +283,8 @@ func is_complete() -> bool:
 
 
 func _on_lifecycle_completed() -> void:
+	if _i2b2_b_guard_latched:
+		return
 	if state != State.CONSTRUCTING:
 		return
 	_set_state(State.COMPLETE)
@@ -309,3 +321,68 @@ func c5p_advance_builder(controller: Node, delta: float) -> bool:
 		return false
 	_lifecycle.advance(delta)
 	return true
+
+var _i2b2_b_guard_latched: bool = false
+var _i2b2_b_slot: RefCounted
+var _i2b2_b_ever_granted: bool = false
+var _i2b2_b_clock_permit: StringName = &""
+var _i2b2_b_revoking: bool = false
+var _i2b2_b_invalidated: bool = false
+
+func i2b2_b_guarded() -> bool:
+	return _i2b2_b_guard_latched
+
+func i2b2_b_take_lifecycle_permit(clock: RefCounted, generation: RefCounted, action: StringName) -> bool:
+	if not _i2b2_b_guard_latched or clock != _lifecycle or generation != _i2b_guard_token or action == &"" or _i2b2_b_clock_permit != action or _i2b2_b_invalidated:
+		return false
+	_i2b2_b_clock_permit = &""
+	return true
+
+func i2b2_b_grant_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
+	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or _i2b2_b_ever_granted or slot == null or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation):
+		return false
+	if not bool(owner.call("i2b2_b_take_job_permit", self, generation, slot, &"grant", 0.0)):
+		return false
+	_i2b2_b_ever_granted = true
+	_i2b2_b_slot = slot
+	_i2b2_b_clock_permit = &"start"
+	var ok := _lifecycle.i2b2_b_start(self, generation)
+	_i2b2_b_clock_permit = &""
+	if not ok:
+		_i2b2_b_invalidate()
+		return false
+	_power_available = true
+	_materials_available = true
+	_workers_available = true
+	_set_state(State.CONSTRUCTING)
+	return state == State.CONSTRUCTING and not _i2b2_b_invalidated
+
+func i2b2_b_work_original(owner: Node, generation: RefCounted, slot: RefCounted, delta: float) -> bool:
+	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or slot == null or slot != _i2b2_b_slot or state != State.CONSTRUCTING or not get_wait_reasons().is_empty() or not i2b_guard_matches(owner, generation):
+		return false
+	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not bool(owner.call("i2b2_b_take_job_permit", self, generation, slot, &"work", delta)):
+		return false
+	_i2b2_b_clock_permit = &"work"
+	var ok := _lifecycle.i2b2_b_advance_nonterminal(self, generation, delta)
+	_i2b2_b_clock_permit = &""
+	return ok and state == State.CONSTRUCTING and not _i2b2_b_invalidated
+
+func i2b2_b_revoke_original(owner: Node, generation: RefCounted) -> bool:
+	if not _i2b2_b_guard_latched or _i2b_guard_owner == null or _i2b_guard_owner.get_ref() != owner or generation != _i2b_guard_token:
+		return false
+	_i2b2_b_invalidate()
+	return true
+
+func _i2b2_b_invalidate() -> void:
+	if not _i2b2_b_guard_latched or _i2b2_b_invalidated:
+		return
+	_i2b2_b_invalidated = true
+	_i2b2_b_clock_permit = &""
+	_i2b2_b_slot = null
+	_power_available = false
+	_materials_available = false
+	_workers_available = false
+	_i2b2_b_revoking = true
+	if state == State.CONSTRUCTING:
+		_set_state(State.PAUSED)
+	_i2b2_b_revoking = false

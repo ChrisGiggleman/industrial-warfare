@@ -16,6 +16,19 @@ const A_SCOPE := "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.t
 const A_SCRIPT := "res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.gd"
 const A_POWER_DEMAND: int = 7
 var _a_mode: bool = false
+@export var enable_builder_execution_verification: bool = false
+const B2B_SCOPE := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn"
+const B2B_SCRIPT := "res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.gd"
+var _i2b2_b_mode: bool = false
+var _i2b2_b_controller_ref: WeakRef
+var _i2b2_b_token: RefCounted
+var _i2b2_b_action: StringName = &""
+var _i2b2_b_permit: bool = false
+var _i2b2_b_job_permit: bool = false
+var _i2b2_b_delta: float = 0.0
+var _i2b2_b_last_frame: int = -1
+var _i2b2_b_faulting: bool = false
+var _i2b2_b_fault_reason: StringName = &""
 var _a_escrow_ref: WeakRef
 var _a_token: RefCounted
 var _a_busy: bool = false
@@ -117,6 +130,7 @@ func _ready() -> void:
 	_c_mode = enable_physical_logistics_verification
 	_d_mode = enable_physical_return_verification
 	_a_mode = enable_escrow_verification
+	_i2b2_b_mode = enable_builder_execution_verification
 	set_process(false)
 	set_physics_process(false)
 	if enable_foundation:
@@ -209,6 +223,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var c_controller_count: int = 0
 	var c_stage_count: int = 0
 	var a_escrow_count: int = 0
+	var builder_count: int = 0
 	for candidate: Node in world.find_children("*", "", true, false):
 		if not _live(candidate):
 			continue
@@ -221,6 +236,8 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			c_stage_count += 1
 		if candidate is MainConstructionEscrowC5BI2B2A:
 			a_escrow_count += 1
+		if candidate is MainConstructionBuilderC5BI2B2B:
+			builder_count += 1
 		if _c_mode and (candidate is BlueprintConstructionMaterialStaging or candidate is BlueprintConstructionStagingInputPort):
 			return &"competing_staging"
 		if _b_mode:
@@ -256,8 +273,23 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 		return &"duplicate_or_missing_authority"
 	if not world.global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)):
 		return &"invalid_hub_transform"
-	if not _drone_inert(builder, HUB_POSITION + BUILDER_OFFSET):
+	if _i2b2_b_mode:
+		var execution := world.get_node_or_null("BuilderExecutionVerification") as MainConstructionBuilderC5BI2B2B
+		if builder_count != 1 or not _live(execution) or not execution.exact_context() or (_i2b2_b_controller_ref != null and _i2b2_b_controller_ref.get_ref() != execution):
+			return &"invalid_builder_service"
+		if _i2b2_b_token == null:
+			if not execution.pristine() or not builder._i2b2_b_role_latched:
+				return &"builder_not_pristine"
+		elif not execution.matches_original(self, _i2b2_b_token, builder, allowed_site, _job, _guard_token):
+			return &"builder_binding_invalid"
+	elif builder_count != 0:
+		return &"competing_builder_service"
+	if _i2b2_b_token == null and not _drone_inert(builder, HUB_POSITION + BUILDER_OFFSET):
 		return &"drone_not_inert"
+	if _i2b2_b_token != null:
+		for flag: String in DRONE_FLAGS:
+			if builder.get(flag) != false:
+				return &"legacy_builder_flag_changed"
 	if _c_mode:
 		var c := world.get_node_or_null("PhysicalLogisticsVerification") as MainConstructionLogisticsC5BI2B
 		var stage := world.get_node_or_null("PhysicalStagingVerification") as MainConstructionStagingC5BI2B
@@ -265,7 +297,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			return &"invalid_physical_services"
 		if _c_controller_ref != null and (_c_controller_ref.get_ref() != c or _c_stage_ref.get_ref() != stage):
 			return &"physical_service_identity_changed"
-		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + BUILDER_OFFSET)):
+		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or (_i2b2_b_token == null and not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + BUILDER_OFFSET))):
 			return &"invalid_physical_role_guard"
 		if not _c_launched:
 			if logistics._i2b_c_logistics_latched or not logistics.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + LOGISTICS_OFFSET)) or not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET) or not c.pristine(self, stage):
@@ -377,6 +409,8 @@ func configure_foundation() -> bool:
 	_latched = true
 	if _a_mode:
 		_a_escrow_ref = weakref(_scope().get_node("EscrowVerification"))
+	if _i2b2_b_mode:
+		_i2b2_b_controller_ref = weakref(_scope().get_node("BuilderExecutionVerification"))
 	if _c_mode:
 		_c_controller_ref = weakref(_scope().get_node("PhysicalLogisticsVerification"))
 		_c_stage_ref = weakref(_scope().get_node("PhysicalStagingVerification"))
@@ -531,7 +565,7 @@ func preflight_snapshot() -> Dictionary:
 		result.reason = &"settling" if _settling else &"creating"
 	elif _job != null:
 		var expected: int = ConstructionJob.State.QUEUED if _authorized_unclaimed else ConstructionJob.State.PLANNED
-		if not _site_pristine(site, _job, _plan_transform, expected) or not result.job_guarded or site.is_processing() or site.is_physics_processing():
+		if not (_i2b2_b_site_valid(site) if _i2b2_b_token != null else _site_pristine(site, _job, _plan_transform, expected)) or not result.job_guarded or site.is_processing() or site.is_physics_processing():
 			result.ready = false
 			result.reason = &"invalid_owned_plan"
 		else:
@@ -695,6 +729,14 @@ func i2b_take_job_permit(job: ConstructionJob, token: RefCounted, action: String
 	return true
 
 func _on_job_state_changed(state: int) -> void:
+	if _i2b2_b_mode and _job != null and _job.i2b2_b_guarded():
+		if state == ConstructionJob.State.CONSTRUCTING and _i2b2_b_action == &"grant" and not _i2b2_b_job_permit and not _quarantined:
+			return
+		if state == ConstructionJob.State.PAUSED and _job._i2b2_b_revoking:
+			return
+		if state in [ConstructionJob.State.CONSTRUCTING, ConstructionJob.State.PAUSED, ConstructionJob.State.COMPLETE]:
+			_a_fault(&"unexpected_builder_state")
+			return
 	if _permit_open:
 		_quarantined = true
 	elif _guard_action == &"queue" and not _settling and state == ConstructionJob.State.QUEUED:
@@ -743,6 +785,8 @@ func _finish_retirement(id: int) -> void:
 	print("I2B1-A: original site retired; slot available")
 
 func _exit_tree() -> void:
+	if _i2b2_b_mode and _job != null:
+		_job.i2b2_b_revoke_original(self, _guard_token)
 	_exiting = true
 	_a_permits.clear()
 	_a_busy = false
@@ -948,16 +992,16 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
 		return false
 	var current := get_tree().current_scene
-	if not _live(current) or current.scene_file_path != (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE)) or _scope().get_parent() != current:
+	if not _live(current) or current.scene_file_path != (B2B_SCOPE if _i2b2_b_mode else (A_SCOPE if _a_mode else (D_SCOPE if _d_mode else C_VERIFICATION_SCOPE))) or _scope().get_parent() != current:
 		return false
 	var script := current.get_script() as Script
-	return script != null and script.resource_path == (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT))
+	return script != null and script.resource_path == (B2B_SCRIPT if _i2b2_b_mode else (A_SCRIPT if _a_mode else (D_SCRIPT if _d_mode else C_VERIFICATION_SCRIPT)))
 
 func _reservation_context() -> bool:
 	return _c_context() if _c_mode else _b_context()
@@ -975,7 +1019,7 @@ func _c_fixture_caller(caller: Node) -> bool:
 	return _c_context() and _live(caller) and caller == get_tree().current_scene
 
 func _c_custody_valid(site: ConstructionSite) -> bool:
-	if not _c_context() or not _c_launched or not _live(site) or site != _original_site() or _job == null or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or not _site_pristine(site, _job, _plan_transform, ConstructionJob.State.QUEUED) or not _b_bill_matches(site) or not _live(_c_controller()) or not _live(_c_stage()) or _b_dock_ref == null:
+	if not _c_context() or not _c_launched or not _live(site) or site != _original_site() or _job == null or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or not (_i2b2_b_site_valid(site) if _i2b2_b_token != null else _site_pristine(site, _job, _plan_transform, ConstructionJob.State.QUEUED)) or not _b_bill_matches(site) or not _live(_c_controller()) or not _live(_c_stage()) or _b_dock_ref == null:
 		return false
 	return _c_controller().valid_custody(self, _c_worker(), site, _job, _guard_token, _b_dock_ref.get_ref() as PrototypeDroneStorageDock, _c_stage(), _b_bill.item, _b_bill.amount, _b_helper())
 
@@ -1147,6 +1191,8 @@ func _a_end_action() -> void:
 	_a_action = &""
 
 func _a_fault(reason: StringName) -> void:
+	if _i2b2_b_mode and not _i2b2_b_faulting:
+		_i2b2_b_fault(reason)
 	_a_end_action()
 	_a_fault_reason = reason
 	_quarantined = true
@@ -1166,6 +1212,8 @@ func _a_observe_escrow_fault(service: Node, token: RefCounted, reason: StringNam
 	_a_fault(reason)
 
 func escrow_action_for_verification(site: ConstructionSite, caller: Node, action: StringName) -> bool:
+	if _i2b2_b_token != null and action != &"observe":
+		return false
 	if not _a_context() or not _c_fixture_caller(caller) or not _latched or _exiting or _quarantined or _settling or _a_busy or _c_busy or _b_busy or not _live(site) or site != _original_site() or site.job != _job or not _authorized_unclaimed:
 		return false
 	if not preflight_snapshot().ready or not _b_live_admission(site):
@@ -1218,3 +1266,120 @@ func i2b_a_snapshot() -> Dictionary:
 	var site := _original_site()
 	var ready: bool = _a_context() and not _quarantined and bool(preflight_snapshot().get("ready", false))
 	return {"enabled": _a_context(), "escrow": escrow.snapshot() if _live(escrow) else {}, "materials_ready": ready and _a_sealed_valid(site), "power_ready": ready and _a_allocation_matches(site), "quarantined": _quarantined, "fault": _a_fault_reason, "progress": _job.get_progress() if _job != null else 0.0}
+
+func _i2b2_b_context() -> bool:
+	return _i2b2_b_mode and enable_builder_execution_verification and _a_context()
+
+func _i2b2_b_controller() -> MainConstructionBuilderC5BI2B2B:
+	return _i2b2_b_controller_ref.get_ref() as MainConstructionBuilderC5BI2B2B if _i2b2_b_controller_ref != null else null
+
+func _i2b2_b_job_phase_matches(site: ConstructionSite, job: ConstructionJob) -> bool:
+	if not _i2b2_b_context() or _i2b2_b_token == null or not _live(site) or site != _original_site() or job != _job or site.job != job or not job.i2b2_b_guarded():
+		return false
+	var c := _i2b2_b_controller()
+	if not _live(c):
+		return false
+	if job.state == ConstructionJob.State.QUEUED:
+		return c.phase in [&"outbound", &"arrived"] and job.get_progress() == 0.0 and job._lifecycle.state == ConstructionLifecycle.State.PLANNED and not job._power_available and not job._materials_available and not job._workers_available
+	if job.state == ConstructionJob.State.CONSTRUCTING:
+		return c.phase in [&"working", &"completion_pending"] and c.slot_matches(job._i2b2_b_slot) and job.get_wait_reasons().is_empty() and job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and job.get_progress() >= 0.0 and job.get_progress() < 1.0
+	return job.state == ConstructionJob.State.PAUSED and c.phase == &"quarantined" and job._i2b2_b_invalidated and not job._power_available and not job._materials_available and not job._workers_available and job.get_progress() < 1.0
+
+func _i2b2_b_site_valid(site: ConstructionSite) -> bool:
+	if not _i2b2_b_job_phase_matches(site, _job) or site.get_parent() != _scope() or site.get_instance_id() != _plan_id or site.target_definition != PRESS or site.footprint != PRESS.footprint_tiles or not site.global_transform.is_equal_approx(_plan_transform):
+		return false
+	return _job.priority == ConstructionJob.Priority.NORMAL and _job._configured and _job._requires_power and _job._requires_materials and _job._requires_workers and not _job._c5p_builder_guard_latched and _job._lifecycle.required_seconds == PRESS.construction_seconds and _job._lifecycle.work_multiplier == 1.0 and is_finite(_job._lifecycle.elapsed_seconds) and _job._lifecycle.elapsed_seconds >= 0.0 and _job._lifecycle.elapsed_seconds <= 17.9 and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled and not site.is_processing() and not site.is_physics_processing()
+
+func _i2b2_b_live_execution(site: ConstructionSite) -> bool:
+	return _i2b2_b_context() and not _quarantined and not _exiting and _latched and _authorized_unclaimed and _live(site) and site == _original_site() and site.job == _job and _job.i2b2_b_guarded() and preflight_snapshot().ready and _b_live_admission(site) and _a_sealed_valid(site) and _a_allocation_matches(site)
+
+func i2b2_b_take_controller_permit(controller: Node, token: RefCounted, action: StringName, delta: float) -> bool:
+	if not _i2b2_b_context() or _quarantined or _exiting or not _i2b2_b_permit or controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token or action != _i2b2_b_action or delta != _i2b2_b_delta:
+		return false
+	_i2b2_b_permit = false
+	return true
+
+func i2b2_b_take_job_permit(job: ConstructionJob, generation: RefCounted, slot: RefCounted, action: StringName, delta: float) -> bool:
+	var c := _i2b2_b_controller()
+	if not _i2b2_b_context() or _quarantined or _exiting or not _i2b2_b_job_permit or _i2b2_b_permit or job != _job or generation != _guard_token or action != _i2b2_b_action or delta != _i2b2_b_delta or not _live(c) or not c.slot_matches(slot) or not c.arrival_proof():
+		return false
+	if not _a_allocation_matches(_original_site()) or not _b_live_admission(_original_site()):
+		return false
+	_i2b2_b_job_permit = false
+	return true
+
+func _i2b2_b_fault(reason: StringName) -> void:
+	if _i2b2_b_faulting:
+		return
+	_i2b2_b_faulting = true
+	_i2b2_b_permit = false
+	_i2b2_b_job_permit = false
+	_i2b2_b_action = &""
+	if _i2b2_b_fault_reason == &"":
+		_i2b2_b_fault_reason = reason
+	_quarantined = true
+	var c := _i2b2_b_controller()
+	if is_instance_valid(c):
+		c.invalidate(self, _i2b2_b_token)
+	if _job != null:
+		_job.i2b2_b_revoke_original(self, _guard_token)
+	_i2b2_b_faulting = false
+
+func i2b2_b_dependency_exiting(controller: Node, token: RefCounted) -> void:
+	if _exiting or _i2b2_b_faulting or controller != _i2b2_b_controller() or token == null or token != _i2b2_b_token:
+		return
+	_a_fault(&"builder_dependency_exiting")
+
+func builder_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
+	if not _i2b2_b_context() or not _c_fixture_caller(caller) or _quarantined or _exiting or _i2b2_b_action != &"" or _a_busy or _b_busy or _c_busy or not _live(site) or site != _original_site() or site.job != _job:
+		return false
+	if action not in [&"dispatch", &"step", &"grant", &"work", &"observe"]:
+		return false
+	var motion := action in [&"step", &"work"]
+	if (motion and (not is_finite(delta) or delta <= 0.0 or delta > 0.1)) or (not motion and delta != 0.0):
+		return false
+	var c := _i2b2_b_controller()
+	if not _i2b2_b_live_execution(site):
+		if _i2b2_b_token != null:
+			_a_fault(&"builder_live_execution_fault")
+		return false
+	if action == &"observe":
+		return true
+	if not _live(c):
+		return false
+	if action == &"dispatch":
+		if _i2b2_b_token != null or not c.pristine():
+			return false
+	elif _i2b2_b_token == null or not c.can_action(action):
+		return false
+	var frame := Engine.get_physics_frames()
+	if (motion or action == &"grant") and _i2b2_b_last_frame == frame:
+		return false
+	if motion or action == &"grant":
+		_i2b2_b_last_frame = frame
+	if action == &"dispatch":
+		_i2b2_b_token = RefCounted.new()
+	_i2b2_b_action = action
+	_i2b2_b_delta = delta
+	_i2b2_b_permit = true
+	_i2b2_b_job_permit = action in [&"grant", &"work"]
+	var ok := c.run_action(self, _i2b2_b_token, action, delta, (_refs["builder"] as WeakRef).get_ref() as PrototypeConstructionWorkerDrone, site, _job, _guard_token, _a_escrow().snapshot().sealed, _a_allocation_order)
+	if ok and action == &"grant":
+		ok = _job.i2b2_b_grant_original(self, _guard_token, c.slot_token())
+	elif ok and action == &"work":
+		ok = _job.i2b2_b_work_original(self, _guard_token, c.slot_token(), delta)
+		if ok and _job._lifecycle.elapsed_seconds >= 17.9:
+			c.phase = &"completion_pending"
+	var consumed := not _i2b2_b_permit and not _i2b2_b_job_permit
+	_i2b2_b_permit = false
+	_i2b2_b_job_permit = false
+	_i2b2_b_action = &""
+	if not ok or not consumed or not _i2b2_b_live_execution(site):
+		_a_fault(&"builder_action_quarantined")
+		return false
+	site._refresh_progress_label()
+	return true
+
+func i2b2_b_snapshot() -> Dictionary:
+	var c := _i2b2_b_controller()
+	return {"enabled": _i2b2_b_context(), "builder": c.snapshot() if is_instance_valid(c) else {}, "fault": _i2b2_b_fault_reason, "quarantined": _quarantined, "progress": _job.get_progress() if _job != null else 0.0}
