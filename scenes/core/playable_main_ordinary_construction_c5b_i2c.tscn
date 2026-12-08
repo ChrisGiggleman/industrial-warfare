@@ -92,7 +92,7 @@ enable_reservation_verification = true
 script = ExtResource("10_log")
 enable_physical_logistics_verification = true
 
-[node name="PhysicalStagingVerification" type="Node" parent="."]
+[node name="PhysicalStagingVerification" type="Node3D" parent="."]
 script = ExtResource("11_stage")
 enable_physical_logistics_verification = true
 
