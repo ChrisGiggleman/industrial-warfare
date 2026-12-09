@@ -414,9 +414,26 @@ func _run() -> void:
 	assert(await _wait(func() -> bool: return authority._i2b2_b_controller().phase == &"working", "finite work"))
 	assert(authority._a_allocator().get_allocated_units(site) == 7 and site.job.state == ConstructionJob.State.CONSTRUCTING)
 	assert(await _wait(func() -> bool: return site.job._lifecycle.elapsed_seconds >= 0.5, "bounded work"))
-	assert(await _wait(func() -> bool: return authority._i2b2_b_controller().phase == &"completion_pending", "final work"))
-	assert(is_equal_approx(site.job._lifecycle.elapsed_seconds, 17.9) and _snapshot().committed == 0)
+	# Observe every physics-frame boundary, before the next driver tick.
+	# Waiting for process_frame as well can skip a short-lived phase when
+	# the engine catches up several physics frames in one rendered frame.
+	var saw_preterminal := false
+	for frame_index in range(7200):
+		if authority._quarantined or not is_instance_valid(site) or authority._original_site() != site:
+			break
+		if authority._i2b2_b_controller().phase == &"completion_pending":
+			assert(site.job == first_job and authority._guard_token == first_generation)
+			assert(first_job.state == ConstructionJob.State.CONSTRUCTING and not first_job.is_complete())
+			assert(first_job._lifecycle.elapsed_seconds == 17.9 and first_job.get_progress() < 1.0)
+			assert(_snapshot().committed == 0 and _snapshot().sealed == 5 and _snapshot().accounted == 15)
+			assert(authority._a_allocator().get_allocated_units(site) == 7)
+			saw_preterminal = true
+			print("G preterminal observation: 17.9/18.0 seconds, sealed 5, committed 0, grant 7 PASS")
+			break
+		await get_tree().physics_frame
+	assert(saw_preterminal, "G preterminal boundary not observed: " + str(_snapshot()))
 	assert(await _wait(_ready_idle, "commit and retire"))
+	assert(first_job.is_complete() and first_job._lifecycle.elapsed_seconds == 18.0 and first_job.get_progress() == 1.0, "G original job terminal completion not proved")
 	assert(_registered() and _ledger(10, 5, 1, 0))
 	assert(not is_instance_id_valid(first_id) and _snapshot().grant == 0)
 	assert(authority._c_worker().global_position.is_equal_approx(Vector3(-5.15, 2, 3.5)))
