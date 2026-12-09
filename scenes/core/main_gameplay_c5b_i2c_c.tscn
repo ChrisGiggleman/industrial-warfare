@@ -112,6 +112,7 @@ enable_recovery_verification = true
 [node name="InteractiveConstructionDriver" type="Node" parent="."]
 script = ExtResource("15_driver")
 enable_interactive_driver = true
+enemy_preparation_seconds = 120.0
 
 [node name="ConstructionStatus" type="CanvasLayer" parent="."]
 layer = 4

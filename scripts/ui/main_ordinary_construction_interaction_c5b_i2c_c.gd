@@ -33,3 +33,11 @@ func _handle_guarded_player_demolition(target: Node) -> bool:
 		demolition_hover_target = null
 	_i2_result(&"press_demolished" if is_instance_valid(cache) else &"press_demolition_denied")
 	return true
+
+# Match the authoritative inset footprint test for production Press plans.
+# Keep real overlap blocked; exact shared edges are not physical overlap.
+func _is_placement_clear() -> bool:
+	if _i2_scope() and blueprint_mode_active and _get_selected_building_definition() == I2_PRESS and is_instance_valid(placement_ghost):
+		var owner := _i2_owner()
+		return is_instance_valid(owner) and owner._plan_geometry(placement_ghost.global_transform) and _blueprint_placement_clear(I2_PRESS, placement_ghost.global_transform)
+	return super._is_placement_clear()

@@ -24,6 +24,7 @@ const ARRIVAL_EPSILON: float = 0.001
 
 var current_target: Node3D = null
 var movement_status: String = "Idle"
+var preparation_remaining: float = 0.0
 
 
 # =============================================================================
@@ -110,6 +111,11 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if delta <= 0.0:
+		return
+	if preparation_remaining > 0.0:
+		preparation_remaining = maxf(0.0, preparation_remaining - delta)
+		current_target = null
+		movement_status = "Preparing"
 		return
 
 	if (

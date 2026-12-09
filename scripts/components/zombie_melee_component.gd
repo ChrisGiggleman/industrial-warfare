@@ -52,6 +52,10 @@ func _physics_process(delta: float) -> void:
 		attack_status = "No Movement"
 		return
 
+	if movement.preparation_remaining > 0.0 or movement.movement_status == "Preparing":
+		attack_status = "Preparing"
+		return
+
 	var target: Node3D = movement.current_target
 	if (
 		not is_instance_valid(target)

@@ -145,28 +145,29 @@ func covers_site(site: ConstructionSite) -> bool:
 		or site.footprint.x < 1 or site.footprint.y < 1
 	):
 		return false
-	var half_x: float = float(site.footprint.x) * 0.5
-	var half_z: float = float(site.footprint.y) * 0.5
+	return footprint_covered_corners(site.global_transform, site.footprint) == 4
+
+func footprint_covered_corners(placement: Transform3D, footprint: Vector2i) -> int:
+	if not placement.is_finite() or footprint.x < 1 or footprint.y < 1:
+		return 0
+	var half_x: float = float(footprint.x) * 0.5
+	var half_z: float = float(footprint.y) * 0.5
 	var corners: Array[Vector3] = [
 		Vector3(-half_x, 0, -half_z),
 		Vector3(-half_x, 0, half_z),
 		Vector3(half_x, 0, -half_z),
 		Vector3(half_x, 0, half_z)
 	]
+	var best := 0
 	for power_node: ConstructionPowerNetworkNode in get_energized_nodes():
-		var inside: bool = true
+		var count := 0
 		for corner: Vector3 in corners:
-			var world_position: Vector3 = site.to_global(corner)
-			var delta: Vector2 = Vector2(
-				world_position.x - power_node.global_position.x,
-				world_position.z - power_node.global_position.z
-			)
-			if delta.length() > power_node.coverage_radius + 0.0001:
-				inside = false
-				break
-		if inside:
-			return true
-	return false
+			var world_position: Vector3 = placement * corner
+			var delta := Vector2(world_position.x - power_node.global_position.x, world_position.z - power_node.global_position.z)
+			if delta.length() <= power_node.coverage_radius + 0.0001:
+				count += 1
+		best = maxi(best, count)
+	return best
 
 
 func _registered(node: ConstructionPowerNetworkNode) -> bool:

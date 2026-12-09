@@ -91,6 +91,7 @@ var _b_bill: Dictionary = {}
 var _b_geometry_ready: bool = false
 var _b_deny_queue_once: bool = false
 var b_last_result: StringName = &"not_attempted"
+var c1r_admission_detail: StringName = &"not_attempted"
 const SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.tscn"
 const HUB_SCENE := "res://scenes/buildings/prototype_main_hub.tscn"
 const INTERACTION_PATH := "res://scripts/ui/main_ordinary_construction_interaction_c5b_i2b.gd"
@@ -512,6 +513,21 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 func _b_stock_pristine(hub: PrototypePowerStructure, stock: InventoryComponent) -> bool:
 	return stock.max_capacity == 40 and stock.get_total_amount() == 0 and stock.get_mutation_revision() == 0 and not stock.enable_isolated_drone_claims and not stock.enable_isolated_drone_return_claims and stock._drone_stock_claims.is_empty() and stock._drone_return_claims.is_empty() and not hub.has_meta(&"iw_prototype_starter_stock_seeded")
 
+# Ignore only the selection Area of a live production conveyor; its
+# physical body and all unrelated obstacles remain in the query.
+func _c1r_selection_exclusions(world: Node) -> Array[RID]:
+	var result: Array[RID] = []
+	if not enable_main_gameplay_construction or not _live(world) or world.scene_file_path != "res://scenes/core/main_gameplay_c5b_i2c_c.tscn":
+		return result
+	for child: Node in world.get_children():
+		if not child is ConveyorSegment or not _live(child) or not child.is_in_group("player_built") or child.is_in_group("construction_preview"):
+			continue
+		var area := child.get_node_or_null("InteractionHitbox") as Area3D
+		var body := child.get_node_or_null("ConveyorBody") as StaticBody3D
+		if _live(area) and _live(body) and area.collision_layer == 2 and area.collision_mask == 0 and (body.collision_layer & 4) != 0:
+			result.append(area.get_rid())
+	return result
+
 func _placement_clear(nodes: Dictionary) -> bool:
 	var world := nodes.world as Node3D
 	var hub := nodes.hub as PrototypePowerStructure
@@ -534,7 +550,8 @@ func _placement_clear(nodes: Dictionary) -> bool:
 	query.transform = Transform3D(Basis.IDENTITY, hub.global_position + Vector3(0, 0.5, 0))
 	query.collision_mask = 6 # Main blockers and resource bodies
 	query.collide_with_areas = true
-	var excluded: Array[RID] = [(nodes.body as StaticBody3D).get_rid()]
+	var excluded := _c1r_selection_exclusions(world)
+	excluded.append((nodes.body as StaticBody3D).get_rid())
 	query.exclude = excluded
 	return physics.intersect_shape(query, 1).is_empty()
 
@@ -687,9 +704,10 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null) -> 
 	query.transform = Transform3D(Basis.IDENTITY, placement.origin + Vector3.UP * 0.5)
 	query.collision_mask = 6
 	query.collide_with_areas = true
+	var excluded := _c1r_selection_exclusions(world)
 	if owned_body != null:
-		var excluded: Array[RID] = [owned_body.get_rid()]
-		query.exclude = excluded
+		excluded.append(owned_body.get_rid())
+	query.exclude = excluded
 	return physics.intersect_shape(query, 1).is_empty()
 
 func preflight_snapshot() -> Dictionary:
@@ -795,7 +813,8 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 		_b_shape = site._collision.shape as BoxShape3D
 		_b_geometry_ready = false
 		call_deferred("_b_sync_geometry", _plan_id, _guard_token)
-	print("I2B1-B GUARDED PLANNED: Press | site " if _b_mode else "I2B1-A GUARDED PLANNED: Press | site ", _plan_id, " | 0% | E execution disabled | X cancel")
+	c1r_admission_detail = &"not_attempted"
+	print("I2B1-B GUARDED PLANNED: Press | site " if _b_mode else "I2B1-A GUARDED PLANNED: Press | site ", _plan_id, " | 0% | E/Ctrl+E authorize | X cancel" if _i2c_b_mode else " | 0% | E execution disabled | X cancel")
 	return true
 
 func abort_plan(ticket: RefCounted, caller: Node) -> void:
@@ -1065,15 +1084,30 @@ func _b_geometry(site: ConstructionSite) -> bool:
 	return _placement_clear(nodes) and _plan_geometry(_plan_transform, body)
 
 func _b_live_admission(site: ConstructionSite) -> bool:
-	if not _reservation_context() or not _b_bill_matches(site) or not _b_geometry(site):
-		return false
+	return _c1r_admission_reason(site) == &"eligible"
+
+func _c1r_admission_reason(site: ConstructionSite) -> StringName:
+	if not _reservation_context():
+		return &"construction_context_unavailable"
+	if not _b_bill_matches(site):
+		return &"site_or_bill_invalid"
+	if not _b_geometry_ready:
+		return &"waiting_for_geometry_sync"
+	if not _b_geometry(site):
+		return &"hub_or_site_geometry_blocked"
 	var hub := (_refs["hub"] as WeakRef).get_ref() as PrototypePowerStructure
 	var network := (_refs["network"] as WeakRef).get_ref() as ConstructionPowerCoverageNetwork
 	var dock := _b_dock_ref.get_ref() as PrototypeDroneStorageDock
-	if not _live(hub) or not _live(network) or not _live(dock) or not dock.available:
-		return false
+	if not _live(hub) or not _live(network) or not _live(dock):
+		return &"construction_service_unavailable"
+	if not dock.available:
+		return &"pickup_dock_unavailable"
 	var node := hub.get_power_node()
-	return _live(node) and hub.get_health().is_intact() and hub.service_enabled and hub.generator_enabled and node.operational and node.source_online and network.is_energized(node) and network.covers_site(site)
+	if not _live(node) or not hub.get_health().is_intact() or not hub.service_enabled or not hub.generator_enabled or not node.operational or not node.source_online or not network.is_energized(node):
+		return &"construction_power_offline"
+	if not network.covers_site(site):
+		return &"footprint_outside_power_coverage"
+	return &"eligible"
 
 func _b_integrity(site: ConstructionSite) -> bool:
 	# Identity and ledger loss are terminal; recoverable admission denials
@@ -1123,10 +1157,12 @@ func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
 	if not _b_integrity(site):
 		return false
 	var s := preflight_snapshot()
-	if not s.ready or s.reason != &"planned_busy" or not _b_live_admission(site):
+	c1r_admission_detail = _c1r_admission_reason(site) if s.ready and s.reason == &"planned_busy" else StringName(s.reason)
+	if c1r_admission_detail != &"eligible":
 		b_last_result = &"admission_denied"
 		return false
 	if _b_helper().stock().get_unreserved_amount(_b_bill.item) < int(_b_bill.amount):
+		c1r_admission_detail = &"insufficient_stock"
 		b_last_result = &"insufficient_stock"
 		return false
 	_b_busy = true
@@ -1156,6 +1192,7 @@ func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
 		b_last_result = &"post_queue_integrity_fault"
 		return false
 	b_last_result = &"queued_reserved"
+	c1r_admission_detail = &"approved"
 	return true
 
 func _b_cancel(site: ConstructionSite, caller: Node) -> bool:
