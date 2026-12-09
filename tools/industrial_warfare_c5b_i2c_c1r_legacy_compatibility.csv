@@ -1,0 +1,5 @@
+Wave,Order,Scene,ExpectedChecks,SourceSelection,Configuration
+1,1,main_ordinary_construction_guarded_ownership_c5b_i2b1a_test.tscn,16,I2CB 1/3,legacy_entry
+1,2,main_construction_foundation_c5b_i1_test.tscn,14,I2CB 1/6,legacy_entry
+1,3,main_ordinary_construction_planning_c5b_i2a_test.tscn,15,I2CB 1/7,legacy_entry
+1,4,main_ordinary_construction_production_readiness_c5b_i2c_c0_test.tscn,16,I2C-C0 isolated,legacy_entry

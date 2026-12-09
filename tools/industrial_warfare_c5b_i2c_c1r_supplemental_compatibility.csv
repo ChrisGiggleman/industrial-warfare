@@ -1,0 +1,8 @@
+Wave,Order,Scene,ExpectedChecks,SourceSelection,Configuration
+1,1,prototype_moving_zombie_test.tscn,9,Existing source PASS labels and footer,production
+1,2,zombie_building_melee_test.tscn,12,Existing source PASS labels and footer,production
+1,3,live_zombie_melee_integration_test.tscn,12,Existing source PASS labels and footer,production
+1,4,live_zombie_destruction_test.tscn,12,Existing source PASS labels and footer,production
+1,5,live_zombie_conveyor_destruction_test.tscn,12,Existing source PASS labels and footer,production
+1,6,live_moving_zombie_integration_test.tscn,12,Existing source PASS labels and footer,production
+1,7,conveyor_building_placement_snap_test.tscn,8,Existing source PASS labels and footer,production

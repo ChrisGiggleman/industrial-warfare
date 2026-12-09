@@ -1,0 +1,31 @@
+Wave,Order,Scene,ExpectedChecks,SourceSelection,Configuration
+1,1,main_ordinary_construction_main_integration_c5b_i2c_c1_test.tscn,12,I2C-C1 isolated,production
+1,2,main_ordinary_construction_interactive_c5b_i2c_test.tscn,16,I2C-B isolated,production
+1,3,main_ordinary_construction_preview_c5b_i2c_f2_test.tscn,8,I2C-B F2 isolated,production
+1,4,main_ordinary_construction_recovery_c5b_i2c_test.tscn,24,I2CB 8/6,production
+1,5,main_ordinary_construction_completion_c5b_i2b2c_test.tscn,20,I2CB 8/5,production
+1,6,main_ordinary_construction_builder_c5b_i2b2b_test.tscn,18,I2CB 8/4,production
+1,7,main_ordinary_construction_escrow_c5b_i2b2a_test.tscn,18,I2CB 1/1,production
+1,8,main_ordinary_construction_physical_return_c5b_i2b1d_test.tscn,16,I2CB 1/2,production
+1,9,main_ordinary_construction_material_reservation_c5b_i2b1b_test.tscn,16,I2CB 1/4,production
+1,10,main_ordinary_construction_physical_logistics_c5b_i2b1c_test.tscn,16,I2CB 1/5,production
+1,11,construction_power_coverage_e3d5c3a_test.tscn,16,I2CB 3/7,production
+1,12,finite_construction_power_e3d5c3b2_test.tscn,18,I2CB 1/13,production
+1,13,completed_power_structures_e3d5c3b1_test.tscn,16,I2CB 3/8,production
+1,14,world_salvage_destruction_test.tscn,12,I2CB 7/14,production
+1,15,destruction_cargo_recovery_test.tscn,12,I2CB 7/15,production
+2,1,factory_grid_alignment_test.tscn,9,I2CB 6/13,production
+2,2,factory_grid_all_buildings_test.tscn,5,I2CB 8/2,production
+2,3,construction_site_test.tscn,4,I2CB 6/10,production
+2,4,universal_construction_site_test.tscn,15,I2CB 6/11,production
+2,5,item_port_transfer_test.tscn,7,I2CB 7/4,production
+2,6,manufacturing_transaction_test.tscn,9,I2CB 7/5,production
+2,7,recipe_output_capacity_test.tscn,11,I2CB 7/6,production
+2,8,conveyor_automatic_loading_test.tscn,10,I2CB 7/7,production
+2,9,conveyor_automatic_unloading_test.tscn,9,I2CB 7/8,production
+2,10,conveyor_connected_transport_test.tscn,7,I2CB 7/9,production
+2,11,conveyor_physical_only_conservation_test.tscn,9,I2CB 7/12,production
+2,12,timed_storage_conveyor_delivery_test.tscn,6,I2CB 7/13,production
+2,13,building_health_integration_test.tscn,11,I2CB 7/1,production
+2,14,all_building_blueprint_activation_e3c3b_test.tscn,16,I2CB 8/3,production
+2,15,playable_construction_power_e3d5c5x1_test.tscn,9,I2CB 2/15,production
