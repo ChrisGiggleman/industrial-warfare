@@ -263,7 +263,8 @@ func _run() -> void:
 	# Independent short authored preparation config: enemy stays enabled
 	# and resumes its real movement and melee without test-forced targeting.
 	await _setup(3.0)
-	var target := await _place(KEY_3, 0, Vector3(2.5, 0, -2.5))
+	# Storage has an odd 1x3 footprint; its legal origins use integer X/Z.
+	var target := await _place(KEY_3, 0, Vector3(2, 0, -3))
 	var health := target.get_node("BuildingHealthComponent") as BuildingHealthComponent
 	var hp := health.current_health
 	assert(_enemy().can_process() and _movement().preparation_remaining > 0.0 and _melee().attacks_landed == 0)
