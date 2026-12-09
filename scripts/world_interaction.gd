@@ -1351,6 +1351,11 @@ func _clear_demolition_hover() -> void:
 #
 # Objects that are selectable but not player-built remain protected.
 
+# Exact opt-in adapters may consume a guarded removal request. Legacy
+# interaction never intercepts it and retains the existing removal path.
+func _handle_guarded_player_demolition(_target: Node) -> bool:
+	return false
+
 func _try_demolish_under_mouse() -> void:
 	var mouse_position: Vector2 = get_viewport().get_mouse_position()
 
@@ -1433,6 +1438,9 @@ func _try_demolish_under_mouse() -> void:
 			# =============================================================================
 			# EXECUTE EXISTING DEMOLITION
 			# =============================================================================
+
+			if _handle_guarded_player_demolition(current_node):
+				return
 
 			print("Demolished ", current_node.name)
 

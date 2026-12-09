@@ -40,7 +40,15 @@ func _on_building_health_depleted(source: Node3D) -> void:
 	if not is_instance_valid(health) or health.is_intact():
 		return
 
-	var cache := try_destroy_with_salvage(source)
+	var cache: WorldSalvageCache
+	if _i2c_c_press(source):
+		if _c_route_source != null:
+			return
+		_c_route_source = weakref(source)
+		_c_route_cause = &"combat"
+		cache = _i2c_c_destroy(source, &"combat")
+	else:
+		cache = try_destroy_with_salvage(source)
 	if not is_instance_valid(cache):
 		# A failed salvage transaction does not delete the structure.
 		# It remains disabled at zero HP for recovery/retry later.
@@ -134,6 +142,10 @@ func _is_valid_world_target(source: Node3D) -> bool:
 # A failed transaction removes the empty cache and leaves the source intact.
 
 func try_destroy_with_salvage(source: Node3D) -> WorldSalvageCache:
+	# Production Press removal has only the real health listener or the
+	# registered player-demolition intent as an entry point.
+	if _i2c_c_press(source):
+		return null
 	if not _is_valid_world_target(source):
 		return null
 
@@ -159,4 +171,128 @@ func try_destroy_with_salvage(source: Node3D) -> WorldSalvageCache:
 
 	cache.refresh_display()
 	successful_destructions += 1
+	return cache
+
+# I2C-C0: exact production transaction handshake. The service owns the
+# one-use token and real cargo transaction, not a caller-supplied receipt.
+const C_WORLD := "res://scenes/core/main_gameplay_c5b_i2c_c.tscn"
+const C_PRESS := "res://scenes/buildings/prototype_ammunition_press.tscn"
+const C_OWNER := "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd"
+var _c_loss: Dictionary = {}
+var _c_route_source: WeakRef
+var _c_route_cause: StringName = &""
+
+func _i2c_c_press(source: Node3D) -> bool:
+	var world := get_parent()
+	return is_instance_valid(world) and world.scene_file_path == C_WORLD and is_instance_valid(source) and source.scene_file_path == C_PRESS
+
+func _i2c_c_owner() -> Node:
+	var world := get_parent()
+	if not is_instance_valid(world) or world.scene_file_path != C_WORLD or world.get_node_or_null("WorldDestructionService") != self:
+		return null
+	var authority := world.get_node_or_null("OrdinaryConstructionAuthority")
+	if not is_instance_valid(authority) or authority.get_script() == null or authority.get_script().resource_path != C_OWNER or not bool(authority.call("_i2c_c_service_valid", self)):
+		return null
+	return authority
+
+func _i2c_c_cargo(source: Node) -> Dictionary:
+	var result: Dictionary = {}
+	var inventories := DestructionCargoRecovery.collect_inventories(source)
+	if inventories.is_empty():
+		return {}
+	for inventory: InventoryComponent in inventories:
+		if not is_instance_valid(inventory) or inventory.is_queued_for_deletion():
+			return {}
+		for item: Variant in inventory.items:
+			if not item is ItemDefinition or not is_instance_valid(item) or not inventory.items[item] is int or int(inventory.items[item]) <= 0:
+				return {}
+			result[item] = int(result.get(item, 0)) + int(inventory.items[item])
+	result.make_read_only()
+	return result
+
+func _i2c_c_take_loss(authority: Node, source: Node3D, ticket: RefCounted, action: StringName, cache: Node3D) -> bool:
+	if _c_loss.is_empty() or authority != _c_loss.authority or source != _c_loss.source or ticket != _c_loss.ticket or action != _c_loss.permit or (action == &"finish" and cache != _c_loss.cache):
+		return false
+	_c_loss.permit = &""
+	return true
+
+func request_guarded_press_demolition(caller: Node, source: Node3D) -> WorldSalvageCache:
+	var authority := _i2c_c_owner()
+	if not is_instance_valid(authority) or not _i2c_c_press(source) or caller != get_parent().get_node_or_null("WorldInteraction") or not bool(authority.call("_caller_valid", caller)) or not caller.has_method("_i2c_c_demolition_intent") or not bool(caller.call("_i2c_c_demolition_intent", source)):
+		return null
+	if source.has_method("can_demolish_safely") and not bool(source.call("can_demolish_safely")):
+		return null
+	if _c_route_source != null:
+		return null
+	_c_route_source = weakref(source)
+	_c_route_cause = &"demolition"
+	return _i2c_c_destroy(source, &"demolition")
+
+func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
+	if _c_route_source == null or _c_route_source.get_ref() != source or _c_route_cause != cause:
+		return null
+	_c_route_source = null
+	_c_route_cause = &""
+	var authority := _i2c_c_owner()
+	if not is_instance_valid(authority) or not _i2c_c_press(source) or not _is_valid_world_target(source) or not _c_loss.is_empty():
+		return null
+	var health := source.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	if not is_instance_valid(health) or (cause == &"combat" and health.current_health != 0) or (cause == &"demolition" and not health.is_intact()) or cause not in [&"combat", &"demolition"]:
+		return null
+	var cargo := _i2c_c_cargo(source)
+	if not cargo.is_read_only():
+		return null
+	var world := get_parent() as Node3D
+	var cache := SALVAGE_SCENE.instantiate() as WorldSalvageCache
+	if not is_instance_valid(cache):
+		return null
+	world.add_child(cache)
+	cache.global_position = source.global_position
+	if not is_instance_valid(cache.inventory) or cache.inventory.get_total_amount() != 0 or not DestructionTransaction.can_destroy(source, cache.inventory):
+		world.remove_child(cache)
+		cache.free()
+		return null
+	var ticket := RefCounted.new()
+	_c_loss = {"authority": authority, "source": source, "ticket": ticket, "permit": &"begin", "cache": cache}
+	if not bool(authority.call("_i2c_c_begin_loss", self, source, cause, ticket, cargo)) or _c_loss.permit != &"":
+		_c_loss = {}
+		world.remove_child(cache)
+		cache.free()
+		return null
+	if not DestructionTransaction.try_destroy(source, cache.inventory):
+		_c_loss.permit = &"abort"
+		authority.call("_i2c_c_abort_loss", self, ticket)
+		var restored := _c_loss.permit == &"" and _i2c_c_cargo(source) == cargo and cache.inventory.get_total_amount() == 0
+		_c_loss = {}
+		if restored:
+			world.remove_child(cache)
+			cache.free()
+		else:
+			# Preserve any actually transferred cargo; never erase it.
+			authority.set("_quarantined", true)
+			cache.refresh_display()
+		return null
+	# Exact real receipt: all source cargo is empty and the new independent
+	# cache owns exactly the preflight quantities, after the source was
+	# disabled and queued by the existing destruction transaction.
+	var after := _i2c_c_cargo(source)
+	if not source.is_queued_for_deletion() or source.process_mode != Node.PROCESS_MODE_DISABLED or not after.is_read_only() or not after.is_empty() or cache.inventory.items != cargo:
+		authority.set("_quarantined", true)
+		_c_loss = {}
+		cache.refresh_display()
+		return null
+	_c_loss.permit = &"finish"
+	var proved := bool(authority.call("_i2c_c_finish_loss", self, ticket, source, cache)) and _c_loss.permit == &""
+	_c_loss = {}
+	cache.refresh_display()
+	if not proved:
+		authority.set("_quarantined", true)
+		return null
+	successful_destructions += 1
+	var interaction := world.get_node_or_null("WorldInteraction")
+	if is_instance_valid(interaction) and interaction.get("selected_object") == source:
+		interaction.call("_select_object", null)
+	var hud := world.get_node_or_null("ProductionDebugHUD") as ProductionDebugHUD
+	if is_instance_valid(hud) and hud.selected_building == source:
+		hud.clear_selection()
 	return cache

@@ -1916,7 +1916,7 @@ var _i2b_c_job: ConstructionJob
 
 func _i2c_b_worker_scope(startup: bool = false) -> bool:
 	var root := get_parent()
-	if not _delivery_live(root) or root.scene_file_path != "res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn" or (root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self):
+	if not _delivery_live(root) or root.scene_file_path not in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn"] or (root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self):
 		return false
 	var owner := root.get_node_or_null("OrdinaryConstructionAuthority")
 	if not is_instance_valid(owner):

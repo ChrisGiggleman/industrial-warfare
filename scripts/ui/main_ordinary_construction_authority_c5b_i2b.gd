@@ -162,6 +162,10 @@ const I2C_B_HOST := "res://tests/main_ordinary_construction_interactive_c5b_i2c_
 const I2C_B_HOST_SCRIPT := "res://tests/main_ordinary_construction_interactive_c5b_i2c_test.gd"
 const I2C_B_DRIVER_SCRIPT := "res://scripts/ui/main_ordinary_construction_driver_c5b_i2c.gd"
 const I2C_B_INTERACTION_SCRIPT := "res://scripts/ui/main_ordinary_construction_interaction_c5b_i2c.gd"
+@export var enable_main_gameplay_construction: bool = false
+const I2C_C_WORLD := "res://scenes/core/main_gameplay_c5b_i2c_c.tscn"
+const I2C_C_INTERACTION_SCRIPT := "res://scripts/ui/main_ordinary_construction_interaction_c5b_i2c_c.gd"
+var _i2c_c_mode: bool = false
 var _i2c_b_mode: bool = false
 var _i2c_b_driver_ref: WeakRef
 var _i2c_b_dispatch_active: bool = false
@@ -172,14 +176,17 @@ var _i2c_b_last_frame: int = -1
 # the authority's own startup latch. Runtime actions require the latch.
 func _i2c_b_authored(startup: bool = false) -> bool:
 	var world := _scope()
-	if not enable_interactive_construction or not _live(world) or world.scene_file_path != I2C_B_WORLD or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
+	var production := enable_main_gameplay_construction
+	if not startup and production != _i2c_c_mode:
+		return false
+	if not enable_interactive_construction or not _live(world) or world.scene_file_path != (I2C_C_WORLD if production else I2C_B_WORLD) or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
 		return false
 	var current := get_tree().current_scene
 	var parent := world.get_parent()
 	var direct := parent == get_tree().root and (current == world or (startup and current == null))
 	var host_script := parent.get_script() as Script if is_instance_valid(parent) else null
 	var hosted := is_instance_valid(parent) and parent.scene_file_path == I2C_B_HOST and host_script != null and host_script.resource_path == I2C_B_HOST_SCRIPT and parent.get_node_or_null("PlayableMainOrdinaryConstructionC5BI2C") == world and (current == parent or (startup and current == null))
-	if not direct and not hosted:
+	if not direct and (production or not hosted):
 		return false
 	var driver := world.get_node_or_null("InteractiveConstructionDriver")
 	var interaction := world.get_node_or_null("WorldInteraction")
@@ -187,16 +194,19 @@ func _i2c_b_authored(startup: bool = false) -> bool:
 		return false
 	var ds := driver.get_script() as Script
 	var ins := interaction.get_script() as Script
-	if ds == null or ds.resource_path != I2C_B_DRIVER_SCRIPT or ins == null or ins.resource_path != I2C_B_INTERACTION_SCRIPT or not bool(driver.get("enable_interactive_driver")):
+	if ds == null or ds.resource_path != I2C_B_DRIVER_SCRIPT or ins == null or ins.resource_path != (I2C_C_INTERACTION_SCRIPT if production else I2C_B_INTERACTION_SCRIPT) or not bool(driver.get("enable_interactive_driver")):
 		return false
 	if not enable_foundation or not enable_reservation_verification or not enable_physical_logistics_verification or not enable_physical_return_verification or not enable_escrow_verification or not enable_builder_execution_verification or not enable_construction_completion_verification or not enable_recovery_verification:
 		return false
 	var count := 0
+	var owner_count := 0
 	for node: Node in world.find_children("*", "", true, false):
 		var script := node.get_script() as Script
 		if script != null and script.resource_path == I2C_B_DRIVER_SCRIPT:
 			count += 1
-	return count == 1
+		if node is MainOrdinaryConstructionAuthorityC5BI2B:
+			owner_count += 1
+	return count == 1 and (not production or owner_count == 1)
 
 func _i2c_b_driver() -> Node:
 	return _i2c_b_driver_ref.get_ref() as Node if _i2c_b_driver_ref != null else null
@@ -257,6 +267,7 @@ func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: C
 	return ok and consumed
 
 func _ready() -> void:
+	_i2c_c_mode = enable_main_gameplay_construction
 	_i2c_b_mode = enable_interactive_construction
 	if _i2c_b_mode and _i2c_b_authored(true):
 		_i2c_b_driver_ref = weakref(_scope().get_node("InteractiveConstructionDriver"))
@@ -343,7 +354,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	for n: Node in [hub, network, allocator, logistics, builder, self, nodes.interaction, nodes.hud, nodes.destruction]:
 		if n.get_parent() != world:
 			return &"foreign_service"
-	if nodes.interaction.get_script() == null or nodes.interaction.get_script().resource_path != (I2C_B_INTERACTION_SCRIPT if _i2c_b_mode else INTERACTION_PATH) or nodes.hud.get_script() != BUILD_HUD or not nodes.camera is Camera3D or not nodes.destruction is WorldDestructionService or not nodes.ground is StaticBody3D:
+	if nodes.interaction.get_script() == null or nodes.interaction.get_script().resource_path != (I2C_C_INTERACTION_SCRIPT if _i2c_c_mode else (I2C_B_INTERACTION_SCRIPT if _i2c_b_mode else INTERACTION_PATH)) or nodes.hud.get_script() != BUILD_HUD or not nodes.camera is Camera3D or not nodes.destruction is WorldDestructionService or not nodes.ground is StaticBody3D:
 		return &"invalid_inherited_main"
 	if nodes.interaction.get("camera") != nodes.camera or nodes.interaction.get("build_hud") != nodes.hud or nodes.interaction.get("production_debug_hud") != world.get_node_or_null("ProductionDebugHUD"):
 		return &"invalid_inherited_bindings"
@@ -1194,7 +1205,7 @@ func withdraw_b_fixture_stock(amount: int, caller: Node) -> bool:
 
 # I2B1-C: exact new fixture only; never a general player or B entry point.
 func _modes_match() -> bool:
-	return enable_interactive_construction == _i2c_b_mode and (not _i2c_b_mode or _i2c_b_context()) and enable_recovery_verification == _i2c_mode and (not _i2c_mode or _i2b2_c_mode) and enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
+	return enable_main_gameplay_construction == _i2c_c_mode and enable_interactive_construction == _i2c_b_mode and (not _i2c_b_mode or _i2c_b_context()) and enable_recovery_verification == _i2c_mode and (not _i2c_mode or _i2b2_c_mode) and enable_construction_completion_verification == _i2b2_c_mode and (not _i2b2_c_mode or _i2b2_b_mode) and enable_builder_execution_verification == _i2b2_b_mode and (not _i2b2_b_mode or _a_mode) and enable_escrow_verification == _a_mode and (not _a_mode or (_b_mode and _c_mode and _d_mode)) and enable_physical_return_verification == _d_mode and (not _d_mode or _c_mode) and enable_reservation_verification == _b_mode and enable_physical_logistics_verification == _c_mode and (not _c_mode or _b_mode)
 
 func _c_context() -> bool:
 	if not _c_mode or not _modes_match() or not _exact_scope():
@@ -1838,7 +1849,7 @@ func i2b2_c_activation_live(site: ConstructionSite, generation: RefCounted) -> b
 	# pre-activation placement query no longer describes a valid blueprint.
 	return _c2_busy and _c2_phase == &"activating" and _c2_job_seen and _c2_exact_site(site) and generation == _guard_token and _job.is_complete() and not _job._i2b2_b_invalidated and _live(site._completed_building) and site._collision.disabled and _a_allocation_identity(site) and _i2b2_b_controller().slot_matches(_job._i2b2_b_slot) and _c2_custody_valid(false)
 
-func _c2_building_valid(building: Node3D) -> bool:
+func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
 	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != C2_PRESS_SCENE or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _c2_press_count() != _i2c_prior_press_count() + 1:
 		return false
 	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
@@ -1848,7 +1859,7 @@ func _c2_building_valid(building: Node3D) -> bool:
 	var output := building.get_node_or_null("OutputInventory") as InventoryComponent
 	var producer := building.get_node_or_null("ProducerComponent") as ProducerComponent
 	var health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
-	return _live(runtime) and runtime.building_definition == PRESS and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(input) and _live(output) and _live(producer) and producer.input_inventory == input and producer.output_inventory == output and _live(health) and health.is_intact() and input.get_total_amount() == 0 and output.get_total_amount() == 0
+	return _live(runtime) and runtime.building_definition == PRESS and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(input) and _live(output) and _live(producer) and producer.input_inventory == input and producer.output_inventory == output and _live(health) and health.is_intact() and (operating or (input.get_total_amount() == 0 and output.get_total_amount() == 0))
 
 func _c2_expected_site_exit(site: ConstructionSite) -> bool:
 	return _i2b2_c_context() and not _quarantined and not _exiting and _c2_phase == &"site_pending" and is_instance_valid(site) and site == _original_site() and site.get_instance_id() == _plan_id and site.is_queued_for_deletion() and site._i2b2_c_finalized and not _c2_receipt.is_empty() and _c2_receipt.is_read_only() and _c2_receipt.site_id == _plan_id and _i2b2_c_post_terminal_valid(false)
@@ -1912,7 +1923,7 @@ func _c2_site_absent() -> bool:
 	return not is_instance_valid(site) and not is_instance_valid(body)
 
 func _i2b2_c_post_terminal_valid(require_exit: bool) -> bool:
-	if not _c2_services_live() or _c2_receipt.is_empty() or not _c2_receipt.is_read_only() or not _c2_building_valid(_c2_building()) or _c2_receipt.building_id != _c2_building().get_instance_id() or not _c2_custody_valid(true) or _c2_receipt.commit != _a_escrow().snapshot().committed or not _c2_power_released():
+	if not _c2_services_live() or _c2_receipt.is_empty() or not _c2_receipt.is_read_only() or not (_i2c_c_postcommit_building_valid() if _i2c_c_mode else (_c2_building_valid(_c2_building()) and _c2_receipt.building_id == _c2_building().get_instance_id())) or not _c2_custody_valid(true) or _c2_receipt.commit != _a_escrow().snapshot().committed or not _c2_power_released():
 		return false
 	var job: ConstructionJob = _c2_receipt.job
 	if job == null or not job.is_complete() or not job.i2b2_c_guarded() or not job.i2b_guard_matches(self, _c2_receipt.generation) or not job._i2b2_c_released or job._i2b2_b_invalidated or job._i2b2_b_slot != null or job._power_available or job._materials_available or job._workers_available or job._lifecycle.elapsed_seconds != 18.0 or job._lifecycle.state != ConstructionLifecycle.State.COMPLETE:
@@ -2607,27 +2618,56 @@ var _i2c_rearm_frame: int = -1
 func _i2c_prior_press_count() -> int:
 	var count := 0
 	for entry: Dictionary in _i2c_retired_history:
-		count += 1 if entry.committed == 5 else 0
+		count += 1 if entry.committed == 5 and (not _i2c_c_mode or not _i2c_c_losses.has(entry.building_id)) else 0
 	return count
 
 func _i2c_history_valid() -> bool:
 	var committed := 0
 	var external := 0
 	var seen: Array[int] = []
+	var seen_jobs: Array[ConstructionJob] = []
+	var seen_generations: Array[RefCounted] = []
+	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
 		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in [0, 5]:
 			return false
 		seen.append(entry.site_id)
+		if _i2c_c_mode:
+			if entry.job in seen_jobs or entry.generation in seen_generations:
+				return false
+			seen_jobs.append(entry.job)
+			seen_generations.append(entry.generation)
+			if entry.committed == 5:
+				if entry.building_id <= 0 or entry.building_id in seen_buildings or entry.retirement.is_empty() or not entry.retirement.is_read_only() or not entry.retirement.completion.is_read_only() or entry.retirement.completion.building_id != entry.building_id or entry.retirement.completion.generation != entry.generation or entry.retirement.completion.job != entry.job:
+					return false
+				seen_buildings.append(entry.building_id)
 		committed += int(entry.committed)
 		external += int(entry.external)
 		if entry.stock + committed != 15 + external:
 			return false
 		if entry.committed == 5:
+			if _i2c_c_mode and _i2c_c_losses.has(entry.building_id):
+				if not _i2c_c_loss_valid(entry.building_id, entry.generation, entry.retirement.completion.commit):
+					return false
+				continue
 			var building := entry.building.get_ref() as Node3D
 			if not _live(building) or building.get_instance_id() != entry.building_id or building.get_parent() != _scope() or building.scene_file_path != C2_PRESS_SCENE or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(entry.transform):
 				return false
 			var health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
 			if not _live(health) or not health.is_intact():
+				return false
+			if _i2c_c_mode and not _i2c_c_identity(building, entry.building_id, entry.transform, false):
+				return false
+	# Current committed identity is still checked before retirement, even
+	# while the driver is between scheduled actions. Every loss must belong
+	# to one immutable retired or current committed identity.
+	if _i2c_c_mode:
+		if not _c2_receipt.is_empty() and _c2_phase in [&"site_pending", &"site_exited", &"return_ready", &"returning", &"home", &"retired"]:
+			if not _i2c_c_postcommit_building_valid() or _c2_receipt.building_id in seen_buildings:
+				return false
+			seen_buildings.append(_c2_receipt.building_id)
+		for id: Variant in _i2c_c_losses:
+			if not id is int or id not in seen_buildings:
 				return false
 	return true
 
@@ -2637,7 +2677,11 @@ func i2c_history_snapshot() -> Dictionary:
 	for entry: Dictionary in _i2c_retired_history:
 		committed += int(entry.committed)
 		external += int(entry.external)
-	return {"missions": _i2c_retired_history.duplicate(), "committed": committed, "external": external, "valid": _i2c_history_valid()}
+	var result := {"missions": _i2c_retired_history.duplicate(), "committed": committed, "external": external, "valid": _i2c_history_valid()}
+	if _i2c_c_mode:
+		result["losses"] = _i2c_c_losses.duplicate()
+		result["live_retired"] = _i2c_prior_press_count()
+	return result
 
 func _i2c_job_state_changed(state: int, job: ConstructionJob, generation: RefCounted) -> void:
 	if job != _job or generation != _guard_token:
@@ -2683,14 +2727,17 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var generation: RefCounted = _c2_receipt.generation if success else _i2c_cancel_intent.generation
 	var id: int = _c2_receipt.site_id if success else _i2c_cancel_intent.site_id
 	var committed := 5 if success else 0
-	if not prior.valid or _c2_press_count() != _i2c_prior_press_count() + (1 if success else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.stock().get_total_amount() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance:
+	if not prior.valid or _c2_press_count() != _i2c_prior_press_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.stock().get_total_amount() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance:
 		return _i2c_cancel_fault(&"rearm_integrity_lost")
 	if success and not _i2b2_c_post_terminal_valid(true):
 		return _i2c_cancel_fault(&"rearm_success_unproved")
 	if cancelled and (_i2c_cancel_receipt.is_empty() or not _i2c_cancel_receipt.is_read_only() or old_job.state != ConstructionJob.State.CANCELLED or not _i2c_cancel_builder_home() or _a_escrow().snapshot().sealed_amount != 0 or _a_escrow().snapshot().committed_amount != 0):
 		return _i2c_cancel_fault(&"rearm_cancel_unproved")
 	var building := _c2_building() if success else null
-	var evidence := {"job": old_job, "generation": generation, "site_id": id, "flight": _c_controller()._flight_token, "stock": helper.stock().get_total_amount(), "revision": helper.stock().get_mutation_revision(), "committed": committed, "external": helper._d_aux_balance, "building": weakref(building) if success else null, "building_id": building.get_instance_id() if success else 0, "transform": building.global_transform if success else _plan_transform, "retirement": _c2_retirement if success else _i2c_cancel_receipt, "pickup": helper._picked_receipt, "return": helper._d_return_receipt, "escrow": _a_escrow().snapshot().sealed, "settlement": _a_escrow().snapshot().settlement, "outages": _i2c_power_history.duplicate()}
+	var completed_ref: WeakRef = _c2_building_ref if success else null
+	var completed_id: int = int(_c2_receipt.building_id) if success else 0
+	var completed_transform: Transform3D = _c2_receipt.transform if success else _plan_transform
+	var evidence := {"job": old_job, "generation": generation, "site_id": id, "flight": _c_controller()._flight_token, "stock": helper.stock().get_total_amount(), "revision": helper.stock().get_mutation_revision(), "committed": committed, "external": helper._d_aux_balance, "building": completed_ref if _i2c_c_mode else (weakref(building) if success else null), "building_id": completed_id if _i2c_c_mode else (building.get_instance_id() if success else 0), "transform": completed_transform if _i2c_c_mode else (building.global_transform if success else _plan_transform), "retirement": _c2_retirement if success else _i2c_cancel_receipt, "pickup": helper._picked_receipt, "return": helper._d_return_receipt, "escrow": _a_escrow().snapshot().sealed, "settlement": _a_escrow().snapshot().settlement, "outages": _i2c_power_history.duplicate()}
 	evidence.outages.make_read_only()
 	evidence.make_read_only()
 	_i2c_rearm_receipt = evidence
@@ -2764,3 +2811,106 @@ func _i2c_reset_mission() -> void:
 	_i2c_cancel_builder_exit_seen = false
 	_i2c_cancel_exit_frame = -1
 	_i2c_cancel_exit_process = -1
+
+# I2C-C0: immutable construction commitment is independent of legitimate
+# removal. All new evidence is scoped to the exact production world.
+var _i2c_c_losses: Dictionary = {}
+var _i2c_c_loss_exits: Dictionary = {}
+var _i2c_c_pending_loss: Dictionary = {}
+
+func _i2c_c_context() -> bool:
+	return _i2c_c_mode and enable_main_gameplay_construction and _i2c_b_context()
+
+func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool) -> bool:
+	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or source.scene_file_path != C2_PRESS_SCENE or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
+		return false
+	var runtime := source.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	var health := source.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	var body := source.get_node_or_null("BuildingBody") as StaticBody3D
+	var collision := source.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	var input := source.get_node_or_null("InputInventory") as InventoryComponent
+	var output := source.get_node_or_null("OutputInventory") as InventoryComponent
+	var producer := source.get_node_or_null("ProducerComponent") as ProducerComponent
+	return _live(runtime) and runtime.building_definition == PRESS and _live(health) and (allow_dead or health.is_intact()) and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(input) and _live(output) and _live(producer) and producer.input_inventory == input and producer.output_inventory == output
+
+func _i2c_c_committed_identity(source: Node3D) -> Dictionary:
+	if not _i2c_c_context() or not _latched or _quarantined or _exiting or not _live(source) or _i2c_c_losses.has(source.get_instance_id()):
+		return {}
+	for entry: Dictionary in _i2c_retired_history:
+		if entry.committed == 5 and entry.building.get_ref() == source and _i2c_c_identity(source, entry.building_id, entry.transform, true):
+			return entry.retirement.completion
+	if not _c2_busy and _c2_permit == &"" and _c2_phase in [&"site_pending", &"site_exited", &"return_ready", &"returning", &"home", &"retired"] and not _c2_receipt.is_empty() and _c2_receipt.is_read_only() and _c2_receipt.allocation_released and _c2_receipt.job.is_complete() and _c2_receipt.job._i2b2_c_released and _c2_building() == source and _i2c_c_identity(source, _c2_receipt.building_id, _c2_receipt.transform, true):
+		return _c2_receipt
+	return {}
+
+func _i2c_c_service_valid(service: Node) -> bool:
+	return _i2c_c_context() and _latched and not _quarantined and not _exiting and _live(service) and _refs.has("destruction") and (_refs["destruction"] as WeakRef).get_ref() == service and service == _scope().get_node_or_null("WorldDestructionService") and service.get_script() != null and service.get_script().resource_path == "res://scripts/components/world_destruction_service.gd"
+
+func _i2c_c_begin_loss(service: Node, source: Node3D, cause: StringName, ticket: RefCounted, cargo: Dictionary) -> bool:
+	if not _i2c_c_service_valid(service) or not _i2c_c_pending_loss.is_empty() or ticket == null or not cargo.is_read_only() or cause not in [&"combat", &"demolition"]:
+		return false
+	var completion := _i2c_c_committed_identity(source)
+	if completion.is_empty() or not completion.is_read_only() or not bool(service.call("_i2c_c_take_loss", self, source, ticket, &"begin", null)):
+		return false
+	var health := source.get_node("BuildingHealthComponent") as BuildingHealthComponent
+	if (cause == &"combat" and health.current_health != 0) or (cause == &"demolition" and not health.is_intact()):
+		return false
+	_i2c_c_pending_loss = {"ticket": ticket, "source": weakref(source), "completion": completion, "cause": cause, "cargo": cargo, "phase": _c2_phase if not _c2_receipt.is_empty() and completion == _c2_receipt else &"historical"}
+	return true
+
+func _i2c_c_abort_loss(service: Node, ticket: RefCounted) -> void:
+	if _i2c_c_service_valid(service) and not _i2c_c_pending_loss.is_empty() and _i2c_c_pending_loss.ticket == ticket and bool(service.call("_i2c_c_take_loss", self, _i2c_c_pending_loss.source.get_ref(), ticket, &"abort", null)):
+		_i2c_c_pending_loss = {}
+
+func _i2c_c_finish_loss(service: Node, ticket: RefCounted, source: Node3D, cache: Node3D) -> bool:
+	if not _i2c_c_service_valid(service) or _i2c_c_pending_loss.is_empty() or _i2c_c_pending_loss.ticket != ticket or _i2c_c_pending_loss.source.get_ref() != source or not is_instance_valid(source) or not source.is_inside_tree() or not source.is_queued_for_deletion() or source.get_parent() != _scope() or not _live(cache) or cache.get_parent() != _scope():
+		return false
+	var pending := _i2c_c_pending_loss
+	var completion: Dictionary = pending.completion
+	var id := source.get_instance_id()
+	if id != completion.building_id or _i2c_c_losses.has(id) or not source.global_transform.is_equal_approx(completion.transform) or not bool(service.call("_i2c_c_take_loss", self, source, ticket, &"finish", cache)):
+		return false
+	var salvage := cache as WorldSalvageCache
+	if not _live(salvage) or not _live(salvage.inventory) or salvage.inventory.items != pending.cargo:
+		return false
+	var credited: Dictionary = salvage.inventory.items.duplicate()
+	credited.make_read_only()
+	var receipt := {"ticket": ticket, "source": weakref(source), "building_id": id, "generation": completion.generation, "job": completion.job, "site_id": completion.site_id, "commit": completion.commit, "transform": completion.transform, "cause": pending.cause, "phase": pending.phase, "cargo": pending.cargo, "credited": credited, "cache_id": cache.get_instance_id(), "cache": weakref(cache), "frame": Engine.get_physics_frames()}
+	receipt.make_read_only()
+	_i2c_c_losses[id] = receipt
+	_i2c_c_pending_loss = {}
+	source.tree_exiting.connect(_i2c_c_loss_exit.bind(id, ticket), CONNECT_ONE_SHOT)
+	return true
+
+func _i2c_c_loss_exit(id: int, ticket: RefCounted) -> void:
+	if _exiting or not is_instance_valid(_scope()) or _scope().is_queued_for_deletion():
+		return
+	if not _i2c_c_losses.has(id):
+		_quarantined = true
+		return
+	var receipt: Dictionary = _i2c_c_losses[id]
+	var source: Node3D = receipt.source.get_ref() as Node3D
+	if receipt.ticket != ticket or not is_instance_valid(source) or source.get_instance_id() != id or not source.is_queued_for_deletion() or source.get_parent() != _scope() or _i2c_c_loss_exits.has(id):
+		_quarantined = true
+		return
+	_i2c_c_loss_exits[id] = ticket
+
+func _i2c_c_loss_valid(id: int, generation: RefCounted, commit: Dictionary) -> bool:
+	if not _i2c_c_context() or not _i2c_c_losses.has(id):
+		return false
+	var receipt: Dictionary = _i2c_c_losses[id]
+	if not receipt.is_read_only() or receipt.building_id != id or receipt.generation != generation or receipt.commit != commit or not receipt.cargo.is_read_only() or not receipt.credited.is_read_only() or receipt.cargo != receipt.credited or receipt.commit.job != receipt.job or receipt.commit.site_id != receipt.site_id or receipt.commit.building_id != id or receipt.commit.generation != generation:
+		return false
+	var source: Node3D = receipt.source.get_ref() as Node3D
+	if is_instance_valid(source):
+		return source.get_instance_id() == id and source.is_queued_for_deletion() and (source.get_parent() == _scope() or _i2c_c_loss_exits.get(id) == receipt.ticket)
+	return _i2c_c_loss_exits.get(id) == receipt.ticket
+
+func _i2c_c_postcommit_building_valid() -> bool:
+	if not _i2c_c_context() or _c2_receipt.is_empty() or not _c2_receipt.is_read_only():
+		return false
+	var id: int = _c2_receipt.building_id
+	if _i2c_c_losses.has(id):
+		return _i2c_c_loss_valid(id, _c2_receipt.generation, _c2_receipt.commit) and _c2_press_count() == _i2c_prior_press_count()
+	var source := _c2_building()
+	return _i2c_c_identity(source, id, _c2_receipt.transform, false) and _c2_building_valid(source, true)
