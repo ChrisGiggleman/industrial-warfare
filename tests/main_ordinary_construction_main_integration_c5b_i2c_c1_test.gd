@@ -356,7 +356,7 @@ func _run() -> void:
 	_click()
 	assert(authority._original_site() == null)
 	assert(not authority.preview_planned_admission(PRESS, Transform3D(Basis.IDENTITY, Vector3(100, 0, 100)), adapter))
-	assert(adapter._direct_build_site_at(PRESS, PLACE) == null)
+	assert(adapter._direct_build_site_at(PRESS, Transform3D(Basis.IDENTITY, PLACE)) == null)
 	adapter._select_building(adapter.buildable_definitions.find(STORAGE))
 	await _aim(Vector3(-1, 0, 3))
 	assert(not adapter.placement_is_valid)
