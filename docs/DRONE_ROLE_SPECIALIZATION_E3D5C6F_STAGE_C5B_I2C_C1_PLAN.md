@@ -2,6 +2,33 @@
 
 Date: 2026-12-09. **PROPOSED ONLY — implementation, F5 cutover, and verification execution not authorized by C0 closeout.**
 
+## Current status — scope approved; pre-edit matrix amendment awaiting approval (2026-12-09)
+
+The developer approved the original C1 implementation and entry cutover at `df0b2d2866ecf4740ddada43c202f5c47a7a1d96`, subject to the narrow pre-edit sweep. This amendment supersedes the original proposed 114/1513 production + 1/16 legacy split in sections 4, 7 and 8 below; those original sections remain historical for traceability. As required by the original plan, **stop before implementation pending explicit approval of this revised allocation**. No change to already-approved C1 one-setting and two-new-test-file envelope.
+
+### Sweep evidence
+
+Recovered previously supplied Industrial-Warfare-I2B2B.zip with archive comment 0a1abe98165b32af30ce1f4db8c32f8da82f4eda; reconstructed Git root tree SHA 41a269e94d110532f7751d5f163986e2e7e5e72e, identical to GitHub. Compared nontruncated recursive trees (1006 base blobs, 1037 current blobs, 48 changed paths, zero removed). Scanned 741 archived files matching .gd/.tscn/.tres/.godot/.ps1 and other common executable/config extensions, fetched all 30 current changed/new matching files (including scripts, test scripts and scenes), yielding full lexical coverage of 760 current tracked files of these types. Matched main_scene, cu438d6ipbh1t, ProjectSettings, ResourceUID. Verified exact assertion contexts at current HEAD and checked counts against immutable expanded manifest. No independent Godot execution or local developer clean-tree inspection. This is lexical source coverage, not proof against dynamically composed setting keys or runtime defects.
+
+| Suite | Expected sections | Exact setting assertion |
+|---|---:|---|
+| main_construction_foundation_c5b_i1_test.tscn | 14 | .gd line 51: exact legacy UID |
+| main_ordinary_construction_planning_c5b_i2a_test.tscn | 15 | .gd line 84: exact legacy UID |
+| main_ordinary_construction_guarded_ownership_c5b_i2b1a_test.tscn | 16 | .gd line 100: exact legacy UID |
+| main_ordinary_construction_production_readiness_c5b_i2c_c0_test.tscn | 16 | .gd lines 274–277: resolves UID then asserts legacy path |
+
+All four must retain their original assertions; first three are rows 1/6, 1/7, 1/3 respectively in expanded manifest. Specialized drone C5B .gd lines 94–97 accepts any nonempty entry other than its own WRAPPER.resource_path and is not a blocker. Other explicit loads of original Main are not setting consumers. No additional setting-dependent blockers identified in the sweep.
+
+### Revised exact proposed final matrix
+
+- **Production configuration: 111 suites /1468 sections**, 111/1477 expanded manifest minus three entry-sensitive rows (45 sections) = 108/1432, then B interactive 16, F2 preview 8, C1 integration 12. Preserve expanded order for remaining rows; append B, F2 and C1. F5 manual 12/12 only with production entry.
+- **Legacy-entry configuration: 4 suites /61 sections**, original expanded manifest order I2B1-A 16, I1 14, I2A 15, then C0 16. All unchanged suites in separate disposable worktree at exact C1 source checkpoint with only project.godot restored from accepted C0. Verify exact diff and preserve production worktree, no commit/push of temporary config. Never spoof settings, alter assertions, skip tests or count reruns as distinct.
+- **Aggregate 115 suites /1529 expected sections**, across both configurations, not single-config evidence. Production subset 111/1468; legacy subset 4/61. Final manifests separately approved after isolated acceptance. Current distinct inventory 114/1517 unchanged; no new evidence claimed.
+
+Approval requested only for revised allocation above. With explicit amendment approval, proceed with actual implementation under existing C1 approval without another broad audit; keep original project setting until then, perform narrow current HEAD/path checks, create new C1 12-section fixture and change only run/main_scene as already approved. Local F6 then genuine F5 manual gates, final manifest approval; no PR/merge, I3/I4 or expansion.
+
+---
+
 ## 1. Evidence and scope
 
 Accepted C0 runtime/test checkpoint `995bdcaf4116bee654819d50f691da6075de4289`; C0 closeout `9a9ec6b46ec5b388671c06f97acca388b1abdb62`. Developer-local isolated 16/16 and fresh focused compatibility 36/36 suites /517/517 expected sections (waves 15/254, 15/161, 6/102); combined fresh C0 37/37 /533/533. Distinct inventory 114/1517. Earlier I2C-B manual and full regression are historical, not fresh C0 or C1 evidence. Main protected at 7763828e076ec2663fa614fc7d927eff567723d3. Feature branch feature/e3d5c6f-stage-a-role-contracts only.
