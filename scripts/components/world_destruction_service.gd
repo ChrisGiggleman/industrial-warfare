@@ -262,7 +262,7 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 	if not DestructionTransaction.try_destroy(source, cache.inventory):
 		_c_loss.permit = &"abort"
 		authority.call("_i2c_c_abort_loss", self, ticket)
-		var restored := _c_loss.permit == &"" and _i2c_c_cargo(source) == cargo and cache.inventory.get_total_amount() == 0
+		var restored: bool = _c_loss.permit == &"" and _i2c_c_cargo(source) == cargo and cache.inventory.get_total_amount() == 0
 		_c_loss = {}
 		if restored:
 			world.remove_child(cache)
@@ -282,7 +282,7 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 		cache.refresh_display()
 		return null
 	_c_loss.permit = &"finish"
-	var proved := bool(authority.call("_i2c_c_finish_loss", self, ticket, source, cache)) and _c_loss.permit == &""
+	var proved: bool = bool(authority.call("_i2c_c_finish_loss", self, ticket, source, cache)) and _c_loss.permit == &""
 	_c_loss = {}
 	cache.refresh_display()
 	if not proved:
