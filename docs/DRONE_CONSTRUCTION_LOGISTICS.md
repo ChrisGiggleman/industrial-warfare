@@ -1,6 +1,14 @@
 # Industrial Warfare — Drone Construction Logistics
 
-## Current status — I2C-B expanded compatibility Wave 2 accepted / Wave 3 ready (2026-12-09)
+## Current status — I2C-B expanded compatibility Wave 3 accepted / Wave 4 ready (2026-12-09)
+
+Developer confirms all 15/15 Wave 3 F6 scenes passed locally in Godot against 210/210 manifest-expected sections at pinned runtime/test checkpoint `933288ea180815efb120d5caf60c2c1bbf238ee2`; notes: none. Waves 1–2 remain accepted at 30/520. Fresh expanded regression progress **45/111 suites / 730/1477 expected sections**. Including separately accepted original B 16 and F2 8 at identical runtime, combined fresh evidence 47/113 suites /754/1501 sections. Corrected manual M01–M12 12/12 remains separately accepted. Distinct accepted automated inventory **113 suites /1501 expected sections** unchanged. Developer-local acceptance, not independent Godot execution, raw-log inspection or local working-tree inspection.
+
+Approved immutable [expanded compatibility manifest](../tools/industrial_warfare_c5b_i2cb_expanded_compatibility.csv) readback unchanged, blob `7e12671c1786e68971d9831dedfc1abee8c75d2d`, 111 unique scenes /1477 sections. Pre-acceptance feature head `710a3333219c316766d480e628afbd40f4457b42` differs from corrected runtime only in seven documentation files and the separate approved manifest; protected Main `7763828e076ec2663fa614fc7d927eff567723d3` unchanged.
+
+Wave 4 READY / NOT RUN: **15 scenes /168 expected sections**, exact manifest Wave 4 orders 1–15; upon acceptance cumulative expanded progress 60/111 suites /898/1477 sections. Run individual F6 at pinned runtime or runtime/test-identical documentation/manifest descendant, clean local tree, no manual zombie disabling or fixture modification. Stop on unexpected failures, seek separate correction approval; no gameplay edits under verification-only scope. Remaining waves 5–8: 15/175, 15/158, 15/151, 6/95. Preserve all accepted tests, 27 historical CSVs and separate approved manifest, Main and runtime. No I2C-C, normal Main activation, PR or merge.
+
+## Previous status — I2C-B expanded compatibility Wave 2 accepted / Wave 3 ready (2026-12-09)
 
 Developer confirms all 15/15 Wave 2 F6 scenes passed locally in Godot against 270/270 manifest-expected sections at pinned runtime/test checkpoint `933288ea180815efb120d5caf60c2c1bbf238ee2`; notes: none. Wave 1 15/250 remains accepted. Fresh expanded regression progress **30/111 suites / 520/1477 expected sections**. Including separately accepted original B 16 and F2 8 at identical runtime, combined fresh evidence 32/113 suites /544/1501 sections. Corrected manual M01–M12 12/12 remains separately accepted. Distinct accepted automated inventory **113 suites /1501 expected sections** unchanged. Developer-local acceptance, not independent Godot execution, raw-log inspection or local working-tree inspection.
 
