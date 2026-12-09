@@ -1,6 +1,12 @@
 # I2C — Ordinary construction recovery and Main gameplay integration
 
-## Current status — I2C-C0 focused compatibility approved; Wave 1 ready (2026-12-09)
+## Current status — I2C-C0 focused compatibility Wave 1 ACCEPTED; Wave 2 ready (2026-12-09)
+
+Developer confirms all 15/15 Wave 1 F6 scenes passed locally in Godot against 254 manifest-expected sections at pinned accepted runtime/test checkpoint `995bdcaf4116bee654819d50f691da6075de4289`. Notes: None. Developer-local reported acceptance, not independent engine execution or raw-log inspection. Immutable [C0 focused compatibility manifest](../tools/industrial_warfare_c5b_i2cc0_focused_compatibility.csv) blob `d8856428541041daafe30fa953e08fda491a06fa` remains unchanged; exact approved order and counts verified: Wave 1 15/254 accepted; Wave 2 15/161 ready, not run; Wave 3 6/102 pending. Fresh focused compatibility **15/36 suites /254/517 expected sections**. Combined fresh C0 evidence (including separately accepted 16-section isolated suite): **16/37 suites /270/533 expected sections**. Distinct accepted inventory remains **114 suites /1517 expected sections**; reruns are not new coverage. Historical I2C-B acceptance remains separate.
+
+Next: run Wave 2 individually via F6 in exact manifest order on pinned runtime or runtime-identical documentation descendant with clean local tree. If all pass, cumulative focused progress becomes 30/36 and 415/517; combined fresh C0 31/37 and 431/533. Stop and report unexpected failures/warnings; do not edit accepted fixtures or runtime. Preserve Main `7763828e076ec2663fa614fc7d927eff567723d3`, original main.tscn, project.godot, runtime, all accepted tests and historical manifests. Separate explicit approval required for C1 after C0 closeout; no C1 implementation, F5 activation, PR or merge. No Wave 2 or Wave 3 acceptance inferred.
+
+## Previous status — I2C-C0 focused compatibility approved; Wave 1 ready (2026-12-09)
 
 Developer explicitly approved revised 36 existing suites /517 expected sections at documentation checkpoint be0ea3f07efaa6ec102feb293f51c30e3cb8ac85. Pinned accepted runtime/test checkpoint 995bdcaf4116bee654819d50f691da6075de4289; C0 isolated 16/16 accepted separately, distinct inventory **114 suites /1517 expected sections** unchanged. Historical I2C-B full fresh 113/113 and 1501/1501 and separate corrected manual 12/12 remain accepted at 933288ea, not newly verified at C0.
 
