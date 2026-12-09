@@ -1398,6 +1398,11 @@ func _try_demolish_under_mouse() -> void:
 			return
 
 		if current_node.is_in_group("player_built"):
+			# An exact opt-in adapter can replace legacy empty-inventory removal
+			# with its own lossless guarded transaction. The default hook is
+			# false; all legacy targets still reach every original guard.
+			if _handle_guarded_player_demolition(current_node):
+				return
 
 			# =============================================================================
 			# PROTECT MERGER INVENTORIES BEFORE DEMOLITION
@@ -1438,9 +1443,6 @@ func _try_demolish_under_mouse() -> void:
 			# =============================================================================
 			# EXECUTE EXISTING DEMOLITION
 			# =============================================================================
-
-			if _handle_guarded_player_demolition(current_node):
-				return
 
 			print("Demolished ", current_node.name)
 

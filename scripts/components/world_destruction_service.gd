@@ -220,8 +220,9 @@ func request_guarded_press_demolition(caller: Node, source: Node3D) -> WorldSalv
 	var authority := _i2c_c_owner()
 	if not is_instance_valid(authority) or not _i2c_c_press(source) or caller != get_parent().get_node_or_null("WorldInteraction") or not bool(authority.call("_caller_valid", caller)) or not caller.has_method("_i2c_c_demolition_intent") or not bool(caller.call("_i2c_c_demolition_intent", source)):
 		return null
-	if source.has_method("can_demolish_safely") and not bool(source.call("can_demolish_safely")):
-		return null
+	# The exact production Press route recovers cargo, rather than requiring
+	# empty inventories. _i2c_c_destroy independently checks the registered
+	# owner, committed identity, actual cargo and lossless transaction preflight.
 	if _c_route_source != null:
 		return null
 	_c_route_source = weakref(source)
