@@ -1,6 +1,10 @@
 # Industrial Warfare — Drone Construction Logistics
 
-## Current status — I2C-C0 implemented; isolated F6 awaiting developer-local execution (2026-12-09)
+## Current status — I2C-C0 parser correction; isolated F6 rerun required (2026-12-09)
+
+Developer-local F6 attempt encountered GDScript parser errors in world_destruction_service.gd at lines 265 and 285: inferred Boolean declarations involve Variant dictionary members. Corrected only restored and proved to explicit bool declarations at runtime/test checkpoint 40895d19ab28277d6a7758e100db554333fa4084. No change to destruction transaction expressions, guards, scene composition or tests. Source review found no additional newly introduced declarations with the same direct Variant comparison inference pattern; Godot parsing/execution not independently verified. Prior C0 candidate 5b2c42a remains historical, not accepted. Rerun complete res://tests/main_ordinary_construction_production_readiness_c5b_i2c_c0_test.tscn against corrected runtime or runtime-identical documentation descendant; expect I2C-C0 PRODUCTION READINESS: 16/16 sections passed. No new acceptance; distinct 113/1501, previous I2C-B 113/113 and 1501/1501 plus corrected manual 12/12 remain historical at 933288ea. Proposed 28/397 compatibility remains separately gated. Protected Main, original main.tscn, project.godot, accepted tests and all manifests unchanged. No C1, F5 activation, PR or merge.
+
+## Previous status — I2C-C0 implemented; isolated F6 awaiting developer-local execution (2026-12-09)
 
 Developer explicitly approved C0 production-readiness prerequisite at documentation checkpoint 8eb14ecbfa7ac981216cf93a55a44ec5b6663297. Runtime/test candidate 5b2c42a31d82c020171adaeed7a9d621b76eebc0. Exactly six approved modified runtime files and four new scene/adapter/test files. Original main.tscn, project.godot entry, all accepted tests and historical manifests unchanged; protected main 7763828e076ec2663fa614fc7d927eff567723d3. No C1/F5 activation, other building expansion, PR or merge.
 
