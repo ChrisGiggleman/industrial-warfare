@@ -1,5 +1,17 @@
 # I2C-C — Actual normal-gameplay integration: bounded audit and approval proposal
 
+## Current status — I2C-C0 implemented; isolated F6 awaiting developer-local execution (2026-12-09)
+
+Developer explicitly approved C0 production-readiness prerequisite at documentation checkpoint 8eb14ecbfa7ac981216cf93a55a44ec5b6663297. Runtime/test candidate 5b2c42a31d82c020171adaeed7a9d621b76eebc0. Exactly six approved modified runtime files and four new scene/adapter/test files. Original main.tscn, project.godot entry, all accepted tests and historical manifests unchanged; protected main 7763828e076ec2663fa614fc7d927eff567723d3. No C1/F5 activation, other building expansion, PR or merge.
+
+Implemented separate authored main_gameplay_c5b_i2c_c.tscn, default-off C admission and exact direct current-scene scope, reused finite 15-ingot/40 capacity Hub and real 5-ingot/7-power/18s Press lifecycle, original tokens and driver. C-only immutable loss journal binds actual committed job/generation/building identity to one-use registered destruction-service transaction, source cargo and credited salvage, expected tree exit; surviving Press count distinct from cumulative committed materials. Postcommit operating inventory and proved removal allow return/rearm without altering original terminal commit/slot/custody guards; registered player demolition goes through guarded salvage. Original B retains fail-closed combat quarantine; no construction bill refund, no refill or economy expansion. Normal F5 entry remains legacy Main.
+
+Static candidate checks: exact authorized 10-file diff; nontruncated tree; 72 unique literal res:// references resolved; no duplicate function names within changed scripts; 16 A–P labels in order and expected footer present. These are source checks only; no independent Godot import/parser/engine execution, local tree/log inspection or exhaustive dynamic call-site proof. New automated fixture uses actual cursor/keyboard/physics and legitimate inventory APIs; targeted enemy position/damage is test-only to exercise postcommit race. Stop on parser/runtime/assertion error or unexpected behavior; no partial acceptance. No generated UIDs added by assistant.
+
+Next: developer-local F6 res://tests/main_ordinary_construction_production_readiness_c5b_i2c_c0_test.tscn; expected footer I2C-C0 PRODUCTION READINESS: 16/16 sections passed. Current distinct accepted inventory remains 113 suites /1501 expected sections; historical B fresh 113/113 and 1501/1501 plus separate corrected manual 12/12 remain accepted at their original pinned runtime 933288ea180815efb120d5caf60c2c1bbf238ee2, NOT newly accepted against C0. Projected 114/1517 only after local isolated acceptance. Proposed minimum focused compatibility 28 existing suites /397 sections remains separately gated, with actual changed shared call sites reviewed before approval; no new manifest or compatibility acceptance. C1 not authorized. See [C0 implementation scope and verification proposal](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2C_C_PLAN.md).
+
+## Original approved audit proposal (historical)
+
 Date: 2026-12-09. Status: READ-ONLY AUDIT COMPLETE (bounded source review); PROPOSED, NOT IMPLEMENTED. Approval of the audit does not approve either implementation stage below.
 
 ## 1. Pinned evidence and protection
