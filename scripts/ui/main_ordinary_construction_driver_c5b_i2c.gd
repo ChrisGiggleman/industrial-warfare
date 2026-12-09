@@ -173,7 +173,7 @@ func _advance() -> void:
 			return
 		_intent = {}
 		var approved := _send(&"queue", site, &"queue")
-		_authorization_feedback = &"approved" if approved else (a.c1r_admission_detail if a.b_last_result in [&"admission_denied", &"insufficient_stock"] else a.b_last_result)
+		_authorization_feedback = &"approved" if approved else (a.b_last_result if a.c1r_admission_detail == &"eligible" else a.c1r_admission_detail)
 		if not a._authorized_unclaimed:
 			last_result = a.b_last_result
 		print("C1R authorization: ", _authorization_feedback, " | site ", _feedback_site_id)
@@ -214,7 +214,12 @@ func _advance() -> void:
 			&"return_ready": _send(&"completion", null, &"return_begin")
 			&"returning": _send(&"completion", null, &"return_step", QUANTUM)
 			&"home": _send(&"completion", null, &"retire")
-			&"retired": _send(&"recovery", null, &"rearm")
+			&"retired":
+				var completed := a._c2_building()
+				if _send(&"recovery", null, &"rearm") and a._i2c_c_mode and _live(completed):
+					var interaction := get_parent().get_node_or_null("WorldInteraction")
+					if _live(interaction):
+						interaction.call("c1r_connect_completed_press", completed)
 		return
 	if not _live(site) or a._settling or not a._authorized_unclaimed:
 		# An idle, settled world still has the original authoritative ledger.

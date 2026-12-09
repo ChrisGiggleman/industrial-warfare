@@ -41,3 +41,39 @@ func _is_placement_clear() -> bool:
 		var owner := _i2_owner()
 		return is_instance_valid(owner) and owner._plan_geometry(placement_ghost.global_transform) and _blueprint_placement_clear(I2_PRESS, placement_ghost.global_transform)
 	return super._is_placement_clear()
+
+# Production-only, after successful rearm. Reuse the physical connection
+# API for exactly one compatible, free endpoint; never move a conveyor,
+# change inventory, or connect an uncommitted Press or a preview.
+func c1r_connect_completed_press(building: Node3D) -> void:
+	var owner := _i2_owner()
+	if not is_instance_valid(owner) or not is_instance_valid(building) or building.is_queued_for_deletion() or building.get_parent() != get_parent() or owner._i2c_c_committed_identity(building).is_empty():
+		return
+	var building_health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	if not is_instance_valid(building_health) or not building_health.is_intact():
+		return
+	for child: Node in building.get_children():
+		var port := child as ItemPortComponent
+		if not is_instance_valid(port) or is_instance_valid(port.connected_conveyor):
+			continue
+		var matches: Array[ConveyorSegment] = []
+		for node: Node in get_parent().get_children():
+			var belt := node as ConveyorSegment
+			if not is_instance_valid(belt) or belt.is_queued_for_deletion() or not belt.is_in_group("player_built") or belt.is_in_group("construction_preview"):
+				continue
+			var health := belt.get_node_or_null("ConveyorHealthComponent") as ConveyorHealthComponent
+			if not is_instance_valid(health) or not health.is_intact():
+				continue
+			var input_side := port.direction == ItemPortComponent.PortDirection.INPUT
+			if input_side and (is_instance_valid(belt.next_segment) or is_instance_valid(belt.output_building_port)):
+				continue
+			if not input_side and (is_instance_valid(belt.previous_segment) or is_instance_valid(belt.input_building_port)):
+				continue
+			var endpoint := belt.get_node_or_null("OutputEndpoint" if input_side else "InputEndpoint") as Marker3D
+			var outgoing: Marker3D = endpoint if input_side else port
+			var incoming: Marker3D = port if input_side else endpoint
+			if LogisticsConnectionGeometry.are_endpoints_aligned(outgoing, incoming, ConveyorSegment.CONNECTION_GAP):
+				matches.append(belt)
+		if matches.size() == 1:
+			if matches[0].try_connect_building_port(port):
+				print("C1R physical Press connection: ", port.name, " -> ", matches[0].name)

@@ -1150,11 +1150,13 @@ func reserve_and_queue_for_verification(site: ConstructionSite, caller: Node) ->
 	return _reserve_and_queue(site, caller)
 
 func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
+	c1r_admission_detail = &"authority_busy_or_invalid_request"
 	if _c_launched or _c_busy:
 		return false
 	if not _reservation_context() or not _caller_valid(caller) or _b_busy or _settling or _quarantined or _guard_action != &"" or site != _original_site() or _job == null or _authorized_unclaimed:
 		return false
 	if not _b_integrity(site):
+		c1r_admission_detail = &"reservation_integrity_fault"
 		return false
 	var s := preflight_snapshot()
 	c1r_admission_detail = _c1r_admission_reason(site) if s.ready and s.reason == &"planned_busy" else StringName(s.reason)
