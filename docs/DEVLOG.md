@@ -1,6 +1,14 @@
 # Industrial Warfare — Development Log
 
-## Current status — I2C-B-F2 isolated accepted / original I2C-B fresh rerun ready (2026-12-08)
+## Current status — I2C-B-F2 fresh compatibility accepted / corrected manual gate ready (2026-12-08)
+
+Developer confirms original I2C-B isolated F6 fresh rerun passed all 16/16 A–P sections and associated subtrials locally at corrected runtime/test checkpoint `933288ea180815efb120d5caf60c2c1bbf238ee2`, including real inherited zombie destruction and quarantine. Record separately from F2 isolated A–H 8/8 previously accepted at the same checkpoint and original historical 16/16 at 31f82cb5. Fresh compatibility 1/1 existing suite /16/16 expected sections; combined corrective automated verification 2/2 suites /24/24 sections. Distinct accepted automated inventory remains **113 suites / 1501 expected sections**; no additive coverage from reruns or manual scenarios. Feature head before acceptance `dfeda105bf56f07985a297719ba5cc447680e0c8` verified documentation-only difference from corrected checkpoint. Developer-local evidence, not independent Godot execution. Protected Main verified unchanged at `7763828e076ec2663fa614fc7d927eff567723d3`.
+
+Next authorized gate: corrected interactive manual M01–M12, 0/12 freshly accepted at corrected runtime. Preserve historical M01 pass and M02 defect record; repeat both. F2 correction automated gate complete, I2C-B not closed. Remaining broader compatibility recommendation 111 previous suites /1477 sections (excluding already fresh B and F2) pending explicit scope approval after manual gate; no new CSV manifest. Preserve all 113 accepted tests, 27 historical manifests and protected Main. No runtime edits, I2C-C, normal Main activation, PR or merge.
+
+See [corrected manual M01–M12 protocol](DRONE_ROLE_SPECIALIZATION_E3D5C6F_STAGE_C5B_I2C_B_PLAN.md). Repeat actual preview lifecycle and distinguish uncovered planning from authorization denial; preserve separate genuine combat subtrial.
+
+## Previous status — I2C-B-F2 isolated accepted / original I2C-B fresh rerun ready (2026-12-08)
 
 Developer confirms all 8/8 F2 isolated A–H F6 sections and associated subtrials passed locally in Godot at corrected runtime/test checkpoint `933288ea180815efb120d5caf60c2c1bbf238ee2`. Feature head before acceptance `270c4016fdc5b491b0687e07835573921a04a0a4` differs only by documentation. Earlier parser correction `5c3e7ca8`, coverage-stage test correction `933288ea`, and mouse movement interference during automated cursor positioning are historical diagnostic events; developer reported successful uninterrupted rerun without another code correction. This is developer-local evidence, not independent Godot execution by the assistant.
 
