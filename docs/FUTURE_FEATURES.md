@@ -6,6 +6,11 @@ These features are not commitments.
 
 The purpose of this file is to preserve useful ideas without allowing them to distract from the active roadmap.
 
+
+## UI polish — construction and production HUD overlap (2026-12-09)
+
+During accepted C1R genuine F5 testing the construction HUD overlapped selected-building production debug and durability information. Future scoped improvement: separate or reflow panels so production inventory, construction ledger, coverage, authorization and enemy preparation remain readable at normal and smaller viewport sizes. Preserve gameplay and material/power guards. Deferred UI polish, not current runtime authorization or a blocker to accepted manual verification. Evidence in C1R recovery documentation.
+
 ---
 
 ## World Expansion
