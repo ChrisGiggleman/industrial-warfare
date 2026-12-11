@@ -1,6 +1,12 @@
 # I2C-C1R — Final fresh regression APPROVED (2026-12-10)
 
-## Current status — I2C-C1R final production regression Wave 6 ACCEPTED; Wave 7 ready (2026-12-10)
+## Current status — I2C-C1R final production regression Wave 7 ACCEPTED; Wave 8 ready (2026-12-10)
+
+Developer explicitly confirms all 15/15 production Wave 7 F6 scenes passed locally in Godot against 145 manifest-expected sections at accepted runtime checkpoint 8217058c58efd89244875dfa7b1b26c1757770bc. Notes: None. Developer-local reported acceptance, not independent engine execution or raw-log inspection. Prior Waves 1–6 remain accepted (90/1225) at c71d5118d09a0b5a41e7740a24931cc1422bd780. Immutable approved production manifest tools/industrial_warfare_c5b_i2c_c1r_final_production_approved.csv (blob 46c71847a572da9f8912931aaa10c294c3c4fad8) verified; Wave 7 15/145 and Wave 8 7/105 verified, with all Wave 8 paths present at pinned runtime. Fresh production final regression **105/112 suites /1370/1475 expected sections**; combined two-configuration progress **105/116 suites /1370/1536 expected sections**. Legacy 0/4 /0/61. Distinct accepted inventory remains 116 suites /1536 expected sections; targeted automated acceptance 42/520 and genuine F5 manual acceptance 12/12 preserved separately. No fresh Wave 8 results inferred.
+
+Next: final production Wave 8 F6 7 scenes /105 expected sections in immutable approved manifest order, starting res://tests/main_ordinary_construction_builder_c5b_i2b2b_test.tscn. Same accepted runtime or runtime/test/config-identical documentation descendant; unchanged production entry res://scenes/core/main_gameplay_c5b_i2c_c.tscn. Stop on unexpected failures; no accepted-test edits or skips. Legacy only after eight production waves in separate disposable detached worktree at exact runtime, restoring only project.godot from accepted C0 995bdcaf4116bee654819d50f691da6075de4289; never commit/push temporary config. Preserve protected Main 7763828e076ec2663fa614fc7d927eff567723d3, original main.tscn, runtime, production project.godot, all accepted tests, historical/proposed/approved manifests. No PR or merge.
+
+## Historical status — I2C-C1R final production regression Wave 6 ACCEPTED; Wave 7 ready (2026-12-10)
 
 Developer explicitly confirms all 15/15 production Wave 6 F6 scenes passed locally in Godot against 169 manifest-expected sections at accepted runtime checkpoint 8217058c58efd89244875dfa7b1b26c1757770bc. Notes: None. Developer-local reported acceptance, not independent engine execution or raw-log inspection. Prior Waves 1–5 remain accepted (75/1056) at fd2ac62a2cf35a6aac0443b2cc4feae4320dd3f1. Immutable approved production manifest tools/industrial_warfare_c5b_i2c_c1r_final_production_approved.csv (blob 46c71847a572da9f8912931aaa10c294c3c4fad8) verified; Wave 6 15/169 and Wave 7 15/145 verified, with all Wave 7 paths present at pinned runtime. Fresh production final regression **90/112 suites /1225/1475 expected sections**; combined two-configuration progress **90/116 suites /1225/1536 expected sections**. Legacy 0/4 /0/61. Distinct accepted inventory remains 116 suites /1536 expected sections; targeted automated acceptance 42/520 and genuine F5 manual acceptance 12/12 preserved separately. No fresh Wave 7 results inferred.
 
@@ -48,10 +54,10 @@ Developer explicitly approved exact proposal 9f4663ecffcdace10424c089e27bdf32616
 | Production 4 | 15 | 169 | Accepted (developer-local) |
 | Production 5 | 15 | 173 | Accepted (developer-local) |
 | Production 6 | 15 | 169 | Accepted (developer-local) |
-| Production 7 | 15 | 145 | Ready |
-| Production 8 | 7 | 105 | Pending |
+| Production 7 | 15 | 145 | Accepted (developer-local) |
+| Production 8 | 7 | 105 | Ready |
 | Legacy-entry | 4 | 61 | Pending |
-| Total | 116 | 1536 | 90 suites /1225 sections accepted |
+| Total | 116 | 1536 | 105 suites /1370 sections accepted |
 
 Historical approval baseline: fresh final regression starts 0/116 suites /0/1536 sections, production 0/112 /0/1475, legacy 0/4 /0/61. Wave 1 ready 15/254; start res://tests/main_ordinary_construction_escrow_c5b_i2b2a_test.tscn. All prior targeted/manual results are historical relative to this fresh regression. Supplemental 7/77 outside distinct inventory remain separately accepted. Developer-local Godot F6 evidence required per wave; no independent engine execution or raw-log review by assistant.
 
