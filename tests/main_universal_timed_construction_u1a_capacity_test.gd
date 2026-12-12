@@ -29,10 +29,13 @@ func _capacity_trial(phase: StringName) -> void:
 	var history := authority.i2c_history_snapshot()
 	assert(history.valid and history.external == 25 and history.committed == 0 and stock.get_total_amount() == 40 and stock.get_available_space() == 0)
 	var receipt: Dictionary = history.missions.back()
-	assert(receipt.job == original_job and receipt.generation == generation and receipt.external == 25 and receipt.return.amount == 3 and receipt.return.item == INGOT and receipt.return.generation == generation)
-	assert(stock.get_mutation_revision() == receipt.return.credit_revision and _snap().accounted - int(history.external) == 15)
+	assert(receipt.job == original_job and receipt.generation == generation and receipt.external == 25 and receipt["return"].amount == 3 and receipt["return"].item == INGOT and receipt["return"].generation == generation)
+	assert(stock.get_mutation_revision() == receipt["return"].credit_revision and _snap().accounted - int(history.external) == 15)
+	# Replay the actual consumed tokens, not fabricated lookalikes.
+	assert(not stock.consume_drone_return_claim(receipt["return"].return_token, INGOT, 3))
+	assert(not stock.consume_drone_stock_claim(receipt["return"].pickup_token, INGOT, 3))
 	await _frames(30)
-	assert(stock.get_mutation_revision() == receipt.return.credit_revision and stock.get_total_amount() == 40 and authority.i2c_history_snapshot().valid)
+	assert(stock.get_mutation_revision() == receipt["return"].credit_revision and stock.get_total_amount() == 40 and authority.i2c_history_snapshot().valid)
 
 func _run() -> void:
 	assert(str(ProjectSettings.get_setting("application/run/main_scene")) == WORLD)
