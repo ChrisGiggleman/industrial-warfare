@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Industrial Warfare"
-run/main_scene="res://scenes/core/main_gameplay_c5b_i2c_c.tscn"
+run/main_scene="res://scenes/core/main_gameplay_u1a.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 

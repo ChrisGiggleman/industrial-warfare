@@ -33,6 +33,17 @@ func _u1a_scope() -> bool:
 func _u1a_storage_alias(definition: BuildingDefinition) -> bool:
 	return is_instance_valid(definition) and (definition == U1A_STORAGE or definition.building_id == U1A_STORAGE.building_id or definition.building_scene == U1A_STORAGE.building_scene)
 
+func _u1a_legacy_instant_definition(definition: BuildingDefinition) -> bool:
+	return definition in [
+		preload("res://data/buildings/test_extractor.tres"),
+		preload("res://data/buildings/test_building_large.tres"),
+		preload("res://data/buildings/test_smelter.tres"),
+		preload("res://data/buildings/conveyor_belt.tres"),
+		preload("res://data/buildings/conveyor_merger.tres"),
+		preload("res://data/buildings/conveyor_splitter.tres"),
+		preload("res://data/buildings/prototype_defensive_turret.tres")
+	] and buildable_definitions.has(definition)
+
 func _u1a_plan_mode(definition: BuildingDefinition) -> bool:
 	return blueprint_mode_active or (_u1a_scope() and definition == U1A_STORAGE)
 
@@ -70,7 +81,7 @@ func _try_place_object() -> void:
 	if _u1a_scope() and _u1a_storage_alias(definition):
 		_commit_direct_build_from_preview()
 		return
-	if _u1a_scope() and not buildable_definitions.has(definition):
+	if _u1a_scope() and not _u1a_legacy_instant_definition(definition):
 		_i2_result(&"unsupported_definition")
 		return
 	if _i2_is_press(definition):
@@ -90,7 +101,7 @@ func _update_placement_preview() -> void:
 		deny = (definition != I2_PRESS and not (_u1a_scope() and definition == U1A_STORAGE)) or authority == null or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt)
 		if not deny and placement_is_valid:
 			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
-	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not buildable_definitions.has(definition))):
+	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):
 		deny = true
 	if deny:
 		placement_is_valid = false

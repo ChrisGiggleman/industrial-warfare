@@ -31,7 +31,10 @@ func _handle_guarded_player_demolition(target: Node) -> bool:
 	_demolition_target = null
 	if is_instance_valid(cache) and target == demolition_hover_target:
 		demolition_hover_target = null
-	_i2_result(&"press_demolished" if is_instance_valid(cache) else &"press_demolition_denied")
+	if get_parent().scene_file_path == U1A_WORLD and target.scene_file_path == U1A_STORAGE.building_scene.resource_path:
+		_i2_result(&"storage_demolished" if is_instance_valid(cache) else &"storage_demolition_denied")
+	else:
+		_i2_result(&"press_demolished" if is_instance_valid(cache) else &"press_demolition_denied")
 	return true
 
 # Match the authoritative inset footprint test for production Press plans.

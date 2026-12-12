@@ -47,10 +47,7 @@ func _take(owner: Node, action: StringName) -> bool:
 func read_bill(definition: BuildingDefinition) -> Dictionary:
 	var owner := get_parent().get_node_or_null("OrdinaryConstructionAuthority") if is_instance_valid(get_parent()) else null
 	if definition == U1A_STORAGE and _owner_valid(owner) and bool(owner.call("u1a_context")):
-		var spec: Dictionary = owner.call("u1a_definition_contract", definition)
-		if spec.is_empty():
-			return {}
-		return {"line": spec.line, "item": spec.item, "amount": spec.amount}
+		return owner.call("u1a_read_bill", definition)
 	if definition != PRESS or definition.construction_materials.size() != 1:
 		return {}
 	var line := definition.construction_materials[0]

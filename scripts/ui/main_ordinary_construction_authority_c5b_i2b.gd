@@ -118,10 +118,16 @@ func u1a_active_spec() -> Dictionary:
 	return spec if not spec.is_empty() else u1a_definition_contract(PRESS)
 
 func u1a_active_amount() -> int:
-	return int(u1a_active_spec().get("amount", 0))
+	return int(u1a_active_spec().get("amount", 0)) if u1a_context() else 5
 
 func u1a_active_duration() -> float:
-	return float(u1a_active_spec().get("duration", 0.0))
+	return float(u1a_active_spec().get("duration", 0.0)) if u1a_context() else 18.0
+
+func u1a_read_bill(definition: BuildingDefinition) -> Dictionary:
+	if not u1a_context():
+		return {}
+	var spec := u1a_definition_contract(definition)
+	return {"line": spec.line, "item": spec.item, "amount": spec.amount} if not spec.is_empty() else {}
 
 func _u1a_site_definition_valid(site: ConstructionSite) -> bool:
 	if not _live(site):
@@ -1937,7 +1943,7 @@ func _c2_custody_valid(committed: bool) -> bool:
 	return snap.sealed_amount == u1a_active_amount() and snap.committed_amount == 0
 
 func _c2_exact_site(site: ConstructionSite) -> bool:
-	return _live(site) and site == _original_site() and site.get_parent() == _scope() and site.get_instance_id() == _plan_id and site.job == _job and _job != null and _job.i2b2_c_guarded() and _job.i2b_guard_matches(self, _guard_token) and _u1a_site_definition_valid(site) and _u1a_mission_valid(site) and is_instance_valid(site.target_definition.building_scene) and site.global_transform.is_equal_approx(_plan_transform) and _b_bill_matches(site) and site._reserved_belts.is_empty() and not site.is_processing() and not site.is_physics_processing() and _job._lifecycle.required_seconds == u1a_active_duration() and _job._lifecycle.work_multiplier == 1.0
+	return _live(site) and site == _original_site() and site.get_parent() == _scope() and site.get_instance_id() == _plan_id and site.job == _job and _job != null and _job.i2b2_c_guarded() and _job.i2b_guard_matches(self, _guard_token) and _u1a_site_definition_valid(site) and _u1a_mission_valid(site) and is_instance_valid(site.target_definition.building_scene) and (u1a_context() or (PRESS.building_scene.resource_path == C2_PRESS_SCENE and site.footprint == Vector2i(2, 2))) and site.global_transform.is_equal_approx(_plan_transform) and _b_bill_matches(site) and site._reserved_belts.is_empty() and not site.is_processing() and not site.is_physics_processing() and _job._lifecycle.required_seconds == u1a_active_duration() and _job._lifecycle.work_multiplier == 1.0
 
 func _i2b2_c_terminal_preflight(site: ConstructionSite) -> bool:
 	var controller := _i2b2_b_controller()
@@ -2801,6 +2807,8 @@ func _i2c_history_valid() -> bool:
 			seen_generations.append(entry.generation)
 			if entry.committed > 0:
 				if entry.building_id <= 0 or entry.building_id in seen_buildings or entry.retirement.is_empty() or not entry.retirement.is_read_only() or not entry.retirement.completion.is_read_only() or entry.retirement.completion.building_id != entry.building_id or entry.retirement.completion.generation != entry.generation or entry.retirement.completion.job != entry.job:
+					return false
+				if u1a_context() and (entry.retirement.completion.get("definition_spec", {}) != spec or int(entry.retirement.completion.commit.amount) != int(spec.amount) or entry.retirement.completion.commit.item != spec.item):
 					return false
 				seen_buildings.append(entry.building_id)
 		committed += int(entry.committed)
