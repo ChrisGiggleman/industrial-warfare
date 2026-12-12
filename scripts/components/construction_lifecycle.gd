@@ -122,8 +122,12 @@ func i2b2_b_terminal_boundary() -> float:
 func i2b2_b_latch(job: RefCounted, generation: RefCounted, duration: float = 18.0) -> bool:
 	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or duration not in [10.0, 18.0] or required_seconds != duration or elapsed_seconds != 0.0 or work_multiplier != 1.0:
 		return false
-	if duration == 10.0 and (not job is ConstructionJob or not bool(job.call("u1a_storage_clock_authorized", self, generation))):
-		return false
+	if duration == 10.0:
+		# Exact job script avoids a circular class dependency on ConstructionJob,
+		# which itself owns this clock.
+		var job_script := job.get_script() as Script
+		if job_script == null or job_script.resource_path != "res://scripts/components/construction_job.gd" or not job.has_method("u1a_storage_clock_authorized") or not bool(job.call("u1a_storage_clock_authorized", self, generation)):
+			return false
 	if not job.has_method("i2b2_b_take_lifecycle_permit") or not bool(job.call("i2b2_b_take_lifecycle_permit", self, generation, &"latch")):
 		return false
 	_i2b2_b_latched = true
