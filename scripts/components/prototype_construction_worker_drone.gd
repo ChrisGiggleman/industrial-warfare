@@ -1916,7 +1916,7 @@ var _i2b_c_job: ConstructionJob
 
 func _i2c_b_worker_scope(startup: bool = false) -> bool:
 	var root := get_parent()
-	if not _delivery_live(root) or root.scene_file_path not in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn"] or (root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self):
+	if not _delivery_live(root) or root.scene_file_path not in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn"] or (root.get_node_or_null("LogisticsDrone") != self and root.get_node_or_null("ConstructionDrone") != self):
 		return false
 	var owner := root.get_node_or_null("OrdinaryConstructionAuthority")
 	if not is_instance_valid(owner):
@@ -2192,7 +2192,7 @@ func i2c_builder_motion(owner: Node, token: RefCounted, action: StringName, targ
 
 
 func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName, target: Vector3, delta: float, item: ItemDefinition, amount: int) -> bool:
-	if not _i2b_c_scope_latched or not _i2b_c_logistics_latched or not _i2b_c_scope() or not _delivery_live(authority) or authority != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or get_parent().get_node_or_null("LogisticsDrone") != self or _i2b_c_job == null or not _i2b_c_job._i2c_guard_latched or _i2b_c_job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or not _i2b_c_job._i2c_cancel_frozen or _i2b_c_site == null or not _delivery_live(_i2b_c_site.get_ref()) or not target.is_finite() or item == null or amount != 5:
+	if not _i2b_c_scope_latched or not _i2b_c_logistics_latched or not _i2b_c_scope() or not _delivery_live(authority) or authority != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or get_parent().get_node_or_null("LogisticsDrone") != self or _i2b_c_job == null or not _i2b_c_job._i2c_guard_latched or _i2b_c_job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or not _i2b_c_job._i2c_cancel_frozen or _i2b_c_site == null or not _delivery_live(_i2b_c_site.get_ref()) or not target.is_finite() or item == null or amount != int(authority.call("u1a_active_amount")):
 		return false
 	if action == &"fly":
 		if not is_finite(delta) or delta <= 0.0 or delta > 0.1: return false

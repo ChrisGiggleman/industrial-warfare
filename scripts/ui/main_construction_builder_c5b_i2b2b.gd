@@ -48,7 +48,7 @@ func can_action(action: StringName) -> bool:
 	return false
 
 func bind_original(owner: Node, token: RefCounted, worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, receipt: Dictionary, order: int) -> bool:
-	if not _busy or _token != null or not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not _live(worker) or worker != get_parent().get_node_or_null("ConstructionDrone") or not _live(site) or site.job != job or job == null or not job.i2b_guard_matches(owner, generation) or not job.i2b2_b_guarded() or token == null or receipt.is_empty() or not receipt.is_read_only() or receipt.get("job") != job or receipt.get("generation") != generation or receipt.get("amount") != 5 or order < 0:
+	if not _busy or _token != null or not exact_context() or not _live(owner) or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or not _live(worker) or worker != get_parent().get_node_or_null("ConstructionDrone") or not _live(site) or site.job != job or job == null or not job.i2b_guard_matches(owner, generation) or not job.i2b2_b_guarded() or token == null or receipt.is_empty() or not receipt.is_read_only() or receipt.get("job") != job or receipt.get("generation") != generation or receipt.get("amount") != int(owner.call("u1a_active_amount")) or order < 0:
 		return false
 	_owner = weakref(owner)
 	_worker = weakref(worker)

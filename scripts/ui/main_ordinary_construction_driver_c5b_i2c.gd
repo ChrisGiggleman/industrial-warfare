@@ -30,7 +30,7 @@ func _ready() -> void:
 		_button.pressed.connect(_generator_pressed)
 	# Existing isolated fixtures explicitly start their enemy disabled.
 	var world := get_parent()
-	if _enabled_at_start and world.scene_file_path == "res://scenes/core/main_gameplay_c5b_i2c_c.tscn" and world.get_parent() == get_tree().root:
+	if _enabled_at_start and world.scene_file_path in ["res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn"] and world.get_parent() == get_tree().root:
 		var enemy := world.get_node_or_null("PrototypeMovingZombie")
 		if is_instance_valid(enemy) and enemy.process_mode != Node.PROCESS_MODE_DISABLED:
 			_preparation_movement = enemy.get_node_or_null("MovementComponent") as ZombieApproachComponent
@@ -194,7 +194,7 @@ func _advance() -> void:
 		match cp:
 			&"capacity_wait":
 				var dock := a._b_dock_ref.get_ref() as PrototypeDroneStorageDock
-				if _live(dock) and dock.available and helper.stock().get_available_space() >= 5:
+				if _live(dock) and dock.available and helper.stock().get_available_space() >= a.u1a_active_amount():
 					_send(&"recovery", site, &"cancel_retry")
 				else:
 					last_result = &"waiting_for_return_destination"
@@ -301,7 +301,11 @@ func status_snapshot() -> Dictionary:
 	var history := a.i2c_history_snapshot()
 	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
 	var active_committed: int = int(es.get("committed_amount", 0))
-	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": a.u1a_active_amount() if a.u1a_context() else 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
+	if a.u1a_context():
+		result["duration"] = a.u1a_active_duration()
+		result["construction_building"] = str(a.u1a_active_spec().get("building_id", &"none"))
+		result["storage_count"] = a.u1a_storage_count()
 	if a._i2c_c_mode:
 		result["proved_losses"] = history.get("losses", {}).size()
 	result["authorization_feedback"] = _authorization_feedback if _feedback_site_id == int(result.site_id) and int(result.site_id) != 0 else &"not_attempted"
@@ -325,6 +329,9 @@ func _refresh_hud() -> void:
 		_label.text = "Interactive Press construction\n" + str(s.reason)
 		return
 	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
+	if _owner.u1a_context():
+		_label.text = _label.text.replace("PRESS CONSTRUCTION", str(s.get("construction_building", "CONSTRUCTION")).to_upper()).replace("/18 s", "/%.1f s" % float(s.get("duration", 18.0)))
+		_label.text += "\nStorage: %s" % s.get("storage_count", 0)
 	if _owner._i2c_c_mode:
 		_label.text += "\nDestroyed Presses: %s | Finite starter budget" % s.get("proved_losses", 0)
 		_label.text += "\nAuthorization: %s" % s.authorization_feedback

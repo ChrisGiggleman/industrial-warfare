@@ -3,6 +3,8 @@ class_name MainOrdinaryConstructionInteractionC5BI2B
 
 const I2_SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.tscn"
 const I2_PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
+const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
+const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
 var i2_last_result: StringName = &"not_attempted"
 
 func _i2_scope() -> bool:
@@ -23,6 +25,16 @@ func _i2_is_press(definition: BuildingDefinition) -> bool:
 	# Also block an alternate resource with the same ID or scene from
 	# becoming an instant Press through the normal placement path.
 	return is_instance_valid(definition) and (definition == I2_PRESS or definition.building_id == I2_PRESS.building_id or definition.building_scene == I2_PRESS.building_scene)
+
+func _u1a_scope() -> bool:
+	var owner := _i2_owner()
+	return is_instance_valid(owner) and owner.u1a_context()
+
+func _u1a_storage_alias(definition: BuildingDefinition) -> bool:
+	return is_instance_valid(definition) and (definition == U1A_STORAGE or definition.building_id == U1A_STORAGE.building_id or definition.building_scene == U1A_STORAGE.building_scene)
+
+func _u1a_plan_mode(definition: BuildingDefinition) -> bool:
+	return blueprint_mode_active or (_u1a_scope() and definition == U1A_STORAGE)
 
 func _ready() -> void:
 	if not _i2_scope():
@@ -55,6 +67,12 @@ func _try_place_object() -> void:
 	if blueprint_mode_active:
 		_commit_blueprint_from_preview()
 		return
+	if _u1a_scope() and _u1a_storage_alias(definition):
+		_commit_direct_build_from_preview()
+		return
+	if _u1a_scope() and not buildable_definitions.has(definition):
+		_i2_result(&"unsupported_definition")
+		return
 	if _i2_is_press(definition):
 		_i2_result(&"press_requires_blueprint_mode_P")
 		return
@@ -67,12 +85,12 @@ func _update_placement_preview() -> void:
 		return
 	var definition := _get_selected_building_definition()
 	var deny := false
-	if blueprint_mode_active:
+	if _u1a_plan_mode(definition):
 		var authority := _i2_owner()
-		deny = definition != I2_PRESS or authority == null or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt)
+		deny = (definition != I2_PRESS and not (_u1a_scope() and definition == U1A_STORAGE)) or authority == null or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt)
 		if not deny and placement_is_valid:
 			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
-	elif _i2_is_press(definition):
+	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not buildable_definitions.has(definition))):
 		deny = true
 	if deny:
 		placement_is_valid = false
@@ -84,7 +102,7 @@ func _commit_blueprint_from_preview() -> void:
 		_i2_result(&"planning_not_enabled")
 		return
 	var definition := _get_selected_building_definition()
-	if definition != I2_PRESS:
+	if definition != I2_PRESS and not (_u1a_scope() and definition == U1A_STORAGE):
 		_i2_result(&"unsupported_blueprint_definition")
 		return
 	var authority := _i2_owner()
@@ -95,7 +113,7 @@ func _commit_blueprint_from_preview() -> void:
 	if not snapshot.can_plan:
 		_i2_result(snapshot.reason)
 		return
-	if not is_instance_valid(placement_ghost) or placement_ghost.is_queued_for_deletion() or placement_ghost.scene_file_path != I2_PRESS.building_scene.resource_path or not is_instance_valid(camera) or not camera.is_inside_tree():
+	if not is_instance_valid(placement_ghost) or placement_ghost.is_queued_for_deletion() or placement_ghost.scene_file_path != definition.building_scene.resource_path or not is_instance_valid(camera) or not camera.is_inside_tree():
 		_i2_result(&"invalid_preview")
 		return
 	# Fresh mouse ray and collision pass. Never trust the last green ghost.
@@ -108,7 +126,7 @@ func _commit_blueprint_from_preview() -> void:
 
 func _create_blueprint_site(definition: BuildingDefinition, placement: Transform3D) -> ConstructionSite:
 	var authority := _i2_owner()
-	if authority == null or not enable_blueprint_planning or not placement_mode_active or not blueprint_mode_active or demolition_mode_active:
+	if authority == null or not enable_blueprint_planning or not placement_mode_active or not _u1a_plan_mode(definition) or demolition_mode_active:
 		_i2_result(&"authority_or_planning_unavailable")
 		return null
 	var ticket := authority.begin_plan(definition, placement, self)
@@ -176,8 +194,21 @@ func _place_timed_storage_site(_definition: BuildingDefinition, _placement_trans
 func _commit_planned_storage_belt(_site: ConstructionSite, _input_side: bool, _placement_transform: Transform3D) -> ConveyorSegment:
 	return null
 
-func _direct_build_site_at(_definition: BuildingDefinition, _placement: Transform3D) -> ConstructionSite:
-	return null
+func _direct_build_site_at(definition: BuildingDefinition, placement: Transform3D) -> ConstructionSite:
+	if not _u1a_scope() or definition != U1A_STORAGE or blueprint_mode_active or not placement_mode_active or demolition_mode_active or not is_instance_valid(placement_ghost) or placement_ghost.scene_file_path != definition.building_scene.resource_path or not placement_ghost.global_transform.is_equal_approx(placement):
+		return null
+	var site := _create_blueprint_site(definition, placement)
+	if is_instance_valid(site):
+		_authorize_blueprint_site(site)
+	return site
 
 func _commit_direct_build_from_preview() -> ConstructionSite:
-	return null
+	if not _u1a_scope() or _get_selected_building_definition() != U1A_STORAGE or blueprint_mode_active or not placement_mode_active or demolition_mode_active:
+		_i2_result(&"direct_build_denied")
+		return null
+	placement_is_valid = false
+	_update_placement_preview()
+	if not placement_is_valid or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt) or not _is_placement_clear():
+		_i2_result(&"invalid_or_blocked_preview")
+		return null
+	return _direct_build_site_at(U1A_STORAGE, placement_ghost.global_transform)

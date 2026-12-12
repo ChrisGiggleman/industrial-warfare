@@ -58,7 +58,7 @@ func _i2b_live_owner(owner: Node) -> bool:
 	var script := owner.get_script() as Script
 	# I2C-B has a separate, exact startup-latched interactive scope.
 	# A scene path alone never admits a new construction owner.
-	if is_instance_valid(root) and root.scene_file_path in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn"]:
+	if is_instance_valid(root) and root.scene_file_path in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn"]:
 		return root.is_inside_tree() and not root.is_queued_for_deletion() and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and bool(owner.get("_latched")) and owner.has_method("_i2c_b_context") and bool(owner.call("_i2c_b_context")) and owner.has_method("_exact_scope") and bool(owner.call("_exact_scope"))
 	return is_instance_valid(root) and root.is_inside_tree() and not root.is_queued_for_deletion() and root.scene_file_path == "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.tscn" and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd"
 

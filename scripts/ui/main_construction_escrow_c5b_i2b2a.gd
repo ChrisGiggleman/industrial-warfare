@@ -179,7 +179,7 @@ func commit_original(owner: Node, token: RefCounted, site: ConstructionSite, bui
 	return true
 
 func matches_committed(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
-	return exact_context() and _fault == &"" and not _busy and _owner_ref != null and _owner_ref.get_ref() == owner and token != null and token == _token and not _committed.is_empty() and _committed.is_read_only() and receipt.is_read_only() and receipt == _committed and _sealed.is_read_only() and _committed.sealed == _sealed and _committed.job == _job and _committed.generation == _generation and _committed.amount == 5 and _job != null and _job.is_complete()
+	return exact_context() and _fault == &"" and not _busy and _owner_ref != null and _owner_ref.get_ref() == owner and token != null and token == _token and not _committed.is_empty() and _committed.is_read_only() and receipt.is_read_only() and receipt == _committed and _sealed.is_read_only() and _committed.sealed == _sealed and _committed.job == _job and _committed.generation == _generation and _committed.amount == int(owner.call("u1a_active_amount")) and _job != null and _job.is_complete()
 
 
 func i2c_settle_cancel(owner: Node, recovery_token: RefCounted, seal_token: RefCounted) -> bool:

@@ -6,6 +6,7 @@ class_name MainConstructionReservationsC5BI2B
 @export var enable_reservation_verification: bool = false
 const INGOT := preload("res://data/items/test_ingot.tres")
 const PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
+const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const OWNER_SCRIPT := "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd"
 const DOCK_POSITION := Vector3(0, 2, 0)
 var _attempted: bool = false
@@ -44,6 +45,12 @@ func _take(owner: Node, action: StringName) -> bool:
 	return _owner_valid(owner) and bool(owner.call("i2b_take_reservation_permit", self, action))
 
 func read_bill(definition: BuildingDefinition) -> Dictionary:
+	var owner := get_parent().get_node_or_null("OrdinaryConstructionAuthority") if is_instance_valid(get_parent()) else null
+	if definition == U1A_STORAGE and _owner_valid(owner) and bool(owner.call("u1a_context")):
+		var spec: Dictionary = owner.call("u1a_definition_contract", definition)
+		if spec.is_empty():
+			return {}
+		return {"line": spec.line, "item": spec.item, "amount": spec.amount}
 	if definition != PRESS or definition.construction_materials.size() != 1:
 		return {}
 	var line := definition.construction_materials[0]

@@ -8,7 +8,7 @@ func _i2_scope() -> bool:
 	if not _interactive_scope_latched:
 		return false
 	var root := get_parent()
-	if not is_instance_valid(root) or root.scene_file_path != MAIN_GAMEPLAY_ROOT or root.get_node_or_null("WorldInteraction") != self or root.get_parent() != get_tree().root:
+	if not is_instance_valid(root) or root.scene_file_path not in [MAIN_GAMEPLAY_ROOT, U1A_WORLD] or root.get_node_or_null("WorldInteraction") != self or root.get_parent() != get_tree().root:
 		return false
 	var owner := root.get_node_or_null("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
 	return is_instance_valid(owner) and owner.enable_main_gameplay_construction and (owner._i2c_b_authored(true) if _interactive_startup else owner._i2c_c_context())
@@ -17,7 +17,7 @@ func _i2c_c_demolition_intent(target: Node3D) -> bool:
 	return _i2_scope() and _demolition_target != null and _demolition_target.get_ref() == target and placement_mode_active and demolition_mode_active
 
 func _handle_guarded_player_demolition(target: Node) -> bool:
-	if not is_instance_valid(target) or target.scene_file_path != I2_PRESS.building_scene.resource_path:
+	if not is_instance_valid(target) or (target.scene_file_path != I2_PRESS.building_scene.resource_path and not (get_parent().scene_file_path == U1A_WORLD and target.scene_file_path == U1A_STORAGE.building_scene.resource_path)):
 		return false
 	# Even an invalid or not-yet-committed Press cannot fall through to
 	# the legacy direct queue_free path in this production adapter.
@@ -37,9 +37,10 @@ func _handle_guarded_player_demolition(target: Node) -> bool:
 # Match the authoritative inset footprint test for production Press plans.
 # Keep real overlap blocked; exact shared edges are not physical overlap.
 func _is_placement_clear() -> bool:
-	if _i2_scope() and blueprint_mode_active and _get_selected_building_definition() == I2_PRESS and is_instance_valid(placement_ghost):
+	var definition := _get_selected_building_definition()
+	if _i2_scope() and _u1a_plan_mode(definition) and (definition == I2_PRESS or (_u1a_scope() and definition == U1A_STORAGE)) and is_instance_valid(placement_ghost):
 		var owner := _i2_owner()
-		return is_instance_valid(owner) and owner._plan_geometry(placement_ghost.global_transform) and _blueprint_placement_clear(I2_PRESS, placement_ghost.global_transform)
+		return is_instance_valid(owner) and owner._plan_geometry(placement_ghost.global_transform, null, definition) and _blueprint_placement_clear(definition, placement_ghost.global_transform)
 	return super._is_placement_clear()
 
 # Production-only, after successful rearm. Reuse the physical connection

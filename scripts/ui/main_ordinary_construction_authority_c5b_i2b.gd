@@ -102,6 +102,39 @@ const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const U1A_INGOT := preload("res://data/items/test_ingot.tres")
 const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
 var _u1a_mission_contract: Dictionary = {}
+var _u1a_candidate_spec: Dictionary = {}
+@export var enable_u1a: bool = false
+var _u1a_mode: bool = false
+
+func u1a_context() -> bool:
+	return _u1a_mode and enable_u1a and _i2c_c_context()
+
+func u1a_active_spec() -> Dictionary:
+	if not u1a_context():
+		return u1a_definition_contract(PRESS)
+	var spec: Dictionary = _u1a_mission_contract.get("definition_spec", {})
+	if spec.is_empty():
+		spec = _u1a_candidate_spec
+	return spec if not spec.is_empty() else u1a_definition_contract(PRESS)
+
+func u1a_active_amount() -> int:
+	return int(u1a_active_spec().get("amount", 0))
+
+func u1a_active_duration() -> float:
+	return float(u1a_active_spec().get("duration", 0.0))
+
+func _u1a_site_definition_valid(site: ConstructionSite) -> bool:
+	if not _live(site):
+		return false
+	if not u1a_context():
+		return site.target_definition == PRESS and site.footprint == PRESS.footprint_tiles
+	var spec := u1a_active_spec()
+	return u1a_definition_matches(spec, site.target_definition) and site.footprint == spec.footprint
+
+func _u1a_mission_valid(site: ConstructionSite) -> bool:
+	if not u1a_context():
+		return true
+	return not _u1a_mission_contract.is_empty() and _u1a_mission_contract.is_read_only() and _u1a_mission_contract.job == _job and _u1a_mission_contract.generation == _guard_token and _u1a_mission_contract.site_id == _plan_id and _u1a_mission_contract.placement.is_equal_approx(_plan_transform) and _live(site) and site.get_instance_id() == _plan_id and _u1a_site_definition_valid(site)
 
 static func u1a_definition_contract(definition: BuildingDefinition) -> Dictionary:
 	if definition != PRESS and definition != U1A_STORAGE:
@@ -220,9 +253,11 @@ var _i2c_b_last_frame: int = -1
 func _i2c_b_authored(startup: bool = false) -> bool:
 	var world := _scope()
 	var production := enable_main_gameplay_construction
-	if not startup and production != _i2c_c_mode:
+	if not startup and (production != _i2c_c_mode or enable_u1a != _u1a_mode):
 		return false
-	if not enable_interactive_construction or not _live(world) or world.scene_file_path != (I2C_C_WORLD if production else I2C_B_WORLD) or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
+	if not enable_interactive_construction or not _live(world) or world.scene_file_path != (U1A_WORLD if production and enable_u1a else (I2C_C_WORLD if production else I2C_B_WORLD)) or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
+		return false
+	if enable_u1a and not production:
 		return false
 	var current := get_tree().current_scene
 	var parent := world.get_parent()
@@ -310,6 +345,7 @@ func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: C
 	return ok and consumed
 
 func _ready() -> void:
+	_u1a_mode = enable_u1a
 	_i2c_c_mode = enable_main_gameplay_construction
 	_i2c_b_mode = enable_interactive_construction
 	if _i2c_b_mode and _i2c_b_authored(true):
@@ -379,7 +415,7 @@ func _drone_inert(drone: PrototypeConstructionWorkerDrone, expected: Vector3) ->
 	return drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.IDLE and drone.cargo_amount() == 0 and drone.cargo_item() == null and drone._assignment_job == null and drone._site_ref == null and drone._pickup_token == null and drone._return_token == null and drone._charging_owner == null and drone._charging_token == null and not drone._battery_configured and not drone._c5p_automated and not drone._c5p_builder_runtime_latched and not drone.grants_worker_readiness()
 
 func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = null) -> StringName:
-	if _i2c_mode and (not _i2c_history_valid() or _c2_press_count() != _i2c_prior_press_count()):
+	if _i2c_mode and (not _i2c_history_valid() or _u1a_guarded_count() != _u1a_prior_guarded_count()):
 		return &"retired_building_identity_lost"
 	var world := nodes.world as Node3D
 	for key: String in nodes:
@@ -402,7 +438,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	if nodes.interaction.get("camera") != nodes.camera or nodes.interaction.get("build_hud") != nodes.hud or nodes.interaction.get("production_debug_hud") != world.get_node_or_null("ProductionDebugHUD"):
 		return &"invalid_inherited_bindings"
 	var definitions: Array = nodes.interaction.get("buildable_definitions")
-	if definitions.size() != 9 or not definitions.has(PRESS):
+	if definitions.size() != 9 or not definitions.has(PRESS) or (_u1a_mode and not definitions.has(U1A_STORAGE)):
 		return &"invalid_catalog"
 	for flag: String in LEGACY_FLAGS:
 		if nodes.interaction.get(flag) != (flag == "enable_blueprint_planning"):
@@ -559,7 +595,7 @@ func _b_stock_pristine(hub: PrototypePowerStructure, stock: InventoryComponent) 
 # physical body and all unrelated obstacles remain in the query.
 func _c1r_selection_exclusions(world: Node) -> Array[RID]:
 	var result: Array[RID] = []
-	if not enable_main_gameplay_construction or not _live(world) or world.scene_file_path != "res://scenes/core/main_gameplay_c5b_i2c_c.tscn":
+	if not enable_main_gameplay_construction or not _live(world) or world.scene_file_path != (U1A_WORLD if _u1a_mode else I2C_C_WORLD):
 		return result
 	for child: Node in world.get_children():
 		if not child is ConveyorSegment or not _live(child) or not child.is_in_group("player_built") or child.is_in_group("construction_preview"):
@@ -715,17 +751,23 @@ func _caller_valid(caller: Node) -> bool:
 	return _latched and _live(caller) and _refs.has("interaction") and (_refs["interaction"] as WeakRef).get_ref() == caller and caller.get_parent() == _scope()
 
 func _site_pristine(site: ConstructionSite, job: ConstructionJob, placement: Transform3D, expected_state: int = ConstructionJob.State.PLANNED) -> bool:
-	if not _live(site) or site.get_parent() != _scope() or site.job != job or job == null or site.target_definition != PRESS or site.footprint != PRESS.footprint_tiles or not site.global_transform.is_equal_approx(placement):
+	if not _live(site) or site.get_parent() != _scope() or site.job != job or job == null or not _u1a_site_definition_valid(site) or not site.global_transform.is_equal_approx(placement):
 		return false
-	return job.state == expected_state and job.priority == ConstructionJob.Priority.NORMAL and job._configured and job._requires_power and job._requires_materials and job._requires_workers and not job._power_available and not job._materials_available and not job._workers_available and not job._c5p_builder_guard_latched and job.get_progress() == 0.0 and is_equal_approx(job.get_remaining_seconds(), PRESS.construction_seconds) and is_equal_approx(job._lifecycle.work_multiplier, 1.0) and job._lifecycle.state == ConstructionLifecycle.State.PLANNED and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled
+	return job.state == expected_state and job.priority == ConstructionJob.Priority.NORMAL and job._configured and job._requires_power and job._requires_materials and job._requires_workers and not job._power_available and not job._materials_available and not job._workers_available and not job._c5p_builder_guard_latched and job.get_progress() == 0.0 and is_equal_approx(job.get_remaining_seconds(), u1a_active_duration() if u1a_context() else PRESS.construction_seconds) and is_equal_approx(job._lifecycle.work_multiplier, 1.0) and job._lifecycle.state == ConstructionLifecycle.State.PLANNED and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled
 
-func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null) -> bool:
+func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, definition: BuildingDefinition = null) -> bool:
 	if not placement.is_finite():
 		return false
 	var turns := roundi(rad_to_deg(atan2(-placement.basis.x.z, placement.basis.x.x)) / 90.0)
 	if not placement.basis.is_equal_approx(Basis(Vector3.UP, deg_to_rad(float(turns) * 90.0))):
 		return false
-	if not FactoryGrid.snap_building_origin(placement.origin, PRESS.footprint_tiles).is_equal_approx(placement.origin):
+	var footprint := PRESS.footprint_tiles
+	if u1a_context():
+		var spec := u1a_definition_contract(definition) if definition != null else u1a_active_spec()
+		if spec.is_empty():
+			return false
+		footprint = FactoryGrid.rotated_footprint(spec.footprint, turns)
+	if not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
 		return false
 	if absf(placement.origin.y) > 0.025:
 		return false
@@ -734,13 +776,15 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null) -> 
 	var physics := world.get_world_3d().direct_space_state
 	if physics == null:
 		return false
-	for offset: Vector3 in [Vector3(-0.98, 0, -0.98), Vector3(-0.98, 0, 0.98), Vector3(0.98, 0, -0.98), Vector3(0.98, 0, 0.98)]:
+	var half_x := float(footprint.x) * 0.5 - 0.02
+	var half_z := float(footprint.y) * 0.5 - 0.02
+	for offset: Vector3 in [Vector3(-half_x, 0, -half_z), Vector3(-half_x, 0, half_z), Vector3(half_x, 0, -half_z), Vector3(half_x, 0, half_z)]:
 		var point := placement.origin + offset
 		var hit := physics.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1))
 		if hit.is_empty() or hit.get("collider") != ground or absf((hit["position"] as Vector3).y - point.y) > 0.025:
 			return false
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.96, 0.96, 1.96)
+	shape.size = Vector3(float(footprint.x) - 0.04, 0.96, float(footprint.y) - 0.04)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, placement.origin + Vector3.UP * 0.5)
@@ -806,20 +850,21 @@ func preflight_snapshot() -> Dictionary:
 func preview_planned_admission(definition: BuildingDefinition, placement: Transform3D, caller: Node) -> bool:
 	if _i2c_mode and (_i2c_rearm_busy or Engine.get_physics_frames() == _i2c_rearm_frame):
 		return false
-	if not _caller_valid(caller) or not preflight_snapshot().can_plan or definition != PRESS:
+	if not _caller_valid(caller) or not preflight_snapshot().can_plan or (u1a_definition_contract(definition).is_empty() if u1a_context() else definition != PRESS):
 		return false
-	if not caller.get("placement_mode_active") or not caller.get("blueprint_mode_active") or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != PRESS:
+	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and definition == U1A_STORAGE)) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
 		return false
 	if is_instance_valid(caller.get("building_placement_snap_belt")):
 		return false
 	if _b_mode and _b_helper().read_bill(definition).is_empty():
 		return false
-	return _plan_geometry(placement) and bool(caller.call("_blueprint_placement_clear", definition, placement))
+	return _plan_geometry(placement, null, definition) and bool(caller.call("_blueprint_placement_clear", definition, placement))
 
 func begin_plan(definition: BuildingDefinition, placement: Transform3D, caller: Node) -> RefCounted:
 	if not preview_planned_admission(definition, placement, caller):
 		return null
 	_ticket = RefCounted.new()
+	_u1a_candidate_spec = u1a_definition_contract(definition) if u1a_context() else {}
 	_candidate_transform = placement
 	return _ticket
 
@@ -836,6 +881,10 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 	site.set_process(false)
 	site.set_physics_process(false)
 	_guard_token = RefCounted.new()
+	if u1a_context():
+		_u1a_mission_contract = {"definition_spec": _u1a_candidate_spec, "job": _job, "generation": _guard_token, "site_id": _plan_id, "placement": _plan_transform}
+		_u1a_mission_contract.make_read_only()
+		_u1a_candidate_spec = {}
 	if _i2c_mode:
 		_job.state_changed.connect(_i2c_job_state_changed.bind(_job, _guard_token))
 	else:
@@ -862,6 +911,7 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 func abort_plan(ticket: RefCounted, caller: Node) -> void:
 	if ticket != null and ticket == _ticket and _caller_valid(caller):
 		_ticket = null
+		_u1a_candidate_spec = {}
 
 func can_authorize_active_job(_site: ConstructionSite = null) -> bool:
 	# QUEUED in this fixture is not power, stock, dispatch or work permission.
@@ -1040,6 +1090,8 @@ func _finish_retirement(id: int) -> void:
 	if _i2c_mode:
 		_i2c_early_exit_ids.append(id)
 		_i2c_disconnect_job(_job, _guard_token)
+	_u1a_mission_contract = {}
+	_u1a_candidate_spec = {}
 	_plan_ref = null
 	_job = null
 	_plan_id = 0
@@ -1104,7 +1156,7 @@ func _b_sync_geometry(id: int, generation: RefCounted) -> void:
 		_b_geometry_ready = true
 
 func _b_bill_matches(site: ConstructionSite) -> bool:
-	if not _live(site) or _b_bill.is_empty() or not _live(_b_helper()):
+	if not _live(site) or _b_bill.is_empty() or not _live(_b_helper()) or not _u1a_mission_valid(site):
 		return false
 	var current := _b_helper().read_bill(site.target_definition)
 	return not current.is_empty() and current.line == _b_bill.line and current.item == _b_bill.item and current.amount == _b_bill.amount
@@ -1119,7 +1171,7 @@ func _b_geometry(site: ConstructionSite) -> bool:
 	var collision := _b_collision_ref.get_ref() as CollisionShape3D
 	if not _live(body) or not _live(collision) or body != site.get_node_or_null("ReservedFootprint") or body.get_parent() != site or collision != site._collision or collision != body.get_node_or_null("CollisionShape3D") or collision.get_parent() != body:
 		return false
-	if body.get_child_count() != 1 or body.get_shape_owners().size() != 1 or body.collision_layer != 6 or body.collision_mask != 0 or not body.transform.is_equal_approx(Transform3D.IDENTITY) or collision.disabled or collision.shape != _b_shape or not _b_shape.size.is_equal_approx(Vector3(2, 0.6, 2)) or not collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0))):
+	if body.get_child_count() != 1 or body.get_shape_owners().size() != 1 or body.collision_layer != 6 or body.collision_mask != 0 or not body.transform.is_equal_approx(Transform3D.IDENTITY) or collision.disabled or collision.shape != _b_shape or not _b_shape.size.is_equal_approx(Vector3(float(site.footprint.x), 0.6, float(site.footprint.y)) if u1a_context() else Vector3(2, 0.6, 2)) or not collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0))):
 		return false
 	var nodes := _named(_scope())
 	nodes["body"] = (_refs["body"] as WeakRef).get_ref()
@@ -1608,9 +1660,9 @@ func _i2b2_b_job_phase_matches(site: ConstructionSite, job: ConstructionJob) -> 
 	return job.state == ConstructionJob.State.PAUSED and c.phase == &"quarantined" and job._i2b2_b_invalidated and not job._power_available and not job._materials_available and not job._workers_available and job.get_progress() < 1.0
 
 func _i2b2_b_site_valid(site: ConstructionSite) -> bool:
-	if not _i2b2_b_job_phase_matches(site, _job) or site.get_parent() != _scope() or site.get_instance_id() != _plan_id or site.target_definition != PRESS or site.footprint != PRESS.footprint_tiles or not site.global_transform.is_equal_approx(_plan_transform):
+	if not _i2b2_b_job_phase_matches(site, _job) or site.get_parent() != _scope() or site.get_instance_id() != _plan_id or not _u1a_site_definition_valid(site) or not _u1a_mission_valid(site) or not site.global_transform.is_equal_approx(_plan_transform):
 		return false
-	return _job.priority == ConstructionJob.Priority.NORMAL and _job._configured and _job._requires_power and _job._requires_materials and _job._requires_workers and not _job._c5p_builder_guard_latched and _job._lifecycle.required_seconds == PRESS.construction_seconds and _job._lifecycle.work_multiplier == 1.0 and is_finite(_job._lifecycle.elapsed_seconds) and _job._lifecycle.elapsed_seconds >= 0.0 and _job._lifecycle.elapsed_seconds <= _job._lifecycle.i2b2_b_terminal_boundary() and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled and not site.is_processing() and not site.is_physics_processing()
+	return _job.priority == ConstructionJob.Priority.NORMAL and _job._configured and _job._requires_power and _job._requires_materials and _job._requires_workers and not _job._c5p_builder_guard_latched and _job._lifecycle.required_seconds == (u1a_active_duration() if u1a_context() else PRESS.construction_seconds) and _job._lifecycle.work_multiplier == 1.0 and is_finite(_job._lifecycle.elapsed_seconds) and _job._lifecycle.elapsed_seconds >= 0.0 and _job._lifecycle.elapsed_seconds <= _job._lifecycle.i2b2_b_terminal_boundary() and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled and not site.is_processing() and not site.is_physics_processing()
 
 func _i2b2_b_live_execution(site: ConstructionSite) -> bool:
 	return _i2b2_b_context() and not _quarantined and not _exiting and _latched and _authorized_unclaimed and _live(site) and site == _original_site() and site.job == _job and _job.i2b2_b_guarded() and preflight_snapshot().ready and _b_live_admission(site) and _a_sealed_valid(site) and _a_allocation_matches(site)
@@ -1745,6 +1797,21 @@ func _c2_stock() -> InventoryComponent:
 func _c2_building() -> Node3D:
 	return _c2_building_ref.get_ref() as Node3D if _c2_building_ref != null else null
 
+func _u1a_guarded_count() -> int:
+	return _c2_press_count() + u1a_storage_count()
+
+func u1a_storage_count() -> int:
+	if not u1a_context():
+		return 0
+	var count := 0
+	var interaction := _scope().get_node_or_null("WorldInteraction")
+	for node: Node in _scope().get_children():
+		if _live(node) and node.scene_file_path == U1A_STORAGE.building_scene.resource_path:
+			if _live(interaction) and bool(interaction.call("u1a_is_storage_preview", node)):
+				continue
+			count += 1
+	return count
+
 func _c2_press_count() -> int:
 	var count := 0
 	for node: Node in _scope().get_children():
@@ -1841,7 +1908,7 @@ func _c2_capture_material() -> bool:
 	var marker := stage.marker()
 	var logistics := _c_worker()
 	var sealed: Dictionary = _a_escrow().snapshot().sealed
-	if not _live(stock) or not _live(buffer) or not _live(marker) or not _live(logistics) or sealed.is_empty() or not sealed.is_read_only() or sealed.amount != 5:
+	if not _live(stock) or not _live(buffer) or not _live(marker) or not _live(logistics) or sealed.is_empty() or not sealed.is_read_only() or sealed.amount != u1a_active_amount():
 		return false
 	_c2_material = {"sealed": sealed, "stock_id": stock.get_instance_id(), "stock_revision": stock.get_mutation_revision(), "buffer_id": buffer.get_instance_id(), "buffer_revision": buffer.get_mutation_revision(), "marker_id": marker.get_instance_id(), "marker_transform": marker.global_transform, "logistics_transform": logistics.global_transform, "logistics_state": logistics.get_flight_state()}
 	_c2_material.make_read_only()
@@ -1856,9 +1923,9 @@ func _c2_custody_valid(committed: bool) -> bool:
 	var marker := stage.marker()
 	var logistics := _c_worker()
 	var sealed: Dictionary = _c2_material.sealed
-	if not _live(stock) or stock.get_instance_id() != _c2_material.stock_id or stock.get_mutation_revision() != _c2_material.stock_revision or stock.get_total_amount() != _b_helper()._i2c_base_stock - 5 or stock.get_amount(sealed.item) != _b_helper()._i2c_base_stock - 5 or not stock._drone_stock_claims.is_empty() or not stock._drone_return_claims.is_empty():
+	if not _live(stock) or stock.get_instance_id() != _c2_material.stock_id or stock.get_mutation_revision() != _c2_material.stock_revision or stock.get_total_amount() != _b_helper()._i2c_base_stock - u1a_active_amount() or stock.get_amount(sealed.item) != _b_helper()._i2c_base_stock - u1a_active_amount() or not stock._drone_stock_claims.is_empty() or not stock._drone_return_claims.is_empty():
 		return false
-	if not _live(buffer) or buffer.get_instance_id() != _c2_material.buffer_id or buffer.get_mutation_revision() != _c2_material.buffer_revision or buffer.get_total_amount() != 0 or buffer.get_parent() != stage or buffer.max_capacity != 5 or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or stage._a_debit_receipt != sealed.debit or stage._a_debited != 5:
+	if not _live(buffer) or buffer.get_instance_id() != _c2_material.buffer_id or buffer.get_mutation_revision() != _c2_material.buffer_revision or buffer.get_total_amount() != 0 or buffer.get_parent() != stage or buffer.max_capacity != u1a_active_amount() or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or stage._a_debit_receipt != sealed.debit or stage._a_debited != u1a_active_amount():
 		return false
 	if not _live(marker) or marker.get_instance_id() != _c2_material.marker_id or marker.get_parent() != stage or not marker.global_transform.is_equal_approx(_c2_material.marker_transform) or not _live(logistics) or not logistics.global_transform.is_equal_approx(_c2_material.logistics_transform) or logistics.get_flight_state() != _c2_material.logistics_state or logistics.cargo_amount() != 0 or logistics.cargo_item() != null:
 		return false
@@ -1866,15 +1933,15 @@ func _c2_custody_valid(committed: bool) -> bool:
 	if snap.fault != &"" or snap.sealed != sealed or not _c_controller().i2b_a_handoff_matches(self, _a_token, sealed):
 		return false
 	if committed:
-		return snap.sealed_amount == 0 and snap.committed_amount == 5 and _a_escrow().matches_committed(self, _a_token, snap.committed)
-	return snap.sealed_amount == 5 and snap.committed_amount == 0
+		return snap.sealed_amount == 0 and snap.committed_amount == u1a_active_amount() and _a_escrow().matches_committed(self, _a_token, snap.committed)
+	return snap.sealed_amount == u1a_active_amount() and snap.committed_amount == 0
 
 func _c2_exact_site(site: ConstructionSite) -> bool:
-	return _live(site) and site == _original_site() and site.get_parent() == _scope() and site.get_instance_id() == _plan_id and site.job == _job and _job != null and _job.i2b2_c_guarded() and _job.i2b_guard_matches(self, _guard_token) and site.target_definition == PRESS and is_instance_valid(PRESS.building_scene) and PRESS.building_scene.resource_path == C2_PRESS_SCENE and site.footprint == PRESS.footprint_tiles and site.footprint == Vector2i(2, 2) and site.global_transform.is_equal_approx(_plan_transform) and _b_bill_matches(site) and site._reserved_belts.is_empty() and not site.is_processing() and not site.is_physics_processing() and _job._lifecycle.required_seconds == 18.0 and _job._lifecycle.work_multiplier == 1.0
+	return _live(site) and site == _original_site() and site.get_parent() == _scope() and site.get_instance_id() == _plan_id and site.job == _job and _job != null and _job.i2b2_c_guarded() and _job.i2b_guard_matches(self, _guard_token) and _u1a_site_definition_valid(site) and _u1a_mission_valid(site) and is_instance_valid(site.target_definition.building_scene) and site.global_transform.is_equal_approx(_plan_transform) and _b_bill_matches(site) and site._reserved_belts.is_empty() and not site.is_processing() and not site.is_physics_processing() and _job._lifecycle.required_seconds == u1a_active_duration() and _job._lifecycle.work_multiplier == 1.0
 
 func _i2b2_c_terminal_preflight(site: ConstructionSite) -> bool:
 	var controller := _i2b2_b_controller()
-	return _i2b2_c_context() and _c2_services_live() and _c2_exact_site(site) and _job.state == ConstructionJob.State.CONSTRUCTING and _job._lifecycle.elapsed_seconds == _job._lifecycle.i2b2_b_terminal_boundary() and _job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and _live(controller) and controller.phase == &"completion_pending" and controller.slot_matches(_job._i2b2_b_slot) and _c2_press_count() == _i2c_prior_press_count() and _i2b2_b_live_execution(site)
+	return _i2b2_c_context() and _c2_services_live() and _c2_exact_site(site) and _job.state == ConstructionJob.State.CONSTRUCTING and _job._lifecycle.elapsed_seconds == _job._lifecycle.i2b2_b_terminal_boundary() and _job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and _live(controller) and controller.phase == &"completion_pending" and controller.slot_matches(_job._i2b2_b_slot) and _u1a_guarded_count() == _u1a_prior_guarded_count() and _i2b2_b_live_execution(site)
 
 func _c2_take(action: StringName) -> bool:
 	if not _i2b2_c_context() or not _c2_busy or _quarantined or _exiting or action == &"" or _c2_permit != action:
@@ -1899,7 +1966,7 @@ func i2b2_c_take_job_permit(job: ConstructionJob, generation: RefCounted, slot: 
 func i2b2_c_clock_live(job: ConstructionJob, generation: RefCounted) -> bool:
 	var site := _original_site()
 	var controller := _i2b2_b_controller()
-	return _c2_busy and _c2_phase == &"terminal" and _c2_permit == &"" and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.CONSTRUCTING and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == 18.0 and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _b_live_admission(site) and _a_allocation_matches(site) and _c2_custody_valid(false)
+	return _c2_busy and _c2_phase == &"terminal" and _c2_permit == &"" and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.CONSTRUCTING and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == u1a_active_duration() and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _b_live_admission(site) and _a_allocation_matches(site) and _c2_custody_valid(false)
 
 func i2b2_c_job_event_live(job: ConstructionJob, generation: RefCounted) -> bool:
 	var site := _original_site()
@@ -1907,7 +1974,7 @@ func i2b2_c_job_event_live(job: ConstructionJob, generation: RefCounted) -> bool
 	# The allocator and coverage APIs deliberately exclude a COMPLETE job.
 	# The final actual grant was checked while CONSTRUCTING, above. After
 	# COMPLETE retain exact request identity and original physical admission.
-	return _c2_busy and _c2_phase in [&"terminal", &"activating"] and _c2_state_seen and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.COMPLETE and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == 18.0 and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _a_allocation_identity(site) and _b_geometry(site) and _c2_custody_valid(false)
+	return _c2_busy and _c2_phase in [&"terminal", &"activating"] and _c2_state_seen and _c2_exact_site(site) and job == _job and generation == _guard_token and job.state == ConstructionJob.State.COMPLETE and job._lifecycle.state == ConstructionLifecycle.State.COMPLETE and job._lifecycle.elapsed_seconds == u1a_active_duration() and not job._i2b2_b_invalidated and _live(controller) and controller.slot_matches(job._i2b2_b_slot) and _a_allocation_identity(site) and _b_geometry(site) and _c2_custody_valid(false)
 
 func i2b2_c_take_site_permit(site: ConstructionSite, generation: RefCounted, action: StringName) -> bool:
 	if not _c2_exact_site(site) or generation != _guard_token:
@@ -1916,7 +1983,7 @@ func i2b2_c_take_site_permit(site: ConstructionSite, generation: RefCounted, act
 		if _c2_phase != &"terminal" or not _i2b2_c_terminal_preflight(site) or not _c2_custody_valid(false):
 			return false
 	elif action == &"activate":
-		if _c2_phase != &"activating" or not _c2_job_seen or not i2b2_c_job_event_live(_job, generation) or _c2_press_count() != _i2c_prior_press_count():
+		if _c2_phase != &"activating" or not _c2_job_seen or not i2b2_c_job_event_live(_job, generation) or _u1a_guarded_count() != _u1a_prior_guarded_count():
 			return false
 	elif action == &"finalize":
 		if _c2_phase != &"site_pending" or not _i2b2_c_post_terminal_valid(false) or site._completed_building != _c2_building():
@@ -1931,8 +1998,10 @@ func i2b2_c_activation_live(site: ConstructionSite, generation: RefCounted) -> b
 	return _c2_busy and _c2_phase == &"activating" and _c2_job_seen and _c2_exact_site(site) and generation == _guard_token and _job.is_complete() and not _job._i2b2_b_invalidated and _live(site._completed_building) and site._collision.disabled and _a_allocation_identity(site) and _i2b2_b_controller().slot_matches(_job._i2b2_b_slot) and _c2_custody_valid(false)
 
 func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
-	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != C2_PRESS_SCENE or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _c2_press_count() != _i2c_prior_press_count() + 1:
+	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != u1a_active_spec().get("scene_path", C2_PRESS_SCENE) or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _u1a_guarded_count() != _u1a_prior_guarded_count() + 1:
 		return false
+	if u1a_context() and u1a_active_spec().get("definition") == U1A_STORAGE:
+		return _u1a_storage_identity(building, false, not operating)
 	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
 	var body := building.get_node_or_null("BuildingBody") as StaticBody3D
 	var collision := building.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
@@ -2007,7 +2076,7 @@ func _i2b2_c_post_terminal_valid(require_exit: bool) -> bool:
 	if not _c2_services_live() or _c2_receipt.is_empty() or not _c2_receipt.is_read_only() or not (_i2c_c_postcommit_building_valid() if _i2c_c_mode else (_c2_building_valid(_c2_building()) and _c2_receipt.building_id == _c2_building().get_instance_id())) or not _c2_custody_valid(true) or _c2_receipt.commit != _a_escrow().snapshot().committed or not _c2_power_released():
 		return false
 	var job: ConstructionJob = _c2_receipt.job
-	if job == null or not job.is_complete() or not job.i2b2_c_guarded() or not job.i2b_guard_matches(self, _c2_receipt.generation) or not job._i2b2_c_released or job._i2b2_b_invalidated or job._i2b2_b_slot != null or job._power_available or job._materials_available or job._workers_available or job._lifecycle.elapsed_seconds != 18.0 or job._lifecycle.state != ConstructionLifecycle.State.COMPLETE:
+	if job == null or not job.is_complete() or not job.i2b2_c_guarded() or not job.i2b_guard_matches(self, _c2_receipt.generation) or not job._i2b2_c_released or job._i2b2_b_invalidated or job._i2b2_b_slot != null or job._power_available or job._materials_available or job._workers_available or job._lifecycle.elapsed_seconds != u1a_active_duration() or job._lifecycle.state != ConstructionLifecycle.State.COMPLETE:
 		return false
 	if not _i2b2_b_controller().i2b2_c_matches_completed(self, _i2b2_b_token, _c2_receipt):
 		return false
@@ -2059,6 +2128,8 @@ func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
 	if not _c2_power_released():
 		return _c2_fail(&"completion_power_balance_unproved")
 	_c2_receipt = {"site_id": _plan_id, "job": _job, "generation": _guard_token, "mission": _i2b2_b_token, "builder_id": _c2_worker().get_instance_id(), "home": controller_snapshot.assignment.home, "assignment": controller_snapshot.assignment, "arrival": controller_snapshot.arrival, "sealed": _c2_material.sealed, "commit": _a_escrow().snapshot().committed, "allocation_order": order, "allocation_released": true, "building_id": _c2_building().get_instance_id(), "transform": _plan_transform}
+	if u1a_context():
+		_c2_receipt["definition_spec"] = u1a_active_spec()
 	_c2_receipt.make_read_only()
 	_c2_delta = 0.0
 	_c2_permit = &"release"
@@ -2345,7 +2416,7 @@ func i2c_take_cancel_permit(service: Variant, token: RefCounted, action: StringN
 	return true
 
 func i2c_take_cancel_worker_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float, item: ItemDefinition, amount: int) -> bool:
-	if _i2c_cancel_intent.is_empty() or target != _i2c_cancel_target or delta != _i2c_cancel_delta or item != _i2c_cancel_intent.item or amount != 5:
+	if _i2c_cancel_intent.is_empty() or target != _i2c_cancel_target or delta != _i2c_cancel_delta or item != _i2c_cancel_intent.item or amount != u1a_active_amount():
 		return false
 	return i2c_take_cancel_permit(worker, token, action)
 
@@ -2389,7 +2460,7 @@ func i2c_cancel_deposit(worker: Node, token: RefCounted) -> bool:
 	return _i2c_cancel_busy and not _quarantined and token == _i2c_cancel_token and worker == _c_worker() and _i2c_cancel_phase == &"at_dock" and _i2c_cancel_permit == &"" and worker.global_position.distance_to(_i2c_cancel_intent.dock_target) <= 0.00001 and _i2c_cancel_inventory(_original_site(), &"d_deposit")
 
 func _i2c_cancel_live(site: ConstructionSite) -> bool:
-	if not _i2c_history_valid() or _c2_press_count() != _i2c_prior_press_count():
+	if not _i2c_history_valid() or _u1a_guarded_count() != _u1a_prior_guarded_count():
 		return false
 	if not _i2c_context() or _quarantined or _exiting or not _live(_i2c_recovery_controller()) or not _live(site) or site != _original_site() or site.job != _job or not _job.i2b_guard_matches(self, _guard_token) or _job.state not in [ConstructionJob.State.QUEUED, ConstructionJob.State.PAUSED] or not _job._i2c_cancel_frozen or not _c2_exact_site(site) or not _b_geometry(site) or _a_allocation_order != -1:
 		return false
@@ -2414,16 +2485,16 @@ func _i2c_cancel_live(site: ConstructionSite) -> bool:
 	var staged := stage.physical_amount()
 	var sealed := int(_a_escrow().snapshot().sealed_amount)
 	var waiting := _i2c_cancel_phase == &"capacity_wait"
-	var expected_cargo := 5 if _i2c_cancel_phase in [&"loaded", &"to_dock", &"at_dock"] or (waiting and x.kind == &"loaded") else 0
-	var expected_staged := 5 if _i2c_cancel_phase in [&"to_stage", &"at_stage"] or (waiting and x.kind == &"staged") else 0
-	var expected_sealed := 5 if waiting and x.kind == &"sealed" else 0
+	var expected_cargo := u1a_active_amount() if _i2c_cancel_phase in [&"loaded", &"to_dock", &"at_dock"] or (waiting and x.kind == &"loaded") else 0
+	var expected_staged := u1a_active_amount() if _i2c_cancel_phase in [&"to_stage", &"at_stage"] or (waiting and x.kind == &"staged") else 0
+	var expected_sealed := u1a_active_amount() if waiting and x.kind == &"sealed" else 0
 	var returned := _i2c_cancel_phase in [&"returned", &"to_home", &"home"]
 	var buffer := stage.inventory()
-	if buffer.get_amount(x.item) != staged or buffer.get_mutation_revision() != stage._revision or buffer.max_capacity != 5 or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or stage._received != staged + expected_sealed or stage._a_debited != expected_sealed or not stage.marker().global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, x.stage_target)):
+	if buffer.get_amount(x.item) != staged or buffer.get_mutation_revision() != stage._revision or buffer.max_capacity != u1a_active_amount() or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or stage._received != staged + expected_sealed or stage._a_debited != expected_sealed or not stage.marker().global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, x.stage_target)):
 		return false
 	if (_i2c_cancel_phase == &"home" and (worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or worker.global_position.distance_to(x.home) > 0.00001)) or (_i2c_cancel_phase == &"at_stage" and worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.AT_DELIVERY) or (_i2c_cancel_phase == &"at_dock" and worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.AT_RECOVERY):
 		return false
-	var expected_stock := helper._i2c_base_stock - (0 if returned else 5) + helper._d_aux_balance
+	var expected_stock := helper._i2c_base_stock - (0 if returned else u1a_active_amount()) + helper._d_aux_balance
 	var claim_expected := not returned and not waiting
 	return cargo == expected_cargo and worker.cargo_item() == (x.item if cargo > 0 else null) and staged == expected_staged and sealed == expected_sealed and stock.get_amount(x.item) == expected_stock and stock.get_total_amount() + cargo + staged + sealed == helper._i2c_base_stock + helper._d_aux_balance and (helper._d_return_token != null) == claim_expected and not worker.grants_worker_readiness()
 
@@ -2482,7 +2553,7 @@ func i2c_cancel_action_for_verification(requester: Node, caller: Node, site: Con
 			kind = &"unpicked"
 		elif logistics.phase in [&"cargo_held", &"delivery_outbound", &"at_delivery"]:
 			kind = &"loaded"
-		elif logistics.phase in [&"staged_hold", &"return_home", &"parked"] and (_a_token != null or stage.physical_amount() == 5):
+		elif logistics.phase in [&"staged_hold", &"return_home", &"parked"] and (_a_token != null or stage.physical_amount() == u1a_active_amount()):
 			kind = &"sealed" if _a_token != null else &"staged"
 		else:
 			return false
@@ -2584,7 +2655,7 @@ func i2c_cancel_action_for_verification(requester: Node, caller: Node, site: Con
 		ok = _job.i2c_cancel_settled(self, _guard_token, _i2c_cancel_token) and _i2c_cancel_state_seen and (_a_token == null or _i2c_cancel_escrow_seen)
 		next = &"site_pending"
 	else:
-		ok = _c_worker().i2c_recovery_action(self, _i2c_cancel_token, permit, target, delta, _i2c_cancel_intent.item, 5)
+		ok = _c_worker().i2c_recovery_action(self, _i2c_cancel_token, permit, target, delta, _i2c_cancel_intent.item, u1a_active_amount())
 		if motion:
 			_i2c_cancel_expected.origin = _i2c_cancel_expected.origin.move_toward(target, 2.0 * delta)
 			if _i2c_cancel_expected.origin.distance_to(target) <= 0.00001:
@@ -2696,10 +2767,17 @@ var _i2c_rearm_permit: StringName = &""
 var _i2c_rearm_receipt: Dictionary = {}
 var _i2c_rearm_frame: int = -1
 
+func _u1a_prior_guarded_count() -> int:
+	var count := 0
+	for entry: Dictionary in _i2c_retired_history:
+		count += 1 if entry.committed > 0 and (not _i2c_c_mode or not _i2c_c_losses.has(entry.building_id)) else 0
+	return count
+
 func _i2c_prior_press_count() -> int:
 	var count := 0
 	for entry: Dictionary in _i2c_retired_history:
-		count += 1 if entry.committed == 5 and (not _i2c_c_mode or not _i2c_c_losses.has(entry.building_id)) else 0
+		var spec: Dictionary = entry.get("definition_spec", {})
+		count += 1 if entry.committed == 5 and (not u1a_context() or spec.get("definition") == PRESS) and (not _i2c_c_mode or not _i2c_c_losses.has(entry.building_id)) else 0
 	return count
 
 func _i2c_history_valid() -> bool:
@@ -2710,15 +2788,18 @@ func _i2c_history_valid() -> bool:
 	var seen_generations: Array[RefCounted] = []
 	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
-		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in [0, 5]:
+		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ([0, 3, 5] if u1a_context() else [0, 5]):
 			return false
 		seen.append(entry.site_id)
+		var spec: Dictionary = entry.get("definition_spec", {}) if u1a_context() else u1a_definition_contract(PRESS)
+		if u1a_context() and (not u1a_definition_matches(spec, spec.get("definition") as BuildingDefinition) or entry.committed not in [0, int(spec.amount)]):
+			return false
 		if _i2c_c_mode:
 			if entry.job in seen_jobs or entry.generation in seen_generations:
 				return false
 			seen_jobs.append(entry.job)
 			seen_generations.append(entry.generation)
-			if entry.committed == 5:
+			if entry.committed > 0:
 				if entry.building_id <= 0 or entry.building_id in seen_buildings or entry.retirement.is_empty() or not entry.retirement.is_read_only() or not entry.retirement.completion.is_read_only() or entry.retirement.completion.building_id != entry.building_id or entry.retirement.completion.generation != entry.generation or entry.retirement.completion.job != entry.job:
 					return false
 				seen_buildings.append(entry.building_id)
@@ -2726,18 +2807,18 @@ func _i2c_history_valid() -> bool:
 		external += int(entry.external)
 		if entry.stock + committed != 15 + external:
 			return false
-		if entry.committed == 5:
+		if entry.committed > 0:
 			if _i2c_c_mode and _i2c_c_losses.has(entry.building_id):
 				if not _i2c_c_loss_valid(entry.building_id, entry.generation, entry.retirement.completion.commit):
 					return false
 				continue
 			var building := entry.building.get_ref() as Node3D
-			if not _live(building) or building.get_instance_id() != entry.building_id or building.get_parent() != _scope() or building.scene_file_path != C2_PRESS_SCENE or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(entry.transform):
+			if not _live(building) or building.get_instance_id() != entry.building_id or building.get_parent() != _scope() or building.scene_file_path != spec.get("scene_path", C2_PRESS_SCENE) or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(entry.transform):
 				return false
 			var health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
 			if not _live(health) or not health.is_intact():
 				return false
-			if _i2c_c_mode and not _i2c_c_identity(building, entry.building_id, entry.transform, false):
+			if _i2c_c_mode and not _i2c_c_identity(building, entry.building_id, entry.transform, false, spec.get("definition", PRESS) as BuildingDefinition):
 				return false
 	# Current committed identity is still checked before retirement, even
 	# while the driver is between scheduled actions. Every loss must belong
@@ -2761,7 +2842,7 @@ func i2c_history_snapshot() -> Dictionary:
 	var result := {"missions": _i2c_retired_history.duplicate(), "committed": committed, "external": external, "valid": _i2c_history_valid()}
 	if _i2c_c_mode:
 		result["losses"] = _i2c_c_losses.duplicate()
-		result["live_retired"] = _i2c_prior_press_count()
+		result["live_retired"] = _u1a_prior_guarded_count()
 	return result
 
 func _i2c_job_state_changed(state: int, job: ConstructionJob, generation: RefCounted) -> void:
@@ -2807,8 +2888,8 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var old_job: ConstructionJob = _c2_receipt.job if success else _i2c_cancel_intent.job
 	var generation: RefCounted = _c2_receipt.generation if success else _i2c_cancel_intent.generation
 	var id: int = _c2_receipt.site_id if success else _i2c_cancel_intent.site_id
-	var committed := 5 if success else 0
-	if not prior.valid or _c2_press_count() != _i2c_prior_press_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.stock().get_total_amount() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance:
+	var committed := u1a_active_amount() if success else 0
+	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.stock().get_total_amount() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance:
 		return _i2c_cancel_fault(&"rearm_integrity_lost")
 	if success and not _i2b2_c_post_terminal_valid(true):
 		return _i2c_cancel_fault(&"rearm_success_unproved")
@@ -2819,6 +2900,8 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var completed_id: int = int(_c2_receipt.building_id) if success else 0
 	var completed_transform: Transform3D = _c2_receipt.transform if success else _plan_transform
 	var evidence := {"job": old_job, "generation": generation, "site_id": id, "flight": _c_controller()._flight_token, "stock": helper.stock().get_total_amount(), "revision": helper.stock().get_mutation_revision(), "committed": committed, "external": helper._d_aux_balance, "building": completed_ref if _i2c_c_mode else (weakref(building) if success else null), "building_id": completed_id if _i2c_c_mode else (building.get_instance_id() if success else 0), "transform": completed_transform if _i2c_c_mode else (building.global_transform if success else _plan_transform), "retirement": _c2_retirement if success else _i2c_cancel_receipt, "pickup": helper._picked_receipt, "return": helper._d_return_receipt, "escrow": _a_escrow().snapshot().sealed, "settlement": _a_escrow().snapshot().settlement, "outages": _i2c_power_history.duplicate()}
+	if u1a_context():
+		evidence["definition_spec"] = u1a_active_spec()
 	evidence.outages.make_read_only()
 	evidence.make_read_only()
 	_i2c_rearm_receipt = evidence
@@ -2844,12 +2927,13 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	_i2c_rearm_busy = false
 	_i2c_rearm_receipt = {}
 	_i2c_reset_mission()
-	if not _i2c_history_valid() or not preflight_snapshot().can_plan or _c2_press_count() != _i2c_prior_press_count():
+	if not _i2c_history_valid() or not preflight_snapshot().can_plan or _u1a_guarded_count() != _u1a_prior_guarded_count():
 		return _i2c_cancel_fault(&"rearm_postcondition_failed")
 	return true
 
 func _i2c_reset_mission() -> void:
 	_u1a_mission_contract = {}
+	_u1a_candidate_spec = {}
 	_plan_ref = null
 	_job = null
 	_plan_id = 0
@@ -2903,8 +2987,24 @@ var _i2c_c_pending_loss: Dictionary = {}
 func _i2c_c_context() -> bool:
 	return _i2c_c_mode and enable_main_gameplay_construction and _i2c_b_context()
 
-func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool) -> bool:
-	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or source.scene_file_path != C2_PRESS_SCENE or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
+func _u1a_storage_identity(source: Node3D, allow_dead: bool, require_empty: bool = false) -> bool:
+	if not u1a_context() or not _live(source) or source.scene_file_path != U1A_STORAGE.building_scene.resource_path:
+		return false
+	var runtime := source.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	var health := source.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	var body := source.get_node_or_null("BuildingBody") as StaticBody3D
+	var collision := source.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	var inventory := source.get_node_or_null("InventoryComponent") as InventoryComponent
+	var input_port := source.get_node_or_null("InputPort") as ItemPortComponent
+	var output_port := source.get_node_or_null("OutputPort") as ItemPortComponent
+	return _live(runtime) and runtime.building_definition == U1A_STORAGE and _live(health) and (allow_dead or health.is_intact()) and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(1, 1, 2.8)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(inventory) and inventory.max_capacity == 200 and (not require_empty or inventory.get_total_amount() == 0) and _live(input_port) and _live(output_port) and input_port.inventory == inventory and output_port.inventory == inventory and input_port.direction == ItemPortComponent.PortDirection.INPUT and output_port.direction == ItemPortComponent.PortDirection.OUTPUT
+
+func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool, definition: BuildingDefinition = PRESS) -> bool:
+	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != definition.building_scene.resource_path) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
+		return false
+	if definition == U1A_STORAGE:
+		return _u1a_storage_identity(source, allow_dead)
+	if definition != PRESS:
 		return false
 	var runtime := source.get_node_or_null("BuildingRuntime") as BuildingRuntime
 	var health := source.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
@@ -2919,9 +3019,9 @@ func _i2c_c_committed_identity(source: Node3D) -> Dictionary:
 	if not _i2c_c_context() or not _latched or _quarantined or _exiting or not _live(source) or _i2c_c_losses.has(source.get_instance_id()):
 		return {}
 	for entry: Dictionary in _i2c_retired_history:
-		if entry.committed == 5 and entry.building.get_ref() == source and _i2c_c_identity(source, entry.building_id, entry.transform, true):
+		if entry.committed > 0 and entry.building.get_ref() == source and _i2c_c_identity(source, entry.building_id, entry.transform, true, entry.get("definition_spec", {}).get("definition", PRESS) as BuildingDefinition):
 			return entry.retirement.completion
-	if not _c2_busy and _c2_permit == &"" and _c2_phase in [&"site_pending", &"site_exited", &"return_ready", &"returning", &"home", &"retired"] and not _c2_receipt.is_empty() and _c2_receipt.is_read_only() and _c2_receipt.allocation_released and _c2_receipt.job.is_complete() and _c2_receipt.job._i2b2_c_released and _c2_building() == source and _i2c_c_identity(source, _c2_receipt.building_id, _c2_receipt.transform, true):
+	if not _c2_busy and _c2_permit == &"" and _c2_phase in [&"site_pending", &"site_exited", &"return_ready", &"returning", &"home", &"retired"] and not _c2_receipt.is_empty() and _c2_receipt.is_read_only() and _c2_receipt.allocation_released and _c2_receipt.job.is_complete() and _c2_receipt.job._i2b2_c_released and _c2_building() == source and _i2c_c_identity(source, _c2_receipt.building_id, _c2_receipt.transform, true, _c2_receipt.get("definition_spec", {}).get("definition", PRESS) as BuildingDefinition):
 		return _c2_receipt
 	return {}
 
@@ -2993,6 +3093,6 @@ func _i2c_c_postcommit_building_valid() -> bool:
 		return false
 	var id: int = _c2_receipt.building_id
 	if _i2c_c_losses.has(id):
-		return _i2c_c_loss_valid(id, _c2_receipt.generation, _c2_receipt.commit) and _c2_press_count() == _i2c_prior_press_count()
+		return _i2c_c_loss_valid(id, _c2_receipt.generation, _c2_receipt.commit) and _u1a_guarded_count() == _u1a_prior_guarded_count()
 	var source := _c2_building()
-	return _i2c_c_identity(source, id, _c2_receipt.transform, false) and _c2_building_valid(source, true)
+	return _i2c_c_identity(source, id, _c2_receipt.transform, false, _c2_receipt.get("definition_spec", {}).get("definition", PRESS) as BuildingDefinition) and _c2_building_valid(source, true)

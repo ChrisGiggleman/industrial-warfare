@@ -359,7 +359,7 @@ func i2b_a_delivered_parked_proof(owner: Node) -> bool:
 		return false
 	var helper := _d_helper()
 	var worker := drone()
-	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != helper._i2c_base_stock - 5:
+	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != helper._i2c_base_stock - int(owner.call("u1a_active_amount")):
 		return false
 	return valid_custody(owner, worker, _site_ref.get_ref() as ConstructionSite, _job, _generation, _dock_ref.get_ref() as PrototypeDroneStorageDock, staging(), _item, _amount, helper)
 
