@@ -93,12 +93,18 @@ func _run() -> void:
 	assert(adapter.i2_last_result == &"authorization_requested")
 	assert(await _wait(func() -> bool: return authority._i2b2_b_controller().phase == &"arrived", "real builder arrival"))
 	assert(_snap().elapsed == 0.0 and _snap().grant == 7 and _snap().sealed == 3 and _snap().cargo == 0)
-	assert(await _wait(func() -> bool: return authority._i2b2_b_controller().phase == &"working", "real builder grant"))
-	assert(authority._c2_worker().grants_worker_readiness())
 	var job := site.job
 	var generation := authority._guard_token
-	var actual_slot := authority._i2b2_b_controller().slot_token()
-	assert(actual_slot != null)
+	var builder_controller := authority._i2b2_b_controller()
+	# Arrival is observational, never itself a worker authorization token.
+	assert(builder_controller.arrival_proof() and builder_controller.slot_token() == null)
+	assert(job.state == ConstructionJob.State.QUEUED and not job._workers_available and not authority._c2_worker().grants_worker_readiness(), "Arrival alone must not authorize work")
+	assert(await _wait(func() -> bool: return authority._i2b2_b_controller().phase == &"working", "real builder grant"))
+	var actual_slot := builder_controller.slot_token()
+	assert(actual_slot != null and builder_controller.slot_matches(actual_slot) and job._i2b2_b_slot == actual_slot, "Original guarded slot must match the job and physical arrival")
+	assert(job.state == ConstructionJob.State.CONSTRUCTING and job.i2b_guard_matches(authority, generation) and authority._i2b2_b_job_phase_matches(site, job))
+	assert(job._power_available and job._materials_available and job._workers_available and job.get_wait_reasons().is_empty() and _snap().grant == 7 and _snap().sealed == 3 and _snap().elapsed == 0.0, "Guarded grant must open all original job gates before first work quantum")
+	assert(not authority._c2_worker().grants_worker_readiness(), "Drone must never independently grant readiness")
 	assert(await _wait(_idle, "supplement completion"))
 	assert(job.is_complete() and _ledger(12, 3, 1, 0))
 	assert(authority._c_worker().global_position.distance_to(MainOrdinaryConstructionAuthorityC5BI2B.HUB_POSITION + MainOrdinaryConstructionAuthorityC5BI2B.LOGISTICS_OFFSET) < 0.0001)
