@@ -49,12 +49,16 @@ func _run() -> void:
 	authority.abort_plan(old_ticket, adapter)
 	assert(authority._ticket == new_ticket)
 	authority.abort_plan(new_ticket, adapter)
-	var spec := MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_contract(STORAGE)
-	var original_duration := STORAGE.construction_seconds
-	STORAGE.construction_seconds = original_duration + 1.0
-	var rejected := not MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_matches(spec, STORAGE) and not authority.preview_planned_admission(STORAGE, placement, adapter)
-	STORAGE.construction_seconds = original_duration
-	assert(rejected and MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_matches(spec, STORAGE))
+	# Mutable local reference to the same canonical preloaded resource.
+	# Do not duplicate it: alias rejection is not metadata drift rejection.
+	var canonical: BuildingDefinition = STORAGE
+	assert(canonical == STORAGE)
+	var spec := MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_contract(canonical)
+	var original_duration := canonical.construction_seconds
+	canonical.construction_seconds = original_duration + 1.0
+	var rejected := not MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_matches(spec, canonical) and not authority.preview_planned_admission(canonical, placement, adapter)
+	canonical.construction_seconds = original_duration
+	assert(rejected and MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_matches(spec, canonical))
 	assert(_ledger(15, 0, 0, 0) and _idle())
 	_pass("S02", "Retired admission ticket rejected; canonical metadata drift rejected and restored")
 
