@@ -81,11 +81,13 @@ func _try_place_object() -> void:
 	if _u1a_scope() and _u1a_storage_alias(definition):
 		_commit_direct_build_from_preview()
 		return
-	if _u1a_scope() and not _u1a_legacy_instant_definition(definition):
-		_i2_result(&"unsupported_definition")
-		return
+	# Preserve the specific Press denial (including Press aliases) before
+	# the general U1A instant-build allowlist rejects unknown definitions.
 	if _i2_is_press(definition):
 		_i2_result(&"press_requires_blueprint_mode_P")
+		return
+	if _u1a_scope() and not _u1a_legacy_instant_definition(definition):
+		_i2_result(&"unsupported_definition")
 		return
 	# Existing normal-mode non-Press path is unchanged. No plan fallback.
 	super._try_place_object()

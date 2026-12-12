@@ -383,7 +383,7 @@ func _run() -> void:
 	await _open(KEY_8, false)
 	await _aim(SECOND)
 	_click()
-	assert(authority._original_site() == null and adapter.i2_last_result == &"press_requires_blueprint_mode_P")
+	assert(authority._original_site() == null and adapter.i2_last_result == &"press_requires_blueprint_mode_P", "Press normal-build denial: " + str({"result": adapter.i2_last_result, "site": authority._original_site(), "blueprint": adapter.blueprint_mode_active, "selected": adapter._get_selected_building_definition().building_id, "snapshot": _snap()}))
 	assert(_ledger(1, 14, 1, 1) and not authority._quarantined)
 	_pass("P", "Preserved Press production/direct denial and ordinary conveyor behavior")
 	assert(passes == 16)
