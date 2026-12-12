@@ -112,30 +112,39 @@ func _complete() -> void:
 var _i2b2_b_latched: bool = false
 var _i2b2_b_owner: WeakRef
 var _i2b2_b_generation: RefCounted
+var _i2b2_b_pinned_duration: float = 18.0
 
-func i2b2_b_latch(job: RefCounted, generation: RefCounted) -> bool:
-	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or required_seconds != 18.0 or elapsed_seconds != 0.0 or work_multiplier != 1.0:
+# Keep the original exact 17.9-second Press boundary. Storage uses the
+# analogous 9.9-second boundary; neither can cross it without terminal permit.
+func i2b2_b_terminal_boundary() -> float:
+	return 9.9 if _i2b2_b_pinned_duration == 10.0 else 17.9
+
+func i2b2_b_latch(job: RefCounted, generation: RefCounted, duration: float = 18.0) -> bool:
+	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or duration not in [10.0, 18.0] or required_seconds != duration or elapsed_seconds != 0.0 or work_multiplier != 1.0:
+		return false
+	if duration == 10.0 and (not job is ConstructionJob or not bool(job.call("u1a_storage_clock_authorized", self, generation))):
 		return false
 	if not job.has_method("i2b2_b_take_lifecycle_permit") or not bool(job.call("i2b2_b_take_lifecycle_permit", self, generation, &"latch")):
 		return false
 	_i2b2_b_latched = true
 	_i2b2_b_owner = weakref(job)
 	_i2b2_b_generation = generation
+	_i2b2_b_pinned_duration = duration
 	return true
 
 func _i2b2_b_take(job: RefCounted, generation: RefCounted, action: StringName) -> bool:
 	return _i2b2_b_latched and job != null and _i2b2_b_owner.get_ref() == job and generation == _i2b2_b_generation and bool(job.call("i2b2_b_take_lifecycle_permit", self, generation, action))
 
 func i2b2_b_start(job: RefCounted, generation: RefCounted) -> bool:
-	if state != State.PLANNED or required_seconds != 18.0 or work_multiplier != 1.0 or not _i2b2_b_take(job, generation, &"start"):
+	if state != State.PLANNED or required_seconds != _i2b2_b_pinned_duration or work_multiplier != 1.0 or not _i2b2_b_take(job, generation, &"start"):
 		return false
 	state = State.CONSTRUCTING
 	return true
 
 func i2b2_b_advance_nonterminal(job: RefCounted, generation: RefCounted, delta: float) -> bool:
-	if state != State.CONSTRUCTING or required_seconds != 18.0 or work_multiplier != 1.0 or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not is_finite(elapsed_seconds) or elapsed_seconds < 0.0 or elapsed_seconds >= 17.9:
+	if state != State.CONSTRUCTING or required_seconds != _i2b2_b_pinned_duration or work_multiplier != 1.0 or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or not is_finite(elapsed_seconds) or elapsed_seconds < 0.0 or elapsed_seconds >= i2b2_b_terminal_boundary():
 		return false
-	var next := minf(17.9, elapsed_seconds + delta)
+	var next := minf(i2b2_b_terminal_boundary(), elapsed_seconds + delta)
 	if next <= elapsed_seconds or next >= required_seconds or not _i2b2_b_take(job, generation, &"work"):
 		return false
 	elapsed_seconds = next
@@ -148,7 +157,7 @@ var _i2b2_c_emitting: bool = false
 var _i2b2_c_finished: bool = false
 
 func i2b2_c_advance_terminal(job: RefCounted, generation: RefCounted, delta: float) -> bool:
-	if _i2b2_c_finished or state != State.CONSTRUCTING or required_seconds != 18.0 or elapsed_seconds != 17.9 or work_multiplier != 1.0:
+	if _i2b2_c_finished or state != State.CONSTRUCTING or required_seconds != _i2b2_b_pinned_duration or elapsed_seconds != i2b2_b_terminal_boundary() or work_multiplier != 1.0:
 		return false
 	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or absf((required_seconds - elapsed_seconds) - delta) > 0.000001:
 		return false

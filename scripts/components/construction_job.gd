@@ -81,7 +81,10 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 		_i2b2_b_guard_latched = true
 		_i2b2_c_guard_latched = owner.has_method("_i2b2_c_context") and bool(owner.call("_i2b2_c_context"))
 		_i2b2_b_clock_permit = &"latch"
-		var ok := _lifecycle.i2b2_b_latch(self, token)
+		var duration := 18.0
+		if owner.get_parent().scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn":
+			duration = float(owner.call("u1a_guarded_clock_duration", self, token))
+		var ok := _lifecycle.i2b2_b_latch(self, token, duration)
 		_i2b2_b_clock_permit = &""
 		if not ok:
 			return false
@@ -357,6 +360,14 @@ func i2b2_b_take_lifecycle_permit(clock: RefCounted, generation: RefCounted, act
 	_i2b2_b_clock_permit = &""
 	return true
 
+# A ten-second guarded clock can only be selected by the exact admitted
+# U1A owner during the original, still-unconsumed latch permit.
+func u1a_storage_clock_authorized(clock: RefCounted, generation: RefCounted) -> bool:
+	if not _i2b2_b_guard_latched or not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2b2_b_clock_permit != &"latch" or clock != _lifecycle or generation == null or generation != _i2b_guard_token or _i2b_guard_owner == null:
+		return false
+	var owner := _i2b_guard_owner.get_ref() as Node
+	return i2b_guard_matches(owner, generation) and owner.get_parent().scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" and owner.has_method("u1a_guarded_clock_duration") and float(owner.call("u1a_guarded_clock_duration", self, generation)) == 10.0
+
 func i2b2_b_grant_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
 	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or _i2b2_b_ever_granted or _i2c_cancel_frozen or slot == null or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation):
 		return false
@@ -421,7 +432,7 @@ func i2b2_c_guarded() -> bool:
 func i2b2_c_finish_original(owner: Node, generation: RefCounted, slot: RefCounted, delta: float) -> bool:
 	if not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2b2_c_terminal_open or _i2b2_c_event_consumed or state != State.CONSTRUCTING or slot == null or slot != _i2b2_b_slot or not get_wait_reasons().is_empty() or not i2b_guard_matches(owner, generation):
 		return false
-	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or _lifecycle.elapsed_seconds != 17.9 or not bool(owner.call("i2b2_c_take_job_permit", self, generation, slot, &"terminal", delta)):
+	if not is_finite(delta) or delta <= 0.0 or delta > 0.1 or _lifecycle.elapsed_seconds != _lifecycle.i2b2_b_terminal_boundary() or not bool(owner.call("i2b2_c_take_job_permit", self, generation, slot, &"terminal", delta)):
 		return false
 	_i2b2_c_terminal_open = true
 	_i2b2_b_clock_permit = &"terminal"

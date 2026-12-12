@@ -288,7 +288,7 @@ func i2c_power_action(owner: Node, token: RefCounted, action: StringName, delta:
 	if action == &"resume_grant":
 		if phase == &"i2c_resume_arrived" and _slot == null and arrival_proof():
 			_slot = RefCounted.new()
-			phase = &"completion_pending" if _job._lifecycle.elapsed_seconds >= 17.9 else &"working"
+			phase = &"completion_pending" if _job._lifecycle.elapsed_seconds >= _job._lifecycle.i2b2_b_terminal_boundary() else &"working"
 			ok = true
 	else:
 		var target := _home if action in [&"pause", &"repark", &"park_step", &"cancel_repark"] else _target

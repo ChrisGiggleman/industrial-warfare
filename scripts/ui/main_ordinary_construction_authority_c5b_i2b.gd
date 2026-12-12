@@ -96,6 +96,48 @@ const SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.ts
 const HUB_SCENE := "res://scenes/buildings/prototype_main_hub.tscn"
 const INTERACTION_PATH := "res://scripts/ui/main_ordinary_construction_interaction_c5b_i2b.gd"
 const PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
+# U1A canonical contract foundation. This does not admit a new scene or
+# authorize Storage yet; admission must bind this record to its own mission.
+const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
+const U1A_INGOT := preload("res://data/items/test_ingot.tres")
+const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
+var _u1a_mission_contract: Dictionary = {}
+
+static func u1a_definition_contract(definition: BuildingDefinition) -> Dictionary:
+	if definition != PRESS and definition != U1A_STORAGE:
+		return {}
+	var storage := definition == U1A_STORAGE
+	var id := &"test_storage" if storage else &"prototype_ammunition_press"
+	var scene_path := "res://scenes/buildings/test_storage.tscn" if storage else C2_PRESS_SCENE
+	var footprint := Vector2i(1, 3) if storage else Vector2i(2, 2)
+	var duration := 10.0 if storage else 18.0
+	var amount := 3 if storage else 5
+	if definition.building_id != id or not is_instance_valid(definition.building_scene) or definition.building_scene.resource_path != scene_path or definition.footprint_tiles != footprint or definition.construction_seconds != duration or definition.construction_materials.size() != 1:
+		return {}
+	var line := definition.construction_materials[0]
+	if not is_instance_valid(line) or line.item != U1A_INGOT or line.amount != amount:
+		return {}
+	var result := {"definition": definition, "building_id": id, "scene": definition.building_scene, "scene_path": scene_path, "footprint": footprint, "duration": duration, "line": line, "item": U1A_INGOT, "amount": amount, "demand": A_POWER_DEMAND}
+	result.make_read_only()
+	return result
+
+static func u1a_definition_matches(contract: Dictionary, definition: BuildingDefinition) -> bool:
+	return not contract.is_empty() and contract.is_read_only() and contract == u1a_definition_contract(definition)
+
+# Only a real admitted successor-world mission may select a non-Press clock.
+# The current checkpoint does not yet create or bind such a mission.
+func u1a_guarded_clock_duration(job: ConstructionJob, generation: RefCounted) -> float:
+	var world := _scope()
+	var site := _original_site()
+	if not _live(world) or world.scene_file_path != U1A_WORLD or not _exact_scope() or not _latched or _quarantined or _exiting or not _live(site) or job == null or job != _job or job != site.job or generation == null or generation != _guard_token:
+		return 0.0
+	var record := _u1a_mission_contract
+	if record.is_empty() or not record.is_read_only() or record.get("job") != job or record.get("generation") != generation or record.get("site_id") != site.get_instance_id() or site.get_instance_id() != _plan_id:
+		return 0.0
+	var spec: Dictionary = record.get("definition_spec", {})
+	if not u1a_definition_matches(spec, site.target_definition):
+		return 0.0
+	return float(spec.duration)
 const BUILD_HUD := preload("res://scripts/build_hud.gd")
 const HUB_POSITION := Vector3(-4.5, 0.0, 3.5)
 const LOGISTICS_OFFSET := Vector3(-0.65, 2.0, 0.0)
@@ -1568,7 +1610,7 @@ func _i2b2_b_job_phase_matches(site: ConstructionSite, job: ConstructionJob) -> 
 func _i2b2_b_site_valid(site: ConstructionSite) -> bool:
 	if not _i2b2_b_job_phase_matches(site, _job) or site.get_parent() != _scope() or site.get_instance_id() != _plan_id or site.target_definition != PRESS or site.footprint != PRESS.footprint_tiles or not site.global_transform.is_equal_approx(_plan_transform):
 		return false
-	return _job.priority == ConstructionJob.Priority.NORMAL and _job._configured and _job._requires_power and _job._requires_materials and _job._requires_workers and not _job._c5p_builder_guard_latched and _job._lifecycle.required_seconds == PRESS.construction_seconds and _job._lifecycle.work_multiplier == 1.0 and is_finite(_job._lifecycle.elapsed_seconds) and _job._lifecycle.elapsed_seconds >= 0.0 and _job._lifecycle.elapsed_seconds <= 17.9 and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled and not site.is_processing() and not site.is_physics_processing()
+	return _job.priority == ConstructionJob.Priority.NORMAL and _job._configured and _job._requires_power and _job._requires_materials and _job._requires_workers and not _job._c5p_builder_guard_latched and _job._lifecycle.required_seconds == PRESS.construction_seconds and _job._lifecycle.work_multiplier == 1.0 and is_finite(_job._lifecycle.elapsed_seconds) and _job._lifecycle.elapsed_seconds >= 0.0 and _job._lifecycle.elapsed_seconds <= _job._lifecycle.i2b2_b_terminal_boundary() and site._reserved_belts.is_empty() and not site.is_completed() and not site.is_in_group("player_built") and _live(site._collision) and not site._collision.disabled and not site.is_processing() and not site.is_physics_processing()
 
 func _i2b2_b_live_execution(site: ConstructionSite) -> bool:
 	return _i2b2_b_context() and not _quarantined and not _exiting and _latched and _authorized_unclaimed and _live(site) and site == _original_site() and site.job == _job and _job.i2b2_b_guarded() and preflight_snapshot().ready and _b_live_admission(site) and _a_sealed_valid(site) and _a_allocation_matches(site)
@@ -1670,7 +1712,7 @@ func builder_action_for_verification(site: ConstructionSite, caller: Node, actio
 		ok = _job.i2b2_b_grant_original(self, _guard_token, c.slot_token())
 	elif ok and action == &"work":
 		ok = _job.i2b2_b_work_original(self, _guard_token, c.slot_token(), delta)
-		if ok and _job._lifecycle.elapsed_seconds >= 17.9:
+		if ok and _job._lifecycle.elapsed_seconds >= _job._lifecycle.i2b2_b_terminal_boundary():
 			c.phase = &"completion_pending"
 	var consumed := not _i2b2_b_permit and not _i2b2_b_job_permit
 	_i2b2_b_permit = false
@@ -1832,7 +1874,7 @@ func _c2_exact_site(site: ConstructionSite) -> bool:
 
 func _i2b2_c_terminal_preflight(site: ConstructionSite) -> bool:
 	var controller := _i2b2_b_controller()
-	return _i2b2_c_context() and _c2_services_live() and _c2_exact_site(site) and _job.state == ConstructionJob.State.CONSTRUCTING and _job._lifecycle.elapsed_seconds == 17.9 and _job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and _live(controller) and controller.phase == &"completion_pending" and controller.slot_matches(_job._i2b2_b_slot) and _c2_press_count() == _i2c_prior_press_count() and _i2b2_b_live_execution(site)
+	return _i2b2_c_context() and _c2_services_live() and _c2_exact_site(site) and _job.state == ConstructionJob.State.CONSTRUCTING and _job._lifecycle.elapsed_seconds == _job._lifecycle.i2b2_b_terminal_boundary() and _job._lifecycle.state == ConstructionLifecycle.State.CONSTRUCTING and _live(controller) and controller.phase == &"completion_pending" and controller.slot_matches(_job._i2b2_b_slot) and _c2_press_count() == _i2c_prior_press_count() and _i2b2_b_live_execution(site)
 
 func _c2_take(action: StringName) -> bool:
 	if not _i2b2_c_context() or not _c2_busy or _quarantined or _exiting or action == &"" or _c2_permit != action:
@@ -2047,7 +2089,7 @@ func completion_action_for_verification(site: ConstructionSite, caller: Node, ac
 		return false
 	var frame := Engine.get_physics_frames()
 	if action == &"terminal":
-		if _c2_phase != &"idle" or not _live(site) or site != _original_site() or _job == null or _job._lifecycle.elapsed_seconds != 17.9 or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or absf((_job._lifecycle.required_seconds - _job._lifecycle.elapsed_seconds) - delta) > 0.000001 or _i2b2_b_last_frame == frame:
+		if _c2_phase != &"idle" or not _live(site) or site != _original_site() or _job == null or _job._lifecycle.elapsed_seconds != _job._lifecycle.i2b2_b_terminal_boundary() or not is_finite(delta) or delta <= 0.0 or delta > 0.1 or absf((_job._lifecycle.required_seconds - _job._lifecycle.elapsed_seconds) - delta) > 0.000001 or _i2b2_b_last_frame == frame:
 			return false
 		_i2b2_b_last_frame = frame
 		return _c2_terminal(site, delta)
@@ -2807,6 +2849,7 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	return true
 
 func _i2c_reset_mission() -> void:
+	_u1a_mission_contract = {}
 	_plan_ref = null
 	_job = null
 	_plan_id = 0

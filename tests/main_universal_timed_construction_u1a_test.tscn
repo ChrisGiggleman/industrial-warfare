@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/main_universal_timed_construction_u1a_test.gd" id="1_test"]
+
+[node name="MainUniversalTimedConstructionU1ATest" type="Node"]
+script = ExtResource("1_test")
