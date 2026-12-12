@@ -120,7 +120,7 @@ func _plan(point: Vector3, definition: BuildingDefinition = STORAGE, turns: int 
 	await _open(KEY_3 if definition == STORAGE else KEY_8, true, turns)
 	var placement := Transform3D(Basis(Vector3.UP, deg_to_rad(float(turns) * 90.0)), point)
 	var site := adapter._create_blueprint_site(definition, placement)
-	assert(is_instance_valid(site), str(authority.preflight_snapshot()))
+	assert(is_instance_valid(site), "U1A plan rejected: " + str({"point": point, "definition": definition.building_id, "turns": turns, "adapter_result": adapter.i2_last_result, "geometry_clear": authority._plan_geometry(placement, null, definition), "blueprint_clear": adapter._blueprint_placement_clear(definition, placement), "preflight": authority.preflight_snapshot()}))
 	assert(site.job.state == ConstructionJob.State.PLANNED and site.job.i2b_guard_matches(authority, authority._guard_token))
 	await _frames(5)
 	return site
@@ -333,6 +333,23 @@ func _run() -> void:
 	_click()
 	await _frames(5)
 	assert(authority._i2c_c_losses.has(id) and _ledger(4, 11, 1, 1), str(_snap()))
+	# Destruction leaves a physical wreckage cache even when no cargo
+	# was recovered. Rebuilding must not bypass that collision or erase
+	# stocked salvage. Exercise the existing empty-wreckage player route.
+	var demolished_receipt: Dictionary = authority._i2c_c_losses[id]
+	var wreckage := demolished_receipt.cache.get_ref() as WorldSalvageCache
+	assert(is_instance_valid(wreckage) and wreckage.global_position.is_equal_approx(FIRST) and demolished_receipt.cargo.is_empty() and wreckage.can_clear_safely())
+	var rebuild_transform := Transform3D(Basis.IDENTITY, FIRST)
+	assert(not authority._plan_geometry(rebuild_transform, null, STORAGE), "Wreckage must block rebuilding")
+	assert(adapter.demolition_mode_active)
+	var wreckage_id := wreckage.get_instance_id()
+	await _aim(wreckage.global_position + Vector3(0, 0.25, 0))
+	_click()
+	assert(await _wait(func() -> bool: return not is_instance_id_valid(wreckage_id), "empty wreckage player cleanup"))
+	await _frames(5)
+	assert(authority._i2c_c_losses[id] == demolished_receipt and _ledger(4, 11, 1, 1), "Cleanup must preserve loss history and finite stock")
+	assert(authority._plan_geometry(rebuild_transform, null, STORAGE), "Cleared footprint still blocked")
+	print("U1A M/N subtrial: empty wreckage blocks rebuilding until ordinary demolition cleanup; loss ledger preserved PASS")
 	_action(&"secondary_action")
 	await _frames(4)
 	first = await _complete(FIRST)
