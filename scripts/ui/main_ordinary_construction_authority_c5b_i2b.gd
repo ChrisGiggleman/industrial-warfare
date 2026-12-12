@@ -314,6 +314,20 @@ func _i2c_b_enter(family: StringName, site: ConstructionSite, caller: Node, acti
 	_i2c_b_pending.clear()
 	return true
 
+# Bounded external stock for the exact disposable capacity F6 scene only.
+# No production input, alternate authority, inventory seed or replenishment.
+const U1A_CAPACITY_FIXTURE := "res://tests/main_universal_timed_construction_u1a_capacity_test.tscn"
+const U1A_CAPACITY_SCRIPT := "res://tests/main_universal_timed_construction_u1a_capacity_test.gd"
+
+func u1a_capacity_fixture_context(fixture: Node) -> bool:
+	if not u1a_context() or not _latched or _quarantined or _exiting or not _live(fixture) or fixture.get_parent() != get_tree().root or fixture.scene_file_path != U1A_CAPACITY_FIXTURE or get_tree().current_scene != _scope():
+		return false
+	var script := fixture.get_script() as Script
+	return script != null and script.resource_path == U1A_CAPACITY_SCRIPT and fixture.get("world") == _scope() and fixture.get("authority") == self and fixture.get("driver") == _i2c_b_driver() and u1a_active_amount() == 3
+
+func u1a_capacity_fixture_active() -> bool:
+	return _i2c_b_dispatch_active and _live(_i2c_b_driver()) and u1a_capacity_fixture_context(_i2c_b_driver().call("u1a_capacity_fixture_caller") as Node)
+
 # Only the registered driver can consume its single frame-bound request.
 # Existing verification entrypoints cannot act in B without this envelope.
 func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: ConstructionSite, generation: RefCounted, action: StringName, delta: float) -> bool:
@@ -327,6 +341,8 @@ func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: C
 		&"builder": [&"dispatch", &"step", &"grant", &"work"],
 		&"completion": [&"terminal", &"confirm_exit", &"return_begin", &"return_step", &"retire"],
 		&"recovery": [&"pause", &"park_step", &"resume_begin", &"resume_step", &"repark", &"resume_grant", &"cancel_begin", &"cancel_retry", &"cancel_builder_step", &"cancel_to_stage", &"cancel_pickup", &"cancel_to_dock", &"cancel_deposit", &"cancel_to_home", &"cancel_finish", &"cancel_confirm", &"rearm"]}
+	if family == &"recovery" and action in [&"cancel_capacity_fill", &"cancel_capacity_drain"] and u1a_capacity_fixture_context(driver.call("u1a_capacity_fixture_caller") as Node):
+		allowed[&"recovery"].append(action)
 	if not allowed.has(family) or action not in allowed[family] or not bool(driver.call("_take_dispatch", self, token, family, site, generation, action, delta, frame)):
 		return false
 	_i2c_b_last_frame = frame

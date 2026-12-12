@@ -1,0 +1,11 @@
+# U1A capacity and factory supplemental candidate — 2026-12-12
+
+Parent a50d375c280966767b17e002b6cd952debcc9c62. New provisional scenes, no engine execution or acceptance. Original A–P and historical fixtures untouched. Distinct inventory 116/1536.
+
+Capacity C01/C02: use actual three-ingot loaded/staged missions, exact 40-slot Hub, 15 ordinary starting ingots. The existing audited external-fill mechanism is extended ONLY through an exact sibling F6 capacity fixture identity, with one registered frame driver, original generation/site, one-time request and helper permit. Normal recovery dispatch remains unable to invoke fill/drain. No changes to legacy Press helper, no ordinary Hub replenish or test resource seeding in gameplay. After real pickup 12, external +26 -> 38 (2 slots); cancellation waits with available dock and actual custody; external -1 -> 37, exact +3 return -> 40. Receipt external 25, net accounted 15; discard disposable fixture world, no stock carried to ordinary gameplay. Both loaded and staged trials use new world. Negative foreign/duplicate request and unchanged revision after return.
+
+Factory F01–F03: actual legacy instant belts, proposed eastbound Press–belt–rotated Storage–belt geometry, reciprocal ports and real production/transfer, inherited enemy approach/melee and loss, fixture-only countdown skip (not manual F5). Input and output production inventory separate from Hub. Candidate geometry and timings require local Godot confirmation.
+
+F6 order: core (6), capacity (2), factory (3). No blanket A–P rerun now: HUD label and capacity changes are bounded, but later determine targeted impacted A–P coverage before acceptance. Capture full Output and Debugger Errors tab for every scene; do not suppress entries. No formal acceptance or inventory increase, F5, historical matrix approval, U1B, PR, or merge. Remaining review: exact pause/resume clock, actual retired terminal/return/flight permit evidence and any geometry/timing corrections, debugger classification; compatibility minimum 27/365, expansion required to review shared changed files.
+
+Main and previous branch protected at 4cc18872918f04863f3c951eabb0c46116330fe2; all previous tests/manifests and project.godot unchanged.

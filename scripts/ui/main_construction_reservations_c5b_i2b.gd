@@ -245,6 +245,8 @@ func d_deposit(owner: Node, item: ItemDefinition, amount: int) -> bool:
 	return true
 
 func d_aux(owner: Node, action: StringName) -> bool:
+	if _owner_valid(owner) and bool(owner.call("u1a_capacity_fixture_active")):
+		return _u1a_capacity_aux(owner, action)
 	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token != null or _d_returned != 0 or _picked_amount != 5 or not _take(owner, action):
 		return false
 	if action == &"d_aux_add" and not _d_aux_added and _expected_stock == 10:
@@ -256,6 +258,30 @@ func d_aux(owner: Node, action: StringName) -> bool:
 		_d_aux_added = true
 		return accepted == 26
 	if action == &"d_aux_remove" and _d_aux_added and not _d_aux_removed and _expected_stock == 36:
+		if not stock().remove_item(INGOT, 1):
+			return false
+		_d_aux_balance -= 1
+		_expected_stock -= 1
+		_expected_revision += 1
+		_d_aux_removed = true
+		return true
+	return false
+
+# Isolated U1A capacity subtrial: after a real 3-ingot pickup from 15,
+# +26 external units leaves 2 free slots, then -1 permits exact return.
+# Existing Press fixture remains unchanged. All physical mutations tracked.
+func _u1a_capacity_aux(owner: Node, action: StringName) -> bool:
+	if not _owner_valid(owner) or not bool(owner.call("u1a_capacity_fixture_active")) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token != null or _d_returned != 0 or _picked_amount != 3 or _i2c_base_stock != 15:
+		return false
+	if action == &"d_aux_add" and not _d_aux_added and _d_aux_balance == 0 and _expected_stock == 12 and _take(owner, action):
+		var accepted := stock().add_item(INGOT, 26)
+		_d_aux_balance += accepted
+		_expected_stock += accepted
+		if accepted > 0:
+			_expected_revision += 1
+		_d_aux_added = true
+		return accepted == 26
+	if action == &"d_aux_remove" and _d_aux_added and not _d_aux_removed and _d_aux_balance == 26 and _expected_stock == 38 and _take(owner, action):
 		if not stock().remove_item(INGOT, 1):
 			return false
 		_d_aux_balance -= 1

@@ -9,6 +9,8 @@ const QUANTUM := 0.1
 var _enabled_at_start: bool = false
 var _owner: MainOrdinaryConstructionAuthorityC5BI2B
 var _intent: Dictionary = {}
+var _capacity_fixture_intent: Dictionary = {}
+var _capacity_fixture_ref: WeakRef
 var _generator_intent: int = -1
 var _dispatch: Dictionary = {}
 var _busy: bool = false
@@ -60,6 +62,24 @@ func request_intent(caller: Node, site: ConstructionSite, action: StringName) ->
 		_feedback_site_id = site.get_instance_id()
 		_authorization_feedback = &"request_pending"
 	return true
+
+# Exact F6 fixture only; still consumed by the one ordinary frame driver.
+func request_u1a_capacity_fixture(fixture: Node, site: ConstructionSite, action: StringName) -> bool:
+	if not _context() or not _owner.u1a_capacity_fixture_context(fixture) or not _live(site) or site != _owner._original_site() or not _capacity_fixture_intent.is_empty() or not _intent.is_empty() or action not in [&"cancel_capacity_fill", &"cancel_capacity_drain"]:
+		return false
+	var helper := _owner._b_helper()
+	if not _live(helper):
+		return false
+	if action == &"cancel_capacity_fill":
+		if _owner._i2c_cancel_phase != &"idle" or _owner._a_token != null or _owner._i2b2_b_token != null or _owner._c_controller().phase not in [&"cargo_held", &"staged_hold"] or helper._d_aux_added:
+			return false
+	elif _owner._i2c_cancel_phase != &"capacity_wait" or not helper._d_aux_added or helper._d_aux_removed:
+		return false
+	_capacity_fixture_intent = {"fixture": weakref(fixture), "site": weakref(site), "generation": _owner._guard_token, "action": action}
+	return true
+
+func u1a_capacity_fixture_caller() -> Node:
+	return _capacity_fixture_ref.get_ref() as Node if _capacity_fixture_ref != null else null
 
 func request_generator(caller: Node, enabled: bool) -> bool:
 	if not _context() or not _owner._latched or _owner._quarantined or caller != _button or not _live(_button):
@@ -147,6 +167,18 @@ func _advance() -> void:
 	var bp: StringName = a._i2b2_b_controller().phase
 	var cp: StringName = a._i2c_cancel_phase
 	var terminal: StringName = a._c2_phase
+	# External-capacity fixture intent never originates from player input.
+	if not _capacity_fixture_intent.is_empty():
+		var request := _capacity_fixture_intent
+		_capacity_fixture_intent = {}
+		var fixture := request.fixture.get_ref() as Node
+		if not a.u1a_capacity_fixture_context(fixture) or not _live(site) or request.site.get_ref() != site or request.generation != a._guard_token:
+			last_result = &"capacity_fixture_intent_denied"
+			return
+		_capacity_fixture_ref = weakref(fixture)
+		_send(&"recovery", site, request.action)
+		_capacity_fixture_ref = null
+		return
 	# Consume user intent before any ordinary advance or final tick.
 	if not _intent.is_empty():
 		var requested := _intent
@@ -316,14 +348,14 @@ func status_snapshot() -> Dictionary:
 	if _live(network):
 		if _live(site):
 			result["covered_corners"] = network.footprint_covered_corners(site.global_transform, site.footprint)
-		elif _live(interaction) and interaction.placement_mode_active and not interaction.demolition_mode_active and _live(interaction.placement_ghost):
-			var definition := interaction._get_selected_building_definition()
-			if a.u1a_context():
+		elif a.u1a_context():
+			if _live(interaction) and interaction.placement_mode_active and not interaction.demolition_mode_active and _live(interaction.placement_ghost):
+				var definition := interaction._get_selected_building_definition()
 				var spec := MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_contract(definition)
 				if not spec.is_empty() and interaction._u1a_plan_mode(definition):
 					result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, spec.footprint)
-			elif interaction.blueprint_mode_active and definition == preload("res://data/buildings/prototype_ammunition_press.tres"):
-				result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, Vector2i(2, 2))
+		elif _live(interaction) and interaction.placement_mode_active and interaction.blueprint_mode_active and interaction._get_selected_building_definition() == preload("res://data/buildings/prototype_ammunition_press.tres") and _live(interaction.placement_ghost):
+			result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, Vector2i(2, 2))
 	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
 	return result
 
