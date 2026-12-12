@@ -316,8 +316,14 @@ func status_snapshot() -> Dictionary:
 	if _live(network):
 		if _live(site):
 			result["covered_corners"] = network.footprint_covered_corners(site.global_transform, site.footprint)
-		elif _live(interaction) and interaction.placement_mode_active and interaction.blueprint_mode_active and interaction._get_selected_building_definition() == preload("res://data/buildings/prototype_ammunition_press.tres") and _live(interaction.placement_ghost):
-			result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, Vector2i(2, 2))
+		elif _live(interaction) and interaction.placement_mode_active and not interaction.demolition_mode_active and _live(interaction.placement_ghost):
+			var definition := interaction._get_selected_building_definition()
+			if a.u1a_context():
+				var spec := MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_contract(definition)
+				if not spec.is_empty() and interaction._u1a_plan_mode(definition):
+					result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, spec.footprint)
+			elif interaction.blueprint_mode_active and definition == preload("res://data/buildings/prototype_ammunition_press.tres"):
+				result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, Vector2i(2, 2))
 	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
 	return result
 
@@ -326,14 +332,17 @@ func _refresh_hud() -> void:
 		return
 	var s := status_snapshot()
 	if not s.has("stock"):
-		_label.text = "Interactive Press construction\n" + str(s.reason)
+		_label.text = ("Interactive construction\n" if get_parent().scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" else "Interactive Press construction\n") + str(s.reason)
 		return
 	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
 	if _owner.u1a_context():
 		_label.text = _label.text.replace("PRESS CONSTRUCTION", str(s.get("construction_building", "CONSTRUCTION")).to_upper()).replace("/18 s", "/%.1f s" % float(s.get("duration", 18.0)))
 		_label.text += "\nStorage: %s" % s.get("storage_count", 0)
 	if _owner._i2c_c_mode:
-		_label.text += "\nDestroyed Presses: %s | Finite starter budget" % s.get("proved_losses", 0)
+		if _owner.u1a_context():
+			_label.text += "\nDestroyed buildings: %s | Finite starter budget" % s.get("proved_losses", 0)
+		else:
+			_label.text += "\nDestroyed Presses: %s | Finite starter budget" % s.get("proved_losses", 0)
 		_label.text += "\nAuthorization: %s" % s.authorization_feedback
 		if s.covered_corners >= 0:
 			_label.text += " | Footprint coverage: %s/4" % s.covered_corners

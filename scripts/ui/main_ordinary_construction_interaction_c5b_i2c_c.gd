@@ -80,4 +80,5 @@ func c1r_connect_completed_press(building: Node3D) -> void:
 				matches.append(belt)
 		if matches.size() == 1:
 			if matches[0].try_connect_building_port(port):
-				print("C1R physical Press connection: ", port.name, " -> ", matches[0].name)
+				var building_label := "Storage" if owner.u1a_context() and building.scene_file_path == U1A_STORAGE.building_scene.resource_path else "Press"
+				print("C1R physical " + building_label + " connection: ", port.name, " -> ", matches[0].name)

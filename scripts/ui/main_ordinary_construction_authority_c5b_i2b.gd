@@ -911,7 +911,8 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 		_b_geometry_ready = false
 		call_deferred("_b_sync_geometry", _plan_id, _guard_token)
 	c1r_admission_detail = &"not_attempted"
-	print("I2B1-B GUARDED PLANNED: Press | site " if _b_mode else "I2B1-A GUARDED PLANNED: Press | site ", _plan_id, " | 0% | E/Ctrl+E authorize | X cancel" if _i2c_b_mode else " | 0% | E execution disabled | X cancel")
+	var plan_label := site.target_definition.display_name if u1a_context() else "Press"
+	print(("I2B1-B GUARDED PLANNED: " if _b_mode else "I2B1-A GUARDED PLANNED: ") + plan_label + " | site ", _plan_id, " | 0% | E/Ctrl+E authorize | X cancel" if _i2c_b_mode else " | 0% | E execution disabled | X cancel")
 	return true
 
 func abort_plan(ticket: RefCounted, caller: Node) -> void:
