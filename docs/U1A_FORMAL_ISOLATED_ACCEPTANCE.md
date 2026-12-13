@@ -1,0 +1,7 @@
+# U1A formal isolated acceptance — ACCEPTED 2026-12-12
+
+Developer explicitly approved the formal isolated acceptance proposal at dcd20009b2584818cb61f9e0421b31643e074579 for exact code checkpoint 942b0cd65273fb808be6f2d2ac0fc0c286c44a9a, config blob 38fe5557a3fe88f7c60bb2343386b3509bf057a3. All four distinct new suites /28 expected labeled sections accepted on developer-local reported evidence. Separate accepted manifest tools/industrial_warfare_u1a_isolated_accepted.csv. Distinct inventory now 120 suites /1564 expected sections (116/1536 historical +4/28 U1A). Earlier provisional 62/62 and first integrated 16/16 are not additional inventory; no new historical regression or F5 execution claimed.
+
+Developer approved documented debugger limitations and deferred warning cleanup. Final integrated run reported no red debugger errors; supplied earlier screenshot showed yellow GDScript reload shadowing/scoping warnings. Full warning list and full successful-run logs not audited; no independent engine execution or local HEAD confirmation. No warning suppression. 
+
+Verified Main and previous feature branch at 4cc18872918f04863f3c951eabb0c46116330fe2 before acceptance, candidate entry configuration unchanged. Historical manifests/tests remain immutable. Genuine F5 gate opens at 0/6, see docs/U1A_GENUINE_F5_MANUAL.md. Historical compatibility exact proposal remains pending after manual verification, minimum proposed 27/365 subject to expansion and separate approval. No U1B, starting economy, procedural generation, menu, operational power, PR or merge.
