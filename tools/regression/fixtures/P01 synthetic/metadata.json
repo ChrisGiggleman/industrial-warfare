@@ -1,0 +1,19 @@
+{
+  "RunId": "synthetic-P01",
+  "Kind": "Synthetic",
+  "DurationMs": 100,
+  "Termination": "Natural",
+  "ExitCode": 0,
+  "Complete": true,
+  "SHA256": {
+    "stdout": "EA5C2CA5B4E6E189394ED0C7AEB3BCC1AEC5AD77CF88DADFC063B89A2DDF5C4E",
+    "stderr": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "engine": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+  },
+  "Id": "P01",
+  "Runtime": "942b0cd65273fb808be6f2d2ac0fc0c286c44a9a",
+  "Configuration": "production",
+  "ManifestBlob": "e6d902fb0ee592cd04ff20ea2c56ff2e05cf1cdc",
+  "ProjectBlob": "8cddcd7737b7c7a1240ec6104892ec01c561f700",
+  "Scene": "inventory_trasnfer_test.tscn"
+}
