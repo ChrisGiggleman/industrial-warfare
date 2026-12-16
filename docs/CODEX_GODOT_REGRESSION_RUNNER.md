@@ -1,6 +1,29 @@
-# Industrial Warfare C4.4–C4.6 offline regression runner
+# Industrial Warfare regression runner
 
-## Scope and commands
+## C4.8 supervised pilot accepted
+
+The developer accepted 10/10 rendered suites and 112/112 expected sections.
+Five windows closed through the collector. Five required separately
+verified, supervised close requests. No forced termination or timeout
+occurred. **Fully unattended end-to-end operation remains unproven.**
+
+The pilot used fresh disposable copies under a non-administrator Windows
+identity. The [native isolation amendment](CODEX_P01_ISOLATION.md) applies
+only to this trusted workload. The collector pins the approved Windows
+executable, staging and evidence paths. Keep raw logs and machine-local
+records outside Git. See [pilot evidence and limitations](#accepted-c48-results)
+for the assertion controls and reconciliation of separate close records.
+
+The prior 116 historical suites (1,536 expected sections) and four isolated
+U1A suites (28) still comprise 120 distinct suites (1,564). The pilot is
+a subset. Genuine manual F5 verification remains separate at 6/6.
+No further engineering milestone or full rerun is required before the
+developer can authorize U1B. This acceptance grants no gameplay changes.
+
+## C4.4–C4.6 offline entry point
+
+The commands below still use the offline planner and bundle reader.
+C4.8 used a separate collector and supervised session orchestration.
 
 Run from the Windows engineering checkout with PowerShell 7.2 or later. Developed on
 7.7.0 at 7e5a0331182311cee5fd6b3f9424caffccc5ec9f. This tool has no process
@@ -57,7 +80,7 @@ the startup line. P08 requires 24 positive and five negative subtrials,
 two progress messages and A through X for 24 actual sections. P09 requires
 the G observation and its later section. P10 needs the legacy configuration.
 
-| ID | Manifest position | Sections | Proposed observation ceiling in seconds |
+| ID | Manifest position | Sections | Pilot observation ceiling in seconds |
 |---|---|---:|---:|
 | P03 | U1A 1 | 16 | 600 |
 | P04 | U1A 2 | 7 | 600 |
@@ -70,11 +93,10 @@ the G observation and its later section. P10 needs the legacy configuration.
 | P09 | Production 8/6 | 12 | 900 |
 | P10 | Legacy 1/4 | 16 | 600 |
 
-Totals are ten suites and 112 expected sections. These ceilings have
-no measured runtime basis. The module classifies recorded durations and
-termination metadata. It never starts a timer or terminates a process.
+The pilot used these previously proposed ceilings. The offline reader
+only evaluates recorded timing. The native collector monitors live time.
 
-## Evidence contract
+## Offline evidence contract
 
 Use a separate directory per suite and attempt. The supplied example
 under tools/regression/fixtures/P01 synthetic is entirely synthetic.
@@ -91,8 +113,9 @@ The example's zero-byte stderr.txt and engine.log are intentional.
   changed streams, but do not authenticate the producer or execution.
 - The reader takes a complete, closed, bounded local bundle in memory.
   Live stream collection is outside C4.6. Never supply an active capture.
-- ArchiveRoot is disabled by an empty approval list. No external evidence
-  root has been approved. Enabling archival requires review of an exact
+- The offline ArchiveRoot allowlist remains empty. The separate C4.8
+  live evidence destination does not enable offline archival. Enabling
+  archival requires review of an exact
   canonical local root outside repositories, historical evidence and
   handoffs. Require a dedicated ACL and no concurrent path changes.
   Input and destination trees must be disjoint. The reserved writer uses
@@ -157,95 +180,137 @@ planner resolved 120 distinct scripts. CSV and JSON fixture replay
 reported SYNTHETIC_MATCH with zero gameplay credit. No Godot invocation,
 live process validation, fresh import or new F5 evidence was involved.
 
-Delivery starts at 7e5a0331182311cee5fd6b3f9424caffccc5ec9f. The first
-commit adding this document identifies the delivered version. Use the
-following read-only lookup to obtain its exact hash from local history.
+C4.6 was published as 5922e8e71922a777cd172604cbae30c721d993d1.
+The original P01 proposal in that version required separate approval
+before any launch. C4.8 superseded its dedicated-profile proposal and
+natural-exit-only approach for this pilot. The offline classification
+rules remain unchanged.
 
-```powershell
-git --no-optional-locks log -1 --no-ext-diff --no-textconv --format=%H --diff-filter=A -- docs/CODEX_GODOT_REGRESSION_RUNNER.md
-```
+## C4.8 initial probe (historical stop)
 
-Push target is origin/codex/engineering-foundation. Push confirmation
-occurs after the commit is sealed. The dated external CODEX_HANDOFF.md
-records the exact commit, push outcome and independent remote comparison.
-Do not infer publication from the local branch alone.
+The developer authorized a bounded non-admin native run with per-child
+APPDATA, LOCALAPPDATA, TEMP and TMP, unique projects and logs, and pre/post
+integrity checks. This supersedes the separate account requirement for
+this workload only. The process retains the user's access rights. Never
+launch in a repository or the accepted standalone source directories.
 
-## P01 lifecycle experiment for separate approval
+NativeGodotCollector.psm1 is an experimental separate collector, not a
+validated launcher. Do not use it unattended. The offline parser remains
+unchanged. Controlled window closure requires verified console and engine
+identities, visible owned window, complete expected transcripts, no
+unresolved diagnostics and a monitored cleanup interval. Preserve both
+exit codes and all raw streams. Never report controlled closure as natural.
 
-Authorize one rendered observation only. Use production wave 2 order 9,
-res://tests/inventory_trasnfer_test.tscn with the actual direct script
-res://scripts/components/test_inventory_transfer.gd. Keep the spelling.
-This preliminary experiment does not count toward a formal pilot.
+The first attempt used only a disposable
+SceneTree path probe. The two executable hashes matched. The 101 offline
+checks and 50 synthetic transcript checks passed. The probe reported
+Godot 4.6.2.stable.official.71f334935, D3D12 12_0, Forward+, NVIDIA GeForce
+RTX 2080 Ti and debug enabled. All seven reported path values matched.
+The output streams stdout and engine.log matched after CRLF normalization.
+stderr was empty. Debug status does not establish assertion behavior.
 
-1. Prepare a new isolated execution copy at the runtime SHA in an approved
-   location. Verify its tree before applying only project.godot from
-   4cc18872918f04863f3c951eabb0c46116330fe2. Expect the production blob
-   above and res://scenes/core/main_gameplay_c5b_i2c_c.tscn. Verify the
-   exact authorized difference, no staged changes and inventory metadata.
-   Never run from the engineering or preserved verification checkouts.
-2. Prefer a dedicated disposable Windows user profile with separate
-   writable user data, temp, import cache and evidence storage. Use an
-   already isolated profile or obtain explicit provisioning approval.
-   Verify actual user data and log destinations, access boundaries and
-   lack of competing editor activity before project execution. A different
-   project path alone is insufficient. No project setting or global profile
-   edits. Stop if isolation cannot be established. Any first import requires
-   separate explicit scope and its own log and timing.
-3. Recheck both previously identified 4.6.2 binaries and build
-   4.6.2.stable.official.71f334935. Use the console executable with explicit
-   --path, --scene and --log-file arguments, preserving rendered defaults.
-   The installed help advertises these flags. Parity remains unverified.
-   No headless, accelerated time, auto-quit or test edits.
-4. A separately approved observer should record PID, creation time,
-   executable, descendants and native window ownership. Start a monotonic
-   clock and drain stdout and stderr concurrently as raw bytes until EOF.
-   Keep separate engine output, startup header, exact argument vector,
-   renderer, assertion mode evidence, timestamps and exit details. Freeze
-   and hash the files after all writers close. Never infer a child exit
-   from the console wrapper alone.
-5. At the fourth marker continue observing. The test frees additional
-   inventory objects and prints a separator before final cleanup. Observe
-   natural exit up to 60 seconds from launch. A live process at the deadline
-   is TIMEOUT. Record and stop further launches. Any close or termination
-   requires a separately approved policy for the exact owned processes.
-   Never stop by name. Retain late errors and all partial evidence.
-6. Compare pre/post project, staged state, configuration, metadata and
-   isolated storage. Retain all artifacts. Report the four labels, actual
-   numeric output, any unsolicited lines, timings, ownership and natural
-   exit behavior. No automatic acceptance. A separate negative engine
-   control must establish assertion behavior before claiming parity.
-   No P02 to P10 execution, concurrent runs, cleanup or automatic retries.
+The console wrapper was identified, but the observer recorded Unconfirmed
+child at 137 ms. It did not retain the candidate image, session, birth
+time or precise rejection reason. The wrapper exited with code 0 and
+stdout/stderr drained. The engine exit and window ownership are unknown.
+No closure or termination request was issued. The stop gate prevented
+repository imports, P01, both assertion controls and all ten pilot runs.
+No gameplay credit. No runtime defect established.
 
-## P01 isolation boundary and approval gates
+Postflight compared all eight worktrees and both standalone sources,
+including the 1,455 protected metadata files. The only change at that
+point was the new collector. This section was added after the comparison.
+The failed probe was retained. The resumed run added candidate-level
+diagnostics and independent identity checks before window control.
 
-Proposed layout for an isolated Windows execution identity, pending
-approval of the exact account and destinations. Use a standalone runtime
-copy without shared Git administration or access to existing worktrees.
-If a linked checkout is required, stop for separate placement approval.
+## Accepted C4.8 results
 
-- Runtime copy under the isolated profile in Industrial-Warfare-P01/project.
-- Fresh per-run TEMP and TMP, profile-local app data and project-local
-  .godot cache. Verify the effective paths under that identity. Keep
-  all developer profiles, accepted backups and existing checkouts out
-  of its writable access. No global environment or engine setting changes.
-- Proposed evidence root E:\GameDev\Industrial-Warfare-Regression-Evidence
-  with a fresh per-attempt directory. Keep producer output, raw logs,
-  SHA-256 inventory and derived reports separate. No archive permission
-  is implied. Keep E:\GameDev\Codex-Handoffs exclusively for reports.
-- Compare all runtime files to the approved Git tree and the one allowed
-  configuration substitution. Inventory metadata and reparse points.
-  If class discovery or imports are needed, obtain import approval first.
-- Before launch approve identity provisioning, destination permissions,
-  observer implementation and the deadline response. Bind the console
-  and engine to executable hashes, PID and creation time. Keep a separate
-  observer log including process ancestry, window, command line, elapsed
-  time, unexpected exits and stream closure. Never assume identity by PID
-  alone. At timeout preserve partial bytes, mark TIMEOUT and stop. If the
-  owned process remains live, only an explicitly approved targeted close
-  is permissible. Never signal unrelated processes.
-- P01 is one rendered observation. No automatic repeat, no P02–P10 and
-  no full matrix until reviewed. No runner launch mode currently exists.
+Engineering HEAD 5922e8e71922a777cd172604cbae30c721d993d1. No runtime
+or suite edits. These are local rendered CLI results. They confer no
+additional F5, F6 or full-matrix acceptance.
 
-Rollback preserves original files and all evidence. Stop use of the
-tooling and obtain separate authorization for any revert. Do not reset,
-clean or remove worktrees.
+### Diagnosis and controls
+
+The first diagnostic run rejected System32/conhost.exe as the engine.
+Image and module path failed while identity, session, parent, creation
+time and wrapper state matched. This reproduced a first-child selection
+defect. The original journal was too sparse to prove its individual
+candidate. In the corrected probe the console host appeared at 83 ms
+and the verified engine at 132 ms. Both were children of the same wrapper.
+The engine owned the rendered window and exited naturally. Only an exact
+system console host is recognized separately. Unknown candidates, ambiguous
+roles, lifecycle errors and ownership mismatches block control.
+
+Godot 4.6.2.stable.official.71f334935 used D3D12 12_0, Forward+ and the
+NVIDIA GeForce RTX 2080 Ti. All profiles selected Jolt. The debug probe
+confirmed seven redirected path values. Positive and negative disposable
+assertion controls exited naturally. The positive sentinel ran. The negative
+assertion generated IW48_INTENTIONAL_NEGATIVE and skipped its sentinel
+even though the exit code was zero. Any unresolved diagnostic blocks credit.
+
+### Results
+
+The preliminary production P01 matched all four sections and closed after
+3,105 ms of stable complete output, 4,753 ms total. It has zero pilot credit.
+All eleven imports exited naturally. Each project retained 1,077 pinned
+files with the applicable configuration. Only disposable caches and
+generated metadata were allowed. Pilot order and observed durations follow.
+
+| ID | Configuration | Sections matched | Elapsed ms | Graceful close record |
+|---|---|---:|---:|---|
+| P03 | U1A | 16 | 290629 | separate |
+| P04 | U1A | 7 | 209329 | separate |
+| P05 | U1A | 2 | 16951 | collector |
+| P06 | U1A | 3 | 145991 | separate |
+| P02 | Production | 18 | 47116 | separate |
+| P01 | Production | 4 | 4677 | collector |
+| P07 | Production | 10 | 7115 | collector |
+| P08 | Production | 24 | 48452 | collector |
+| P09 | Production | 12 | 328432 | separate |
+| P10 | Legacy | 16 | 435245 | collector |
+
+All 10 suites and 112 expected sections matched. No pilot timeout, force,
+fallback, test failure or natural test exit. Both process exit codes were
+zero per suite. P08 included 29 subtrials. P09 retained the preterminal
+observation. Neither contributes additional section credit.
+
+### Evidence interpretation
+
+Session orchestration selected suites from Get-RegressionPlan and checked
+exact runtime and profile blobs, disposable paths and protected snapshots.
+NativeGodotCollector.psm1 is a collection component. The offline entry
+point does not orchestrate this entire run. The C4.7 passive reducer and
+the C4.6 Natural-only offline classification are separate from this review.
+
+Five live transcripts contained interleaved gameplay observations outside
+the synthetic predictions. Each was reviewed against source and checked
+against the full ordered test contract. A separate guard verified retained
+process identities, ancestry, image paths, session, visible window ownership,
+the exact reviewed transcript hash, channel agreement, empty stderr and
+over four seconds of stable output before requesting a normal close.
+The original observer, unaware of the request, recorded Natural and the
+initial strict parser rejected stdout. Preserve those records. For the
+five separate rows, controlled-close.jsonl documents the actual request
+and takes precedence over the raw termination field. verified-attempts.csv
+reconciles these as ControlledRecordedSeparately. No test was rerun to
+replace a failed parse. The other five pilot windows were closed directly
+by the collector after at least three seconds of quiet output.
+
+The corrected parser recognizes reviewed gameplay records without
+granting them section credit. Unknown output is blocking. Final replay
+checked raw SHA-256, exits, scene and profile pins, per-channel matches
+and ordered output for every suite. Offline checks passed 101/101, plus
+50 synthetic collector checks, 46 P03 negative cases and 398 altered
+pilot transcripts rejected. These counts overlap in purpose and do not
+measure gameplay coverage.
+
+Pre/post comparison included eight worktrees, both standalone sources,
+indexes, local branch and cached tracking refs and all 1,455 protected
+metadata instances. Only the authorized collector changed during execution.
+Engineering reporting edits followed. See evidence-sha256-final.csv for
+the verified inventory. The earlier empty evidence-sha256.csv is an
+aborted inventory attempt. Preserve the evidence outside Git.
+
+The final parser was verified by replaying the preserved transcripts.
+The developer accepted these results as supervised verification. The
+publication does not include a fully automated pilot controller.
