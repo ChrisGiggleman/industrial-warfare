@@ -101,6 +101,43 @@ const PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
 const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const U1A_INGOT := preload("res://data/items/test_ingot.tres")
 const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
+const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
+const BELT := preload("res://data/buildings/conveyor_belt.tres")
+const LARGE := preload("res://data/buildings/test_building_large.tres")
+const U1B_RECIPES := {
+	BELT: [&"conveyor_belt", preload("res://scenes/logistics/conveyor_straight.tscn"), 1, 2.0],
+	preload("res://data/buildings/conveyor_merger.tres"): [&"conveyor_merger", preload("res://scenes/buildings/conveyor_merger.tscn"), 2, 5.0],
+	preload("res://data/buildings/conveyor_splitter.tres"): [&"conveyor_splitter", preload("res://scenes/buildings/conveyor_splitter.tscn"), 2, 5.0],
+	LARGE: [&"test_building_large", preload("res://scenes/buildings/test_building_large.tscn"), 8, 20.0],
+}
+@export var enable_u1b := false
+var _u1b_mode := false
+
+func u1b_context() -> bool:
+	return _u1b_mode and enable_u1b and u1a_context()
+
+func mission_spec(definition: BuildingDefinition) -> Dictionary:
+	if not u1b_context() or not U1B_RECIPES.has(definition):
+		return u1a_definition_contract(definition)
+	var recipe: Array = U1B_RECIPES[definition]
+	if definition.building_id != recipe[0] or definition.building_scene != recipe[1] or definition.footprint_tiles != Vector2i.ONE or definition.construction_seconds != recipe[3] or definition.construction_materials.size() != 1:
+		return {}
+	var line := definition.construction_materials[0]
+	if not is_instance_valid(line) or line.item != U1A_INGOT or line.amount != recipe[2]:
+		return {}
+	var result := {"definition": definition, "building_id": recipe[0], "scene": recipe[1], "scene_path": definition.building_scene.resource_path, "footprint": Vector2i.ONE, "duration": recipe[3], "line": line, "item": U1A_INGOT, "amount": recipe[2], "demand": A_POWER_DEMAND}
+	result.make_read_only()
+	return result
+
+func _mission_matches(spec: Dictionary, definition: BuildingDefinition) -> bool:
+	return not spec.is_empty() and spec.is_read_only() and spec == mission_spec(definition)
+
+static func migrated_path(path: String) -> bool:
+	for recipe: Array in U1B_RECIPES.values():
+		if path == recipe[1].resource_path:
+			return true
+	return false
+
 var _u1a_mission_contract: Dictionary = {}
 var _u1a_candidate_spec: Dictionary = {}
 @export var enable_u1a: bool = false
@@ -126,7 +163,7 @@ func u1a_active_duration() -> float:
 func u1a_read_bill(definition: BuildingDefinition) -> Dictionary:
 	if not u1a_context():
 		return {}
-	var spec := u1a_definition_contract(definition)
+	var spec := mission_spec(definition)
 	return {"line": spec.line, "item": spec.item, "amount": spec.amount} if not spec.is_empty() else {}
 
 func _u1a_site_definition_valid(site: ConstructionSite) -> bool:
@@ -135,7 +172,7 @@ func _u1a_site_definition_valid(site: ConstructionSite) -> bool:
 	if not u1a_context():
 		return site.target_definition == PRESS and site.footprint == PRESS.footprint_tiles
 	var spec := u1a_active_spec()
-	return u1a_definition_matches(spec, site.target_definition) and site.footprint == spec.footprint
+	return _mission_matches(spec, site.target_definition) and site.footprint == spec.footprint
 
 func _u1a_mission_valid(site: ConstructionSite) -> bool:
 	if not u1a_context():
@@ -168,13 +205,13 @@ static func u1a_definition_matches(contract: Dictionary, definition: BuildingDef
 func u1a_guarded_clock_duration(job: ConstructionJob, generation: RefCounted) -> float:
 	var world := _scope()
 	var site := _original_site()
-	if not _live(world) or world.scene_file_path != U1A_WORLD or not _exact_scope() or not _latched or _quarantined or _exiting or not _live(site) or job == null or job != _job or job != site.job or generation == null or generation != _guard_token:
+	if not _live(world) or world.scene_file_path != (U1B_WORLD if _u1b_mode else U1A_WORLD) or not _exact_scope() or not _latched or _quarantined or _exiting or not _live(site) or job == null or job != _job or job != site.job or generation == null or generation != _guard_token:
 		return 0.0
 	var record := _u1a_mission_contract
 	if record.is_empty() or not record.is_read_only() or record.get("job") != job or record.get("generation") != generation or record.get("site_id") != site.get_instance_id() or site.get_instance_id() != _plan_id:
 		return 0.0
 	var spec: Dictionary = record.get("definition_spec", {})
-	if not u1a_definition_matches(spec, site.target_definition):
+	if not _mission_matches(spec, site.target_definition):
 		return 0.0
 	return float(spec.duration)
 const BUILD_HUD := preload("res://scripts/build_hud.gd")
@@ -259,11 +296,11 @@ var _i2c_b_last_frame: int = -1
 func _i2c_b_authored(startup: bool = false) -> bool:
 	var world := _scope()
 	var production := enable_main_gameplay_construction
-	if not startup and (production != _i2c_c_mode or enable_u1a != _u1a_mode):
+	if not startup and (production != _i2c_c_mode or enable_u1a != _u1a_mode or enable_u1b != _u1b_mode):
 		return false
-	if not enable_interactive_construction or not _live(world) or world.scene_file_path != (U1A_WORLD if production and enable_u1a else (I2C_C_WORLD if production else I2C_B_WORLD)) or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
+	if not enable_interactive_construction or not _live(world) or world.scene_file_path != ((U1B_WORLD if enable_u1b else U1A_WORLD) if production and enable_u1a else (I2C_C_WORLD if production else I2C_B_WORLD)) or world.get_node_or_null("OrdinaryConstructionAuthority") != self:
 		return false
-	if enable_u1a and not production:
+	if (enable_u1a and not production) or (enable_u1b and not enable_u1a):
 		return false
 	var current := get_tree().current_scene
 	var parent := world.get_parent()
@@ -320,10 +357,10 @@ const U1A_CAPACITY_FIXTURE := "res://tests/main_universal_timed_construction_u1a
 const U1A_CAPACITY_SCRIPT := "res://tests/main_universal_timed_construction_u1a_capacity_test.gd"
 
 func u1a_capacity_fixture_context(fixture: Node) -> bool:
-	if not u1a_context() or not _latched or _quarantined or _exiting or not _live(fixture) or fixture.get_parent() != get_tree().root or fixture.scene_file_path != U1A_CAPACITY_FIXTURE or get_tree().current_scene != _scope():
+	if not u1a_context() or not _latched or _quarantined or _exiting or not _live(fixture) or fixture.get_parent() != get_tree().root or fixture.scene_file_path != ("res://tests/u1b_recovery_test.tscn" if u1b_context() else U1A_CAPACITY_FIXTURE) or get_tree().current_scene != _scope():
 		return false
 	var script := fixture.get_script() as Script
-	return script != null and script.resource_path == U1A_CAPACITY_SCRIPT and fixture.get("world") == _scope() and fixture.get("authority") == self and fixture.get("driver") == _i2c_b_driver() and u1a_active_amount() == 3
+	return script != null and script.resource_path == ("res://tests/u1b_test.gd" if u1b_context() else U1A_CAPACITY_SCRIPT) and fixture.get("world") == _scope() and fixture.get("authority") == self and fixture.get("driver") == _i2c_b_driver() and u1a_active_amount() == (8 if u1b_context() else 3)
 
 func u1a_capacity_fixture_active() -> bool:
 	return _i2c_b_dispatch_active and _live(_i2c_b_driver()) and u1a_capacity_fixture_context(_i2c_b_driver().call("u1a_capacity_fixture_caller") as Node)
@@ -368,6 +405,7 @@ func i2c_b_dispatch(driver: Node, token: RefCounted, family: StringName, site: C
 
 func _ready() -> void:
 	_u1a_mode = enable_u1a
+	_u1b_mode = enable_u1b
 	_i2c_c_mode = enable_main_gameplay_construction
 	_i2c_b_mode = enable_interactive_construction
 	if _i2c_b_mode and _i2c_b_authored(true):
@@ -462,6 +500,10 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var definitions: Array = nodes.interaction.get("buildable_definitions")
 	if definitions.size() != 9 or not definitions.has(PRESS) or (_u1a_mode and not definitions.has(U1A_STORAGE)):
 		return &"invalid_catalog"
+	if _u1b_mode:
+		for definition: BuildingDefinition in U1B_RECIPES:
+			if not definitions.has(definition):
+				return &"invalid_catalog"
 	for flag: String in LEGACY_FLAGS:
 		if nodes.interaction.get(flag) != (flag == "enable_blueprint_planning"):
 			return &"legacy_flags_changed"
@@ -617,7 +659,7 @@ func _b_stock_pristine(hub: PrototypePowerStructure, stock: InventoryComponent) 
 # physical body and all unrelated obstacles remain in the query.
 func _c1r_selection_exclusions(world: Node) -> Array[RID]:
 	var result: Array[RID] = []
-	if not enable_main_gameplay_construction or not _live(world) or world.scene_file_path != (U1A_WORLD if _u1a_mode else I2C_C_WORLD):
+	if not enable_main_gameplay_construction or not _live(world) or world.scene_file_path != ((U1B_WORLD if _u1b_mode else U1A_WORLD) if _u1a_mode else I2C_C_WORLD):
 		return result
 	for child: Node in world.get_children():
 		if not child is ConveyorSegment or not _live(child) or not child.is_in_group("player_built") or child.is_in_group("construction_preview"):
@@ -785,11 +827,13 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, def
 		return false
 	var footprint := PRESS.footprint_tiles
 	if u1a_context():
-		var spec := u1a_definition_contract(definition) if definition != null else u1a_active_spec()
+		var spec := mission_spec(definition) if definition != null else u1a_active_spec()
 		if spec.is_empty():
 			return false
 		footprint = FactoryGrid.rotated_footprint(spec.footprint, turns)
-	if not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
+		definition = spec.definition
+	var migrated := u1b_context() and U1B_RECIPES.has(definition)
+	if (not migrated or definition != BELT) and not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
 		return false
 	if absf(placement.origin.y) > 0.025:
 		return false
@@ -800,13 +844,24 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, def
 		return false
 	var half_x := float(footprint.x) * 0.5 - 0.02
 	var half_z := float(footprint.y) * 0.5 - 0.02
+	if migrated and definition == LARGE:
+		half_x = 0.89
+		half_z = 0.89
 	for offset: Vector3 in [Vector3(-half_x, 0, -half_z), Vector3(-half_x, 0, half_z), Vector3(half_x, 0, -half_z), Vector3(half_x, 0, half_z)]:
 		var point := placement.origin + offset
 		var hit := physics.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point - Vector3.UP, 1))
 		if hit.is_empty() or hit.get("collider") != ground or absf((hit["position"] as Vector3).y - point.y) > 0.025:
 			return false
+	if migrated and definition == BELT:
+		var route: Dictionary = _u1a_mission_contract.get("route", {}) if owned_body != null else world.get_node("WorldInteraction").call("u1b_route")
+		if route.get("kind") in ["fractional_straight", "offset_corner"]:
+			if not placement.is_equal_approx(route.transform):
+				return false
+			if route.kind == "fractional_straight":
+				return ConveyorFractionalBridge.is_clear(world.get_world_3d(), route, 4, owned_body)
+			return ConveyorOffsetCornerBridge.is_clear(world.get_world_3d(), route, 4, owned_body)
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(float(footprint.x) - 0.04, 0.96, float(footprint.y) - 0.04)
+	shape.size = Vector3(half_x * 2.0, 0.96, half_z * 2.0)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, placement.origin + Vector3.UP * 0.5)
@@ -872,11 +927,11 @@ func preflight_snapshot() -> Dictionary:
 func preview_planned_admission(definition: BuildingDefinition, placement: Transform3D, caller: Node) -> bool:
 	if _i2c_mode and (_i2c_rearm_busy or Engine.get_physics_frames() == _i2c_rearm_frame):
 		return false
-	if not _caller_valid(caller) or not preflight_snapshot().can_plan or (u1a_definition_contract(definition).is_empty() if u1a_context() else definition != PRESS):
+	if not _caller_valid(caller) or not preflight_snapshot().can_plan or (mission_spec(definition).is_empty() if u1a_context() else definition != PRESS):
 		return false
-	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and definition == U1A_STORAGE)) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
+	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and U1B_RECIPES.has(definition))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
 		return false
-	if is_instance_valid(caller.get("building_placement_snap_belt")):
+	if (not u1b_context() or not U1B_RECIPES.has(definition)) and is_instance_valid(caller.get("building_placement_snap_belt")):
 		return false
 	if _b_mode and _b_helper().read_bill(definition).is_empty():
 		return false
@@ -886,7 +941,7 @@ func begin_plan(definition: BuildingDefinition, placement: Transform3D, caller: 
 	if not preview_planned_admission(definition, placement, caller):
 		return null
 	_ticket = RefCounted.new()
-	_u1a_candidate_spec = u1a_definition_contract(definition) if u1a_context() else {}
+	_u1a_candidate_spec = mission_spec(definition) if u1a_context() else {}
 	_candidate_transform = placement
 	return _ticket
 
@@ -905,6 +960,8 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 	_guard_token = RefCounted.new()
 	if u1a_context():
 		_u1a_mission_contract = {"definition_spec": _u1a_candidate_spec, "job": _job, "generation": _guard_token, "site_id": _plan_id, "placement": _plan_transform}
+		if u1b_context() and site.target_definition == BELT:
+			_u1a_mission_contract["route"] = caller.call("u1b_route")
 		_u1a_mission_contract.make_read_only()
 		_u1a_candidate_spec = {}
 	if _i2c_mode:
@@ -924,6 +981,8 @@ func admit_planned_site(site: ConstructionSite, ticket: RefCounted, caller: Node
 		_b_body_ref = weakref(body)
 		_b_collision_ref = weakref(site._collision)
 		_b_shape = site._collision.shape as BoxShape3D
+		if u1b_context() and site.target_definition == LARGE:
+			_b_shape.size = Vector3(1.8, 0.6, 1.8)
 		_b_geometry_ready = false
 		call_deferred("_b_sync_geometry", _plan_id, _guard_token)
 	c1r_admission_detail = &"not_attempted"
@@ -1194,7 +1253,7 @@ func _b_geometry(site: ConstructionSite) -> bool:
 	var collision := _b_collision_ref.get_ref() as CollisionShape3D
 	if not _live(body) or not _live(collision) or body != site.get_node_or_null("ReservedFootprint") or body.get_parent() != site or collision != site._collision or collision != body.get_node_or_null("CollisionShape3D") or collision.get_parent() != body:
 		return false
-	if body.get_child_count() != 1 or body.get_shape_owners().size() != 1 or body.collision_layer != 6 or body.collision_mask != 0 or not body.transform.is_equal_approx(Transform3D.IDENTITY) or collision.disabled or collision.shape != _b_shape or not _b_shape.size.is_equal_approx(Vector3(float(site.footprint.x), 0.6, float(site.footprint.y)) if u1a_context() else Vector3(2, 0.6, 2)) or not collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0))):
+	if body.get_child_count() != 1 or body.get_shape_owners().size() != 1 or body.collision_layer != 6 or body.collision_mask != 0 or not body.transform.is_equal_approx(Transform3D.IDENTITY) or collision.disabled or collision.shape != _b_shape or not _b_shape.size.is_equal_approx((Vector3(1.8, 0.6, 1.8) if u1b_context() and site.target_definition == LARGE else Vector3(float(site.footprint.x), 0.6, float(site.footprint.y))) if u1a_context() else Vector3(2, 0.6, 2)) or not collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0))):
 		return false
 	var nodes := _named(_scope())
 	nodes["body"] = (_refs["body"] as WeakRef).get_ref()
@@ -1222,6 +1281,13 @@ func _c1r_admission_reason(site: ConstructionSite) -> StringName:
 	var node := hub.get_power_node()
 	if not _live(node) or not hub.get_health().is_intact() or not hub.service_enabled or not hub.generator_enabled or not node.operational or not node.source_online or not network.is_energized(node):
 		return &"construction_power_offline"
+	# The prototype's catalog pivot is one tile, but its actual body spans
+	# 1.8 units. Require that entire box to be inside the same Hub radius.
+	if u1b_context() and site.target_definition == LARGE:
+		var extent := site.global_transform
+		extent.basis = extent.basis.scaled(Vector3(1.8, 1.0, 1.8))
+		if network.footprint_covered_corners(extent, Vector2i.ONE) != 4:
+			return &"footprint_outside_power_coverage"
 	if not network.covers_site(site):
 		return &"footprint_outside_power_coverage"
 	return &"eligible"
@@ -1821,7 +1887,15 @@ func _c2_building() -> Node3D:
 	return _c2_building_ref.get_ref() as Node3D if _c2_building_ref != null else null
 
 func _u1a_guarded_count() -> int:
-	return _c2_press_count() + u1a_storage_count()
+	var count := _c2_press_count() + u1a_storage_count()
+	if u1b_context():
+		var interaction := _scope().get_node("WorldInteraction")
+		for node: Node in _scope().get_children():
+			if _live(node) and migrated_path(node.scene_file_path):
+				if node == interaction.get("placement_ghost") and node.is_in_group("construction_preview") and node.process_mode == Node.PROCESS_MODE_DISABLED and not node.can_process():
+					continue
+				count += 1
+	return count
 
 func u1a_storage_count() -> int:
 	if not u1a_context():
@@ -2020,9 +2094,39 @@ func i2b2_c_activation_live(site: ConstructionSite, generation: RefCounted) -> b
 	# pre-activation placement query no longer describes a valid blueprint.
 	return _c2_busy and _c2_phase == &"activating" and _c2_job_seen and _c2_exact_site(site) and generation == _guard_token and _job.is_complete() and not _job._i2b2_b_invalidated and _live(site._completed_building) and site._collision.disabled and _a_allocation_identity(site) and _i2b2_b_controller().slot_matches(_job._i2b2_b_slot) and _c2_custody_valid(false)
 
+# Only the original site can spend the consumed activation permit.
+func u1b_insert_belt(site: ConstructionSite, generation: RefCounted, belt: ConveyorSegment) -> ConveyorSegment:
+	if not u1b_context() or not _c2_busy or _c2_phase != &"activating" or _c2_permit != &"" or not _c2_exact_site(site) or site.target_definition != BELT or generation != _guard_token or not _job.is_complete() or not site._collision.disabled or belt != site._i2b2_c_candidate or belt.get_parent() != null:
+		return null
+	var route: Dictionary = _u1a_mission_contract.route
+	var world := _scope()
+	# Special pieces use the same canonical straight scene and the existing
+	# geometry builders. Their temporary meshes never enter the world.
+	if route.kind in ["fractional_straight", "offset_corner", "missing"]:
+		belt.free()
+		match route.kind:
+			"fractional_straight": return ConveyorFractionalBridge.try_place(world, route)
+			"offset_corner": return ConveyorOffsetCornerBridge.try_place(world, route)
+			"missing": return ConveyorMissingCornerPlacement.try_place(world, route)
+	world.add_child(belt)
+	var linked := false
+	match route.kind:
+		"manual": return belt
+		"auto": linked = true
+		"bridge": linked = ConveyorDualEndedBridge.try_connect(route.source, belt, route.destination)
+		"corner": linked = ConveyorCornerConversion.try_convert_and_connect(route.source, belt, route.turn)
+		"port": linked = belt.try_connect_building_port(route.port)
+		"snap": linked = belt.try_connect_to(route.source) if route.before else route.source.try_connect_to(belt)
+	if not linked:
+		return null
+	ConveyorNearbyConnection.complete_open_ends(belt)
+	return belt
+
 func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
 	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != u1a_active_spec().get("scene_path", C2_PRESS_SCENE) or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _u1a_guarded_count() != _u1a_prior_guarded_count() + 1:
 		return false
+	if u1b_context() and U1B_RECIPES.has(u1a_active_spec().definition):
+		return _migrated_identity(building, u1a_active_spec().definition, false)
 	if u1a_context() and u1a_active_spec().get("definition") == U1A_STORAGE:
 		return _u1a_storage_identity(building, false, not operating)
 	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
@@ -2811,11 +2915,11 @@ func _i2c_history_valid() -> bool:
 	var seen_generations: Array[RefCounted] = []
 	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
-		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ([0, 3, 5] if u1a_context() else [0, 5]):
+		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in (([0, 1, 2, 3, 5, 8] if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
 			return false
 		seen.append(entry.site_id)
 		var spec: Dictionary = entry.get("definition_spec", {}) if u1a_context() else u1a_definition_contract(PRESS)
-		if u1a_context() and (not u1a_definition_matches(spec, spec.get("definition") as BuildingDefinition) or entry.committed not in [0, int(spec.amount)]):
+		if u1a_context() and (not _mission_matches(spec, spec.get("definition") as BuildingDefinition) or entry.committed not in [0, int(spec.amount)]):
 			return false
 		if _i2c_c_mode:
 			if entry.job in seen_jobs or entry.generation in seen_generations:
@@ -2840,7 +2944,7 @@ func _i2c_history_valid() -> bool:
 			var building := entry.building.get_ref() as Node3D
 			if not _live(building) or building.get_instance_id() != entry.building_id or building.get_parent() != _scope() or building.scene_file_path != spec.get("scene_path", C2_PRESS_SCENE) or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(entry.transform):
 				return false
-			var health := building.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+			var health: Variant = _mission_health(building)
 			if not _live(health) or not health.is_intact():
 				return false
 			if _i2c_c_mode and not _i2c_c_identity(building, entry.building_id, entry.transform, false, spec.get("definition", PRESS) as BuildingDefinition):
@@ -3024,9 +3128,28 @@ func _u1a_storage_identity(source: Node3D, allow_dead: bool, require_empty: bool
 	var output_port := source.get_node_or_null("OutputPort") as ItemPortComponent
 	return _live(runtime) and runtime.building_definition == U1A_STORAGE and _live(health) and (allow_dead or health.is_intact()) and _live(body) and _live(collision) and not collision.disabled and body.collision_layer == 6 and collision.shape is BoxShape3D and (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(1, 1, 2.8)) and body.transform.is_equal_approx(Transform3D.IDENTITY) and collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))) and _live(inventory) and inventory.max_capacity == 200 and (not require_empty or inventory.get_total_amount() == 0) and _live(input_port) and _live(output_port) and input_port.inventory == inventory and output_port.inventory == inventory and input_port.direction == ItemPortComponent.PortDirection.INPUT and output_port.direction == ItemPortComponent.PortDirection.OUTPUT
 
+func _mission_health(source: Node3D) -> Node:
+	return source.get_node_or_null("ConveyorHealthComponent" if source is ConveyorSegment else "BuildingHealthComponent")
+
+func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_dead: bool) -> bool:
+	var health: Variant = _mission_health(source)
+	if mission_spec(definition).is_empty() or not _live(health) or (not allow_dead and not health.is_intact()):
+		return false
+	if definition == BELT:
+		return source is ConveyorSegment and health is ConveyorHealthComponent and source.get_node_or_null("CargoInventory") is InventoryComponent and source.get_node_or_null("ConveyorBody/ConveyorBody") is CollisionShape3D and source.get_node_or_null("ConveyorTransportComponent") is ConveyorTransportComponent
+	var runtime := source.get_node_or_null("BuildingRuntime") as BuildingRuntime
+	var collision := source.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
+	if not _live(runtime) or runtime.building_definition != definition or not health is BuildingHealthComponent or not _live(collision) or collision.disabled or not collision.shape is BoxShape3D:
+		return false
+	if definition == LARGE:
+		return source.get_node_or_null("InventoryComponent") is InventoryComponent and collision.shape.size.is_equal_approx(Vector3(1.8, 1, 1.8))
+	return source.has_node("MergerComponent" if definition.building_id == &"conveyor_merger" else "SplitterComponent")
+
 func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool, definition: BuildingDefinition = PRESS) -> bool:
 	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != definition.building_scene.resource_path) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
 		return false
+	if u1b_context() and U1B_RECIPES.has(definition):
+		return _migrated_identity(source, definition, allow_dead)
 	if definition == U1A_STORAGE:
 		return _u1a_storage_identity(source, allow_dead)
 	if definition != PRESS:
@@ -3059,7 +3182,7 @@ func _i2c_c_begin_loss(service: Node, source: Node3D, cause: StringName, ticket:
 	var completion := _i2c_c_committed_identity(source)
 	if completion.is_empty() or not completion.is_read_only() or not bool(service.call("_i2c_c_take_loss", self, source, ticket, &"begin", null)):
 		return false
-	var health := source.get_node("BuildingHealthComponent") as BuildingHealthComponent
+	var health: Variant = _mission_health(source)
 	if (cause == &"combat" and health.current_health != 0) or (cause == &"demolition" and not health.is_intact()):
 		return false
 	_i2c_c_pending_loss = {"ticket": ticket, "source": weakref(source), "completion": completion, "cause": cause, "cargo": cargo, "phase": _c2_phase if not _c2_receipt.is_empty() and completion == _c2_receipt else &"historical"}

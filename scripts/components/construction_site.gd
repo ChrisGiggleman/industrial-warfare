@@ -644,7 +644,9 @@ func i2b2_c_prepare_candidate(owner: Node, generation: RefCounted) -> bool:
 			instance.free()
 		return false
 	var candidate := instance as Node3D
-	if candidate.scene_file_path != target_definition.building_scene.resource_path or not candidate.is_in_group("player_built") or not candidate.get_node_or_null("BuildingRuntime") is BuildingRuntime or not candidate.get_node_or_null("BuildingBody/CollisionShape3D") is CollisionShape3D:
+	var belt := candidate is ConveyorSegment and target_definition == preload("res://data/buildings/conveyor_belt.tres") and bool(owner.call("u1b_context"))
+	var valid_body := candidate.get_node_or_null("ConveyorBody/ConveyorBody") is CollisionShape3D if belt else candidate.get_node_or_null("BuildingRuntime") is BuildingRuntime and candidate.get_node_or_null("BuildingBody/CollisionShape3D") is CollisionShape3D
+	if candidate.scene_file_path != target_definition.building_scene.resource_path or not candidate.is_in_group("player_built") or not valid_body:
 		candidate.free()
 		return false
 	_i2b2_c_candidate = candidate
@@ -670,7 +672,10 @@ func i2b2_c_activate_original(owner: Node, generation: RefCounted) -> bool:
 	# From this point on a partial insertion must be preserved as evidence.
 	building.transform = parent_node.global_transform.affine_inverse() * final_transform
 	_collision.disabled = true
-	parent_node.add_child(building)
+	if building is ConveyorSegment:
+		building = owner.call("u1b_insert_belt", self, generation, building) as ConveyorSegment
+	else:
+		parent_node.add_child(building)
 	if not is_instance_valid(building):
 		_i2b2_c_candidate = null
 		return false
@@ -682,9 +687,10 @@ func i2b2_c_activate_original(owner: Node, generation: RefCounted) -> bool:
 	if not is_instance_valid(owner) or not bool(owner.call("i2b2_c_activation_live", self, generation)) or building.is_queued_for_deletion() or building.get_parent() != parent_node or not building.global_transform.is_equal_approx(final_transform):
 		return false
 	var runtime := building.get_node_or_null("BuildingRuntime") as BuildingRuntime
-	if not is_instance_valid(runtime):
+	if not building is ConveyorSegment and not is_instance_valid(runtime):
 		return false
-	runtime.initialize(target_definition)
+	if is_instance_valid(runtime):
+		runtime.initialize(target_definition)
 	_connect_reserved_belts(building)
 	_i2b2_c_emitting_building = true
 	building_completed.emit(building)

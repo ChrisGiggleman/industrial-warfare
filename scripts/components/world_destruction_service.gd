@@ -87,7 +87,15 @@ func _on_conveyor_health_depleted(source: ConveyorSegment) -> void:
 	if not is_instance_valid(health) or health.is_intact():
 		return
 
-	var cache := try_destroy_with_salvage(source)
+	var cache: WorldSalvageCache
+	if _i2c_c_press(source):
+		if _c_route_source != null:
+			return
+		_c_route_source = weakref(source)
+		_c_route_cause = &"combat"
+		cache = _i2c_c_destroy(source, &"combat")
+	else:
+		cache = try_destroy_with_salvage(source)
 	if not is_instance_valid(cache):
 		# Never delete carried items or disconnected network parts on
 		# a failed salvage transaction. Allow an explicit future retry.
@@ -184,11 +192,13 @@ var _c_route_cause: StringName = &""
 
 func _i2c_c_press(source: Node3D) -> bool:
 	var world := get_parent()
+	if is_instance_valid(world) and world.scene_file_path == "res://scenes/core/main_gameplay_u1b.tscn" and is_instance_valid(source):
+		return source.scene_file_path in [C_PRESS, "res://scenes/buildings/test_storage.tscn", "res://scenes/logistics/conveyor_straight.tscn", "res://scenes/buildings/conveyor_merger.tscn", "res://scenes/buildings/conveyor_splitter.tscn", "res://scenes/buildings/test_building_large.tscn"]
 	return is_instance_valid(world) and world.scene_file_path in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn"] and is_instance_valid(source) and (source.scene_file_path == C_PRESS or (world.scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" and source.scene_file_path == "res://scenes/buildings/test_storage.tscn"))
 
 func _i2c_c_owner() -> Node:
 	var world := get_parent()
-	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
+	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
 		return null
 	var authority := world.get_node_or_null("OrdinaryConstructionAuthority")
 	if not is_instance_valid(authority) or authority.get_script() == null or authority.get_script().resource_path != C_OWNER or not bool(authority.call("_i2c_c_service_valid", self)):
@@ -237,7 +247,7 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 	var authority := _i2c_c_owner()
 	if not is_instance_valid(authority) or not _i2c_c_press(source) or not _is_valid_world_target(source) or not _c_loss.is_empty():
 		return null
-	var health := source.get_node_or_null("BuildingHealthComponent") as BuildingHealthComponent
+	var health: Variant = source.get_node_or_null("ConveyorHealthComponent" if source is ConveyorSegment else "BuildingHealthComponent")
 	if not is_instance_valid(health) or (cause == &"combat" and health.current_health != 0) or (cause == &"demolition" and not health.is_intact()) or cause not in [&"combat", &"demolition"]:
 		return null
 	var cargo := _i2c_c_cargo(source)

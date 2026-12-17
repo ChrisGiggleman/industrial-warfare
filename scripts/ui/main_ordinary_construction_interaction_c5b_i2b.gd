@@ -5,6 +5,73 @@ const I2_SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2b
 const I2_PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
 const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
+const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
+const U1B_BELT := preload("res://data/buildings/conveyor_belt.tres")
+
+func _migrated(definition: BuildingDefinition) -> bool:
+	var authority := _i2_owner()
+	return is_instance_valid(authority) and authority.u1b_context() and authority.U1B_RECIPES.has(definition)
+
+func _direct_allowed(definition: BuildingDefinition) -> bool:
+	return (_u1a_scope() and definition == U1A_STORAGE) or _migrated(definition)
+
+func _snap_denied(definition: BuildingDefinition) -> bool:
+	return is_instance_valid(building_placement_snap_belt) and not _migrated(definition)
+
+func _preview_matches(definition: BuildingDefinition) -> bool:
+	if definition == U1B_BELT and _migrated(definition) and not missing_corner_preview.is_empty():
+		return conveyor_preview_scene == ConveyorPieceSelector.get_scene_for_turn(missing_corner_preview.turn) and placement_ghost.scene_file_path == conveyor_preview_scene.resource_path
+	return placement_ghost.scene_file_path == definition.building_scene.resource_path
+
+func _conversion_only() -> bool:
+	return not terminal_corner_preview.is_empty() or not receiver_corner_preview.is_empty() or not source_corner_preview.is_empty()
+
+func _connect_existing() -> void:
+	var ok := false
+	if placement_is_valid and _i2_owner().preflight_snapshot().can_plan:
+		if not terminal_corner_preview.is_empty():
+			ok = ConveyorTerminalBuildingCorner.try_connect(terminal_corner_preview)
+		else:
+			ok = ConveyorExistingConnection.try_connect_candidate(source_corner_preview if not source_corner_preview.is_empty() else receiver_corner_preview)
+	_i2_result(&"reconnected" if ok else &"connection_denied")
+
+func _blueprint_placement_clear(definition: BuildingDefinition, placement: Transform3D) -> bool:
+	if not _migrated(definition):
+		return super._blueprint_placement_clear(definition, placement)
+	if not is_instance_valid(placement_ghost) or not _preview_matches(definition) or not placement.is_equal_approx(placement_ghost.global_transform):
+		return false
+	if definition == U1B_BELT:
+		if _conversion_only():
+			return false
+		if not gap_connector_preview.is_empty():
+			return placement.is_equal_approx(gap_connector_preview.transform) and _is_gap_connector_clear(gap_connector_preview)
+	return _is_placement_clear()
+
+# Snapshot the chosen physical endpoints once. Mouse motion and later
+# hotbar changes must never redirect a paid construction job.
+func u1b_route() -> Dictionary:
+	var route := {}
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		route = {"kind": "manual"}
+	elif not gap_connector_preview.is_empty():
+		route = gap_connector_preview.duplicate()
+	elif not missing_corner_preview.is_empty():
+		route = missing_corner_preview.duplicate()
+		route.kind = "missing"
+	elif is_instance_valid(conveyor_bridge_source):
+		route = {"kind": "bridge", "source": conveyor_bridge_source, "destination": conveyor_bridge_destination}
+	elif is_instance_valid(conveyor_corner_snap_source):
+		route = {"kind": "corner", "source": conveyor_corner_snap_source, "turn": conveyor_corner_snap_turn}
+	elif is_instance_valid(conveyor_building_snap_port):
+		route = {"kind": "port", "port": conveyor_building_snap_port}
+	elif is_instance_valid(conveyor_snap_source):
+		route = {"kind": "snap", "source": conveyor_snap_source, "before": conveyor_snap_before}
+	else:
+		var corner := _find_perpendicular_corner_candidate(placement_ghost as ConveyorSegment)
+		route = {"kind": "auto"} if corner.is_empty() else {"kind": "corner", "source": corner.source, "turn": corner.turn}
+	route.make_read_only()
+	return route
+
 var i2_last_result: StringName = &"not_attempted"
 
 func _i2_scope() -> bool:
@@ -34,6 +101,8 @@ func _u1a_storage_alias(definition: BuildingDefinition) -> bool:
 	return is_instance_valid(definition) and (definition == U1A_STORAGE or definition.building_id == U1A_STORAGE.building_id or definition.building_scene == U1A_STORAGE.building_scene)
 
 func _u1a_legacy_instant_definition(definition: BuildingDefinition) -> bool:
+	if get_parent().scene_file_path == U1B_WORLD and MainOrdinaryConstructionAuthorityC5BI2B.U1B_RECIPES.has(definition):
+		return false
 	return definition in [
 		preload("res://data/buildings/test_extractor.tres"),
 		preload("res://data/buildings/test_building_large.tres"),
@@ -45,7 +114,7 @@ func _u1a_legacy_instant_definition(definition: BuildingDefinition) -> bool:
 	] and buildable_definitions.has(definition)
 
 func _u1a_plan_mode(definition: BuildingDefinition) -> bool:
-	return blueprint_mode_active or (_u1a_scope() and definition == U1A_STORAGE)
+	return blueprint_mode_active or _direct_allowed(definition)
 
 func _ready() -> void:
 	if not _i2_scope():
@@ -67,6 +136,12 @@ func _toggle_blueprint_mode() -> bool:
 		return false
 	return super._toggle_blueprint_mode()
 
+func _connect_existing_conveyor_junction() -> void:
+	if get_parent().scene_file_path == U1B_WORLD and (not is_instance_valid(_i2_owner()) or not _i2_owner().preflight_snapshot().can_plan):
+		_i2_result(&"connection_denied")
+		return
+	super._connect_existing_conveyor_junction()
+
 func _try_place_object() -> void:
 	if not _i2_scope():
 		# This opt-in adapter never provides a specialized route elsewhere.
@@ -75,10 +150,18 @@ func _try_place_object() -> void:
 	if not placement_mode_active or demolition_mode_active:
 		return
 	var definition := _get_selected_building_definition()
+	if get_parent().scene_file_path == U1B_WORLD and (not is_instance_valid(_i2_owner()) or not _i2_owner().u1b_context()):
+		_i2_result(&"authority_unavailable")
+		return
+	if definition == U1B_BELT and _migrated(definition):
+		_update_placement_preview()
+		if _conversion_only():
+			_connect_existing()
+			return
 	if blueprint_mode_active:
 		_commit_blueprint_from_preview()
 		return
-	if _u1a_scope() and _u1a_storage_alias(definition):
+	if _direct_allowed(definition) or (_u1a_scope() and _u1a_storage_alias(definition)):
 		_commit_direct_build_from_preview()
 		return
 	# Preserve the specific Press denial (including Press aliases) before
@@ -97,10 +180,15 @@ func _update_placement_preview() -> void:
 	if not _i2_scope():
 		return
 	var definition := _get_selected_building_definition()
+	if definition == U1B_BELT and _migrated(definition):
+		if _conversion_only():
+			return
+		if not gap_connector_preview.is_empty() and is_instance_valid(placement_ghost):
+			placement_ghost.global_transform = gap_connector_preview.transform
 	var deny := false
 	if _u1a_plan_mode(definition):
 		var authority := _i2_owner()
-		deny = (definition != I2_PRESS and not (_u1a_scope() and definition == U1A_STORAGE)) or authority == null or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt)
+		deny = (definition != I2_PRESS and not _direct_allowed(definition)) or authority == null or not is_instance_valid(placement_ghost) or _snap_denied(definition)
 		if not deny and placement_is_valid:
 			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
 	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):
@@ -115,7 +203,7 @@ func _commit_blueprint_from_preview() -> void:
 		_i2_result(&"planning_not_enabled")
 		return
 	var definition := _get_selected_building_definition()
-	if definition != I2_PRESS and not (_u1a_scope() and definition == U1A_STORAGE):
+	if definition != I2_PRESS and not _direct_allowed(definition):
 		_i2_result(&"unsupported_blueprint_definition")
 		return
 	var authority := _i2_owner()
@@ -126,13 +214,13 @@ func _commit_blueprint_from_preview() -> void:
 	if not snapshot.can_plan:
 		_i2_result(snapshot.reason)
 		return
-	if not is_instance_valid(placement_ghost) or placement_ghost.is_queued_for_deletion() or placement_ghost.scene_file_path != definition.building_scene.resource_path or not is_instance_valid(camera) or not camera.is_inside_tree():
+	if not is_instance_valid(placement_ghost) or placement_ghost.is_queued_for_deletion() or not _preview_matches(definition) or not is_instance_valid(camera) or not camera.is_inside_tree():
 		_i2_result(&"invalid_preview")
 		return
 	# Fresh mouse ray and collision pass. Never trust the last green ghost.
 	placement_is_valid = false
 	_update_placement_preview()
-	if not placement_is_valid or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt) or not _is_placement_clear():
+	if not placement_is_valid or not is_instance_valid(placement_ghost) or _snap_denied(definition) or not _blueprint_placement_clear(definition, placement_ghost.global_transform):
 		_i2_result(&"invalid_or_blocked_preview")
 		return
 	_create_blueprint_site(definition, placement_ghost.global_transform)
@@ -208,7 +296,7 @@ func _commit_planned_storage_belt(_site: ConstructionSite, _input_side: bool, _p
 	return null
 
 func _direct_build_site_at(definition: BuildingDefinition, placement: Transform3D) -> ConstructionSite:
-	if not _u1a_scope() or definition != U1A_STORAGE or blueprint_mode_active or not placement_mode_active or demolition_mode_active or not is_instance_valid(placement_ghost) or placement_ghost.scene_file_path != definition.building_scene.resource_path or not placement_ghost.global_transform.is_equal_approx(placement):
+	if not _direct_allowed(definition) or blueprint_mode_active or not placement_mode_active or demolition_mode_active or not is_instance_valid(placement_ghost) or not _preview_matches(definition) or not placement_ghost.global_transform.is_equal_approx(placement):
 		return null
 	var site := _create_blueprint_site(definition, placement)
 	if is_instance_valid(site):
@@ -216,12 +304,12 @@ func _direct_build_site_at(definition: BuildingDefinition, placement: Transform3
 	return site
 
 func _commit_direct_build_from_preview() -> ConstructionSite:
-	if not _u1a_scope() or _get_selected_building_definition() != U1A_STORAGE or blueprint_mode_active or not placement_mode_active or demolition_mode_active:
+	if not _direct_allowed(_get_selected_building_definition()) or blueprint_mode_active or not placement_mode_active or demolition_mode_active:
 		_i2_result(&"direct_build_denied")
 		return null
 	placement_is_valid = false
 	_update_placement_preview()
-	if not placement_is_valid or not is_instance_valid(placement_ghost) or is_instance_valid(building_placement_snap_belt) or not _is_placement_clear():
+	if not placement_is_valid or not is_instance_valid(placement_ghost) or _snap_denied(_get_selected_building_definition()) or not _blueprint_placement_clear(_get_selected_building_definition(), placement_ghost.global_transform):
 		_i2_result(&"invalid_or_blocked_preview")
 		return null
-	return _direct_build_site_at(U1A_STORAGE, placement_ghost.global_transform)
+	return _direct_build_site_at(_get_selected_building_definition(), placement_ghost.global_transform)

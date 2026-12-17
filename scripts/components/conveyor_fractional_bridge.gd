@@ -133,7 +133,8 @@ static func find_nearest_preview(
 static func is_clear(
 	world: World3D,
 	candidate: Dictionary,
-	collision_mask: int
+	collision_mask: int,
+	reservation: StaticBody3D = null
 ) -> bool:
 	if world == null or candidate.is_empty():
 		return false
@@ -164,6 +165,8 @@ static func is_clear(
 	)
 	q.collision_mask = collision_mask
 	q.exclude = [source_body.get_rid(), dest_body.get_rid()]
+	if reservation != null:
+		q.exclude = q.exclude + [reservation.get_rid()]
 	return world.direct_space_state.intersect_shape(q, 16).is_empty()
 
 

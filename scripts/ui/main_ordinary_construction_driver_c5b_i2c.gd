@@ -32,7 +32,7 @@ func _ready() -> void:
 		_button.pressed.connect(_generator_pressed)
 	# Existing isolated fixtures explicitly start their enemy disabled.
 	var world := get_parent()
-	if _enabled_at_start and world.scene_file_path in ["res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn"] and world.get_parent() == get_tree().root:
+	if _enabled_at_start and world.scene_file_path in ["res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] and world.get_parent() == get_tree().root:
 		var enemy := world.get_node_or_null("PrototypeMovingZombie")
 		if is_instance_valid(enemy) and enemy.process_mode != Node.PROCESS_MODE_DISABLED:
 			_preparation_movement = enemy.get_node_or_null("MovementComponent") as ZombieApproachComponent
@@ -351,7 +351,7 @@ func status_snapshot() -> Dictionary:
 		elif a.u1a_context():
 			if _live(interaction) and interaction.placement_mode_active and not interaction.demolition_mode_active and _live(interaction.placement_ghost):
 				var definition := interaction._get_selected_building_definition()
-				var spec := MainOrdinaryConstructionAuthorityC5BI2B.u1a_definition_contract(definition)
+				var spec := a.mission_spec(definition)
 				if not spec.is_empty() and interaction._u1a_plan_mode(definition):
 					result["covered_corners"] = network.footprint_covered_corners(interaction.placement_ghost.global_transform, spec.footprint)
 		elif _live(interaction) and interaction.placement_mode_active and interaction.blueprint_mode_active and interaction._get_selected_building_definition() == preload("res://data/buildings/prototype_ammunition_press.tres") and _live(interaction.placement_ghost):
@@ -364,7 +364,7 @@ func _refresh_hud() -> void:
 		return
 	var s := status_snapshot()
 	if not s.has("stock"):
-		_label.text = ("Interactive construction\n" if get_parent().scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" else "Interactive Press construction\n") + str(s.reason)
+		_label.text = ("Interactive construction\n" if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] else "Interactive Press construction\n") + str(s.reason)
 		return
 	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
 	if _owner.u1a_context():

@@ -160,7 +160,8 @@ static func _rectangles(candidate: Dictionary) -> Array[Dictionary]:
 static func is_clear(
 	world: World3D,
 	candidate: Dictionary,
-	collision_mask: int
+	collision_mask: int,
+	reservation: StaticBody3D = null
 ) -> bool:
 	if world == null or candidate.is_empty():
 		return false
@@ -190,6 +191,8 @@ static func is_clear(
 		)
 		q.collision_mask = collision_mask
 		q.exclude = [source_body.get_rid(), destination_body.get_rid()]
+		if reservation != null:
+			q.exclude = q.exclude + [reservation.get_rid()]
 		if not world.direct_space_state.intersect_shape(q, 16).is_empty():
 			return false
 	return true
