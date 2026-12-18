@@ -1,6 +1,39 @@
 # Industrial Warfare — Development Roadmap
 
-## Current status — I2C CLOSED; controlled local cleanup confirmed; Main integration proposal pending approval (2026-12-11)
+## Opening economy before mixed construction | 18 December 2026
+
+The owner accepted this sequence **in principle**. P0 remains open. Each implementation requires separate authorization. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
+
+Read the [owner’s Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.md) as a dated snapshot. Its branch status, references to an unchanged roadmap and closing request describe the review before this publication.
+
+- **Confirmed direction** — Finite starter supplies, infinite common deposits, slow hand harvesting, physical storage, basic crafting at the Hub and automated production that pays for expansion. Preserve timed drone construction and both planning workflows.
+- **Prototype recommendations** — Try one authored landing, existing Hub limits and one carried ore stack. These values establish a comparison with U1B. They do not set difficulty or final balance.
+- **Open decisions** — See [P2A](P2A_STARTER_SUPPLY.md) for immediate choices. Decide manual recipes and power before P2B, eligible suppliers and build routes before mixed spending, and defense priorities and wave timing before P5.
+- **Future ideas** — Challenge seeds, leaderboards, certificates and experimental energy remain optional. See design section 7.
+
+### Proposed sequence and evidence to advance
+
+| Phase | Priority and exit evidence |
+| --- | --- |
+| P0 | Complete all six [genuine U1B F5 scenarios](U1B_GENUINE_F5.md) and subtrials. Review discrepancies and record a formal decision. [Focused automation](U1B_FOCUSED_COMPATIBILITY.md) cannot grant acceptance. |
+| P1 | Use the starter budget below to select a reachable opening. Validate the proposed geometry in the successor before relying on it. |
+| P2A | [Harvest, carry and deposit ore](P2A_STARTER_SUPPLY.md). Demonstrate one physical route with exact accounting, rejection and retry. |
+| P2B | Bring basic Hub crafting forward from P6. Recover from insufficient ingots through manual work. Prove real factory output can return to the Hub and fund expansion under the current routes before enabling mixed costs. Add a relay only if reach demonstrably requires it. |
+| P3 | Extend existing claims, escrow, staging and returns per item in isolation. Reconcile partial loads, full storage, cancellation, power loss and duplicate callbacks before live admission. |
+| P4 | Split the former U1C grouping. Enable timed Extractor and Smelter only after the sustainable opening and custody proofs. Repeat the loop from a fresh start and pay a second mixed bill with new production. |
+| P5 | Separate operational power, regional Ammo Silo supply and timed Turret into successive approvals. Demonstrate outage and ammunition recovery, powered firing and first assault survival. Keep historical turret fixtures. |
+| P6 | Extend minimal carrying into commander equipment, battery, repair, wreckage, replacement and onboarding. Verify recovery without duplicate salvage. |
+| P7 | Establish versioned saves before expanding persistent industry. Add ports, buffers, transport layers, grid growth and labs. Profile throughput and conservation under load. |
+| P8 | Finish one planet with one biome and enemy family, fog, outposts, rail supply, recolonization and a playable siege objective. |
+| P9 | Add assignment choice, ship, failure, archive and loadouts. Verify a second deployment with only approved carryover before adding variety. |
+
+### P1 budget for later validation
+
+Start with 15 ingots and no ore. Hand-deliver four ore. At catalog prices an Extractor, Smelter and one belt would consume four ore and eight ingots, leaving seven ingots. Their sequential powered times total 30 seconds before logistics. Demand 7 fits generation 12 for one construction job. This says nothing about future operating loads. Keep the 4.5 radius and check footprints, ports and approach paths.
+
+For a later reinvestment trial, reserve two of ten newly mined ore and smelt eight into four ingots. Return both products physically. A second Smelter would consume exactly that output. Repeat with eight initial ingots to exclude subsidy from leftover stock. With less stock or a misplaced belt, prove manual recovery before activating mixed bills. These are calculations and proposed trials. P2A ends at ore receipt.
+
+## Historical status — I2C CLOSED; controlled local cleanup confirmed; Main integration proposal pending approval (2026-12-11)
 
 Developer confirms all 10/10 controlled cleanup checks passed, notes None: all 11 audited production resources backed up and restored, tracked and staged state clean, production verification checkout synchronized to a6657c5dc34e41e079da98d67d5cd30127928ce5, production project.godot blob 8cddcd7737b7c7a1240ec6104892ec01c561f700 verified, temporary legacy project.godot restored and separate detached legacy worktree safely retained (not removed). Generated metadata reviewed/preserved locally, not staged; no assertion of untracked cleanliness or independent local filesystem inspection. I2C technical closeout and formal final regression acceptance remain complete: production 112/112 suites /1475/1475 expected sections, legacy 4/4 /61/61, combined 116/116 /1536/1536, distinct inventory 116/1536, targeted 42/520, genuine F5 12/12; static audit 11/11 approved with previously documented limitations. No additional full regression absent substantive discrepancy.
 
