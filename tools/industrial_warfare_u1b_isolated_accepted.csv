@@ -1,0 +1,6 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,u1b_test.tscn,6,u1b,edbb440cdb6b2cf397dc439eff8a81f6d325647d,accepted_developer_local
+2,u1b_recovery_test.tscn,2,u1b,edbb440cdb6b2cf397dc439eff8a81f6d325647d,accepted_developer_local
+3,u1b_factory_test.tscn,2,u1b,edbb440cdb6b2cf397dc439eff8a81f6d325647d,accepted_developer_local
+4,u1b_routes_test.tscn,4,u1b,edbb440cdb6b2cf397dc439eff8a81f6d325647d,accepted_developer_local
+5,u1b_connections_test.tscn,4,u1b,edbb440cdb6b2cf397dc439eff8a81f6d325647d,accepted_developer_local
