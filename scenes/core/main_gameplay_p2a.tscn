@@ -1,0 +1,65 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/core/main_gameplay_u1b.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/p2a_commander.gd" id="2"]
+
+[sub_resource type="CapsuleShape3D" id="Hull"]
+radius = 0.3
+height = 1.2
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.05, 0.87, 0.93, 1)
+emission_enabled = true
+emission = Color(0.01, 0.22, 0.28, 1)
+
+[sub_resource type="CapsuleMesh" id="Body"]
+material = SubResource("Paint")
+radius = 0.3
+height = 1.2
+
+[sub_resource type="BoxMesh" id="Visor"]
+size = Vector3(0.35, 0.16, 0.28)
+
+[node name="Main" instance=ExtResource("1")]
+
+[node name="TestOreDeposit" parent="."]
+position = Vector3(-6, 0.2, -2)
+
+[node name="Commander" type="CharacterBody3D" parent="."]
+position = Vector3(-6.6, 0, 3.5)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("2")
+
+[node name="Hull" type="CollisionShape3D" parent="Commander"]
+position = Vector3(0, 0.6, 0)
+shape = SubResource("Hull")
+
+[node name="Body" type="MeshInstance3D" parent="Commander"]
+position = Vector3(0, 0.6, 0)
+mesh = SubResource("Body")
+
+[node name="Visor" type="MeshInstance3D" parent="Commander"]
+position = Vector3(0, 0.82, -0.29)
+mesh = SubResource("Visor")
+
+[node name="OreLabel" type="Label3D" parent="Commander"]
+billboard = 1
+font_size = 32
+pixel_size = 0.009
+text = "COMMON ORE   /   Hold F"
+
+[node name="Display" type="CanvasLayer" parent="Commander"]
+layer = 8
+
+[node name="Readout" type="Label" parent="Commander/Display"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -212.0
+offset_right = 212.0
+offset_top = 10.0
+mouse_filter = 2
+horizontal_alignment = 1
+theme_override_colors/font_outline_color = Color(0, 0.04, 0.08, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 15

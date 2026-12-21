@@ -230,7 +230,7 @@ func valid_custody(owner: Node, worker: PrototypeConstructionWorkerDrone, site: 
 		return false
 	var cargo := 0 if unpicked or delivered else amount
 	var staged := amount if delivered else 0
-	return worker.cargo_amount() == cargo and worker.cargo_item() == (item if cargo > 0 else null) and stage.physical_amount() == staged and helper.stock().get_total_amount() + cargo + staged + helper._withdrawn == helper._i2c_base_stock + (helper._d_aux_balance if d_context() else 0)
+	return worker.cargo_amount() == cargo and worker.cargo_item() == (item if cargo > 0 else null) and stage.physical_amount() == staged and helper.construction_stock() + cargo + staged + helper._withdrawn == helper._i2c_base_stock + (helper._d_aux_balance if d_context() else 0)
 
 func snapshot() -> Dictionary:
 	var worker := drone()
@@ -271,7 +271,7 @@ func _d_action(owner: Node, worker: PrototypeConstructionWorkerDrone, action: St
 		_d_released_token = _d_helper()._claim_token
 		if _d_released_token == null or not bool(owner.call("i2b_d_inventory", self, &"release")):
 			return false
-		_d_release_receipt = {"flight_token": _flight_token, "stock_token": _d_released_token, "job": _job, "generation": _generation, "item": _item, "amount": _amount, "source": weakref(_d_helper().stock()), "dock": _dock_ref, "revision": _d_helper()._expected_revision}
+		_d_release_receipt = {"flight_token": _flight_token, "stock_token": _d_released_token, "job": _job, "generation": _generation, "item": _item, "amount": _amount, "source": weakref(_d_helper().stock()), "dock": _dock_ref, "revision": _d_helper().construction_revision()}
 		_d_release_receipt.make_read_only()
 		_d_outcome = &"empty_abort"
 	elif action == &"home":
@@ -337,20 +337,20 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 	if (helper._d_return_token != null) != (phase in [&"return_loaded", &"at_return_dock"]):
 		return false
 	if _d_outcome == &"empty_abort":
-		if _d_released_token == null or _d_release_receipt.is_empty() or not _d_release_receipt.is_read_only() or _d_release_receipt.stock_token != _d_released_token or _d_release_receipt.flight_token != _flight_token or _d_release_receipt.job != job or _d_release_receipt.generation != generation or _d_release_receipt.item != item or _d_release_receipt.amount != amount or _d_release_receipt.source.get_ref() != helper.stock() or _d_release_receipt.dock.get_ref() != _dock_ref.get_ref() or _d_release_receipt.revision != helper._expected_revision or helper._picked_amount != 0 or worker._cargo_site != null or worker._cargo_job != null or worker._cargo_definition != null:
+		if _d_released_token == null or _d_release_receipt.is_empty() or not _d_release_receipt.is_read_only() or _d_release_receipt.stock_token != _d_released_token or _d_release_receipt.flight_token != _flight_token or _d_release_receipt.job != job or _d_release_receipt.generation != generation or _d_release_receipt.item != item or _d_release_receipt.amount != amount or _d_release_receipt.source.get_ref() != helper.stock() or _d_release_receipt.dock.get_ref() != _dock_ref.get_ref() or _d_release_receipt.revision != helper.construction_revision() or helper._picked_amount != 0 or worker._cargo_site != null or worker._cargo_job != null or worker._cargo_definition != null:
 			return false
 	elif _d_outcome in [&"delivered", &"loaded_abort"]:
 		if not helper.matches_picked(site, job, generation, item, amount) or not helper._picked_receipt.is_read_only() or helper._picked_receipt.get("flight_token") != _flight_token or worker._cargo_site == null or worker._cargo_site.get_ref() != site or worker._cargo_job != job or worker._cargo_definition != site.target_definition:
 			return false
 		if _d_outcome == &"loaded_abort" and not loaded:
 			var receipt := helper._d_return_receipt
-			if helper._d_returned != amount or receipt.is_empty() or not receipt.is_read_only() or receipt.flight_token != _flight_token or receipt.pickup_token != helper._picked_receipt.stock_token or receipt.return_token == null or receipt.job != job or receipt.generation != generation or receipt.source.get_ref() != helper.stock() or receipt.dock.get_ref() != _dock_ref.get_ref() or receipt.item != item or receipt.amount != amount or receipt.credit_revision != helper._expected_revision:
+			if helper._d_returned != amount or receipt.is_empty() or not receipt.is_read_only() or receipt.flight_token != _flight_token or receipt.pickup_token != helper._picked_receipt.stock_token or receipt.return_token == null or receipt.job != job or receipt.generation != generation or receipt.source.get_ref() != helper.stock() or receipt.dock.get_ref() != _dock_ref.get_ref() or receipt.item != item or receipt.amount != amount or receipt.credit_revision != helper.construction_revision():
 				return false
 		elif helper._d_returned != 0:
 			return false
 	else:
 		return false
-	return helper.stock().get_total_amount() + cargo + staged + held + helper._withdrawn == helper._i2c_base_stock + helper._d_aux_balance
+	return helper.construction_stock() + cargo + staged + held + helper._withdrawn == helper._i2c_base_stock + helper._d_aux_balance
 
 # A may seal only the original successful delivered-and-parked mission.
 # The old D custody validation remains authoritative before the debit.
@@ -359,7 +359,7 @@ func i2b_a_delivered_parked_proof(owner: Node) -> bool:
 		return false
 	var helper := _d_helper()
 	var worker := drone()
-	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.stock().get_total_amount() != helper._i2c_base_stock - int(owner.call("u1a_active_amount")):
+	if not _live(helper) or not _live(worker) or not worker.global_position.is_equal_approx(_d_home) or worker.cargo_amount() != 0 or helper.has_claim() or d_has_return_claim() or helper._withdrawn != 0 or helper._d_aux_balance != 0 or helper.construction_stock() != helper._i2c_base_stock - int(owner.call("u1a_active_amount")):
 		return false
 	return valid_custody(owner, worker, _site_ref.get_ref() as ConstructionSite, _job, _generation, _dock_ref.get_ref() as PrototypeDroneStorageDock, staging(), _item, _amount, helper)
 

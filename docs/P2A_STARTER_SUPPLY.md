@@ -1,5 +1,11 @@
 # P2A | Carry common ore to the Hub
 
+**Historical proposal.** [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md) governs the implemented slice, consistent with [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md). The developer accepted U1B and P1. [Current verification and F5 checklist](P2A_VERIFICATION.md).
+
+The four-ore limit, fifth-ore denial and whole-stack rejection below are superseded. Hold to repeat every three uninterrupted simulation seconds, up to eight. With only three usable spaces, depositing four moves three and leaves one carried. Retain the physical, custody, isolation and historical checks.
+
+## Original proposal
+
 **Proposed after formal U1B acceptance.** A player can gather ore, walk it back and deliberately transfer it into the existing Hub. Carried ore cannot fund construction. This slice proves replenishment of raw stock only.
 
 ## Decisions needed for this slice

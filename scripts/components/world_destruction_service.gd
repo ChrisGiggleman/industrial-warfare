@@ -192,13 +192,13 @@ var _c_route_cause: StringName = &""
 
 func _i2c_c_press(source: Node3D) -> bool:
 	var world := get_parent()
-	if is_instance_valid(world) and world.scene_file_path == "res://scenes/core/main_gameplay_u1b.tscn" and is_instance_valid(source):
+	if is_instance_valid(world) and world.scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"] and is_instance_valid(source):
 		return source.scene_file_path in [C_PRESS, "res://scenes/buildings/test_storage.tscn", "res://scenes/logistics/conveyor_straight.tscn", "res://scenes/buildings/conveyor_merger.tscn", "res://scenes/buildings/conveyor_splitter.tscn", "res://scenes/buildings/test_building_large.tscn"]
 	return is_instance_valid(world) and world.scene_file_path in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn"] and is_instance_valid(source) and (source.scene_file_path == C_PRESS or (world.scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" and source.scene_file_path == "res://scenes/buildings/test_storage.tscn"))
 
 func _i2c_c_owner() -> Node:
 	var world := get_parent()
-	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
+	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
 		return null
 	var authority := world.get_node_or_null("OrdinaryConstructionAuthority")
 	if not is_instance_valid(authority) or authority.get_script() == null or authority.get_script().resource_path != C_OWNER or not bool(authority.call("_i2c_c_service_valid", self)):

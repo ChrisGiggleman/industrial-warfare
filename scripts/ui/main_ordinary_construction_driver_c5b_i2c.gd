@@ -32,7 +32,7 @@ func _ready() -> void:
 		_button.pressed.connect(_generator_pressed)
 	# Existing isolated fixtures explicitly start their enemy disabled.
 	var world := get_parent()
-	if _enabled_at_start and world.scene_file_path in ["res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] and world.get_parent() == get_tree().root:
+	if _enabled_at_start and world.scene_file_path in ["res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"] and world.get_parent() == get_tree().root:
 		var enemy := world.get_node_or_null("PrototypeMovingZombie")
 		if is_instance_valid(enemy) and enemy.process_mode != Node.PROCESS_MODE_DISABLED:
 			_preparation_movement = enemy.get_node_or_null("MovementComponent") as ZombieApproachComponent
@@ -333,7 +333,7 @@ func status_snapshot() -> Dictionary:
 	var history := a.i2c_history_snapshot()
 	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
 	var active_committed: int = int(es.get("committed_amount", 0))
-	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": a.u1a_active_amount() if a.u1a_context() else 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_amount(preload("res://data/items/test_ingot.tres")) if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p2a.tscn" and _live(stock) else stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": a.u1a_active_amount() if a.u1a_context() else 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
 	if a.u1a_context():
 		result["duration"] = a.u1a_active_duration()
 		result["construction_building"] = str(a.u1a_active_spec().get("building_id", &"none")) if not a._u1a_mission_contract.is_empty() else "CONSTRUCTION"
@@ -364,7 +364,7 @@ func _refresh_hud() -> void:
 		return
 	var s := status_snapshot()
 	if not s.has("stock"):
-		_label.text = ("Interactive construction\n" if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn"] else "Interactive Press construction\n") + str(s.reason)
+		_label.text = ("Interactive construction\n" if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"] else "Interactive Press construction\n") + str(s.reason)
 		return
 	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
 	if _owner.u1a_context():
@@ -379,6 +379,8 @@ func _refresh_hud() -> void:
 		if s.covered_corners >= 0:
 			_label.text += " | Footprint coverage: %s/4" % s.covered_corners
 		_label.text += ("\nEnemy preparation: %ds" % ceili(s.preparation_remaining)) if s.preparation_remaining > 0.0 else "\nEnemy phase: active"
+	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p2a.tscn":
+		_label.text = _label.text.replace("Hub: %s/40" % s.stock, "Hub ingots: %s" % s.stock)
 	var logistics_label := get_parent().get_node_or_null("LogisticsDrone/RoleLabel") as Label3D
 	var builder_label := get_parent().get_node_or_null("ConstructionDrone/RoleLabel") as Label3D
 	if _live(logistics_label):

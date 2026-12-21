@@ -1,4 +1,10 @@
-# P1 — opening economy feasibility: static review complete, local confirmation pending (2026-12-18)
+# P1 — opening economy feasibility confirmed
+
+The developer formally accepted P1 physical feasibility and Master Game Design v0.3 reconciliation before P2A. The original remote review below records the earlier state.
+
+The preserved rendered probe in external batch `C48-7ae276697c97437baa9342b915e94c93`, attempt `p1_probe-1218233845`, ends with `P1 VERIFIED`. The capsule walked from (−6.6, 3.5) via (−8.4, 3.5) to (−8.4, −2) and back with clear interactions before and after placing the three candidate footprints. Each had four covered, grounded corners. Extractor reach and port positions passed. Machine extraction ran at a one-second interval and reduced the finite probe stock to 497. The earlier attempt remains preserved. P2A uses the same geometry with an instance-local infinite source.
+
+See [P2A evidence and F5](P2A_VERIFICATION.md) for current status. No pole or mixed construction change was necessary.
 
 ## Authority and decision precedence
 
@@ -15,7 +21,7 @@ Opening Economy v0.2 is the approved decision source for P2A. The older [P2A sta
 - Runtime source confirms a protected 40-capacity, 15-ingot starter ledger in `main_construction_reservations_c5b_i2b.gd` (seed, valid_ledger, revision checks), with exact inventory total and ingot balance checks. Authority history and retirement also use the 15-ingot conservation expectation. Simply calling add_item for ore would invalidate this contract. A successor-only per-material authorized ingress must preserve exact ingot claims, account for ore individually, respect reserved return space, and commit carried debit, Hub credit and expected revision atomically. No second ledger, arbitrary stock injection or relaxed historical guard.
 - `resource_node_runtime.gd` currently extracts against finite remaining_amount. Keep historical behavior unchanged; successor-only common-yield semantics must account for actual successful extraction and not simulate infinity by using a huge finite counter.
 
-## Remaining P1 confirmation in the authorized Windows workspace
+## Historical checklist from the remote review (superseded)
 
 **Status: static feasibility plausible; physical feasibility NOT VERIFIED. Do not treat this as a passing P1 gate.** Neither the local Codex worktree nor Windows Godot runtime, physical input/evidence, and external handoff file is accessible through the GitHub connector. Complete the following in the existing authorized Codex workflow without modifying accepted scenes:
 

@@ -83,6 +83,41 @@ func bind_and_seed(owner: Node, hub: PrototypePowerStructure, stock: InventoryCo
 func stock() -> InventoryComponent:
 	return _stock_ref.get_ref() as InventoryComponent if _stock_ref != null else null
 
+# Only ingots can enter construction. Keep historical snapshots stable
+# across authorized ore receipts while checking the real revision below.
+const ORE := preload("res://data/items/test_ore.tres")
+var _received_ore := 0
+var _ore_transactions := 0
+
+func construction_revision() -> int:
+	return stock().get_mutation_revision() - _ore_transactions
+
+func construction_stock() -> int:
+	return stock().get_total_amount() - _received_ore
+
+func ore_space() -> int:
+	# Cover a possible cancellation from pickup until retirement, even
+	# before the drone has converted that liability into an actual claim.
+	var liability := maxi(0, _picked_amount - _d_returned - stock().get_reserved_return_space())
+	return maxi(0, stock().get_available_space() - liability)
+
+func receive_ore(actor: Node, revision: int) -> int:
+	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p2a.tscn" or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
+		return 0
+	if revision != _expected_revision or not valid_ledger() or not actor.can_unload():
+		return 0
+	var amount := mini(actor.carried, ore_space())
+	if amount <= 0:
+		return 0
+	# InventoryComponent.add_item is synchronous and emits no signals.
+	var accepted := stock().add_item(ORE, amount)
+	if accepted > 0:
+		actor.carried -= accepted
+		_received_ore += accepted
+		_ore_transactions += 1
+		_expected_revision += 1
+	return accepted
+
 func valid_ledger() -> bool:
 	if not _seeded or _owner_ref == null or _hub_ref == null or _stock_ref == null or _dock_ref == null:
 		return false
@@ -92,7 +127,7 @@ func valid_ledger() -> bool:
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
 	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims != bool(owner.call("_d_context")) or not _d_claim_valid(inventory):
 		return false
-	if _expected_stock != _i2c_base_stock - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_total_amount() != _expected_stock or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+	if _expected_stock != _i2c_base_stock - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_amount(ORE) != _received_ore or inventory.get_total_amount() != _expected_stock + _received_ore or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
 		return false
 	if _picked_amount != 0:
 		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != (_d_pickup_revision if bool(owner.call("_d_context")) else _expected_revision) or _claim_token != null:
@@ -235,7 +270,7 @@ func d_deposit(owner: Node, item: ItemDefinition, amount: int) -> bool:
 		return false
 	if not stock().consume_drone_return_claim(_d_return_token, item, amount):
 		return false
-	_d_return_receipt = {"flight_token": _picked_receipt.flight_token, "pickup_token": _picked_receipt.stock_token, "return_token": _d_return_token, "job": _picked_receipt.job, "generation": _picked_receipt.generation, "source": _stock_ref, "dock": _dock_ref, "item": item, "amount": amount, "credit_revision": _expected_revision + 1}
+	_d_return_receipt = {"flight_token": _picked_receipt.flight_token, "pickup_token": _picked_receipt.stock_token, "return_token": _d_return_token, "job": _picked_receipt.job, "generation": _picked_receipt.generation, "source": _stock_ref, "dock": _dock_ref, "item": item, "amount": amount, "credit_revision": construction_revision()}
 	_d_return_receipt.make_read_only()
 	_d_return_token = null
 	_d_returned = amount
