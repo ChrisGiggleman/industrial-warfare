@@ -2,7 +2,7 @@
 
 ## Opening economy before mixed construction | 18 December 2026
 
-The owner accepted this sequence **in principle**. P0 is [accepted](U1B_FINAL_ACCEPTANCE.md). [P1 physical feasibility](P1_OPENING_ECONOMY_FEASIBILITY.md) and [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) reconciliation are accepted. [P2A](P2A_VERIFICATION.md) awaits genuine F5 and a developer decision. Each implementation requires separate authorization. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
+The owner accepted this sequence **in principle**. P0 is [accepted](U1B_FINAL_ACCEPTANCE.md). [P1 physical feasibility](P1_OPENING_ECONOMY_FEASIBILITY.md) and [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) reconciliation are accepted. [P2A](P2A_VERIFICATION.md) is accepted after genuine developer F5. P2B attended Hub crafting is authorized separately. Each implementation requires separate authorization. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
 
 Read the [owner’s Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.md) as a dated snapshot. Its branch status, references to an unchanged roadmap and closing request describe the review before this publication.
 
