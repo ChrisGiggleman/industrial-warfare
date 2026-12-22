@@ -120,7 +120,7 @@ func i2b2_b_terminal_boundary() -> float:
 	return _i2b2_b_pinned_duration - 0.1
 
 func i2b2_b_latch(job: RefCounted, generation: RefCounted, duration: float = 18.0) -> bool:
-	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or duration not in [2.0, 5.0, 10.0, 18.0, 20.0] or required_seconds != duration or elapsed_seconds != 0.0 or work_multiplier != 1.0:
+	if _i2b2_b_latched or job == null or generation == null or state != State.PLANNED or duration not in [2.0, 5.0, 10.0, 12.0, 15.0, 16.0, 18.0, 20.0] or required_seconds != duration or elapsed_seconds != 0.0 or work_multiplier != 1.0:
 		return false
 	if duration != 18.0:
 		# Exact job script avoids a circular class dependency on ConstructionJob,

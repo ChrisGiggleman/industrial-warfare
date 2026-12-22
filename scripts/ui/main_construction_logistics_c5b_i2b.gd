@@ -59,6 +59,11 @@ func staging() -> MainConstructionStagingC5BI2B:
 func pristine(owner: Node, stage: MainConstructionStagingC5BI2B) -> bool:
 	return exact_context() and owner == get_parent().get_node_or_null("OrdinaryConstructionAuthority") and phase == &"idle" and _flight_token == null and _active == &"" and _live(stage) and stage.get_parent() == get_parent() and stage == get_parent().get_node_or_null("PhysicalStagingVerification") and stage.pristine(self)
 
+func mixed_step(owner: Node, helper: MainConstructionReservationsC5BI2B, cancel: bool, delta: float) -> bool:
+	if not exact_context() or owner != get_parent().get_node_or_null("OrdinaryConstructionAuthority") or helper != _d_helper() or helper.mixed == null:
+		return false
+	return helper.mixed.step(owner, helper, self, cancel, delta)
+
 func can_action(action: StringName, delta: float) -> bool:
 	if not exact_context() or _active != &"" or not _a_handoff_receipt.is_empty():
 		return false

@@ -20,10 +20,23 @@ func remove_item(_item: ItemDefinition, _amount: int) -> bool:
 	return false
 
 func reserve_drone_stock(token: RefCounted, item: ItemDefinition, amount: int, minimum_retained: int = 0) -> bool:
-	return token == ledger._issuing_claim and item == INGOT and super.reserve_drone_stock(token, item, amount, minimum_retained)
+	return token == ledger._issuing_claim and item in [INGOT, ORE] and super.reserve_drone_stock(token, item, amount, minimum_retained)
 
 func reserve_drone_return_space(token: RefCounted, item: ItemDefinition, amount: int) -> bool:
-	return token == ledger._issuing_claim and item == INGOT and super.reserve_drone_return_space(token, item, amount)
+	return token == ledger._issuing_claim and item in [INGOT, ORE] and super.reserve_drone_return_space(token, item, amount)
+
+# Possession of an old or observed claim alone cannot move stock.
+func consume_drone_stock_claim(token: RefCounted, item: ItemDefinition, amount: int) -> bool:
+	return token == ledger._issuing_claim and super.consume_drone_stock_claim(token, item, amount)
+
+func consume_drone_return_claim(token: RefCounted, item: ItemDefinition, amount: int) -> bool:
+	return token == ledger._issuing_claim and super.consume_drone_return_claim(token, item, amount)
+
+func release_drone_stock(token: RefCounted) -> bool:
+	return token == ledger._issuing_claim and super.release_drone_stock(token)
+
+func release_drone_return_space(token: RefCounted) -> bool:
+	return token == ledger._issuing_claim and super.release_drone_return_space(token)
 
 func get_reserved_amount(item: ItemDefinition) -> int:
 	return super.get_reserved_amount(item) + (2 if item == ORE and _batch != null else 0)

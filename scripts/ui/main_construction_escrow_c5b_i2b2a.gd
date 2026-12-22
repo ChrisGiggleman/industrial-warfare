@@ -112,6 +112,13 @@ func seal_original(owner: Node, token: RefCounted, rollback_trial: bool = false)
 		_busy = false
 		return false
 	_sealed = {"token": token, "escrow_id": get_instance_id(), "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "item": debit.item, "amount": debit.amount, "pickup": pickup, "debit": debit}
+	if helper.mixed != null:
+		var extra := helper.mixed.seal(helper, token)
+		if extra.is_empty():
+			_fault = &"mixed_seal_unproved"
+			_busy = false
+			return false
+		_sealed["ore"] = extra
 	_sealed.make_read_only()
 	if not logistics.i2b_a_accept_handoff(owner, token, _sealed):
 		_fault = &"handoff_unproved"
@@ -173,6 +180,8 @@ func commit_original(owner: Node, token: RefCounted, site: ConstructionSite, bui
 	if not _live(stage) or not _live(logistics) or not stage.i2b_a_matches_sealed(owner, token) or not logistics.i2b_a_handoff_matches(owner, token, _sealed):
 		return false
 	if not bool(owner.call("i2b2_c_take_escrow_commit", self, token, site, building)):
+		return false
+	if _sealed.has("ore") and not logistics._d_helper().mixed.commit(logistics._d_helper(), _sealed.ore):
 		return false
 	_committed = {"sealed": _sealed, "token": token, "site_id": site.get_instance_id(), "job": _job, "generation": _generation, "building_id": building.get_instance_id(), "transform": building.global_transform, "item": _sealed.item, "amount": _sealed.amount}
 	_committed.make_read_only()

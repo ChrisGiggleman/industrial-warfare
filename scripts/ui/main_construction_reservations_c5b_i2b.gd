@@ -83,7 +83,7 @@ func bind_and_seed(owner: Node, hub: PrototypePowerStructure, stock: InventoryCo
 func stock() -> InventoryComponent:
 	return _stock_ref.get_ref() as InventoryComponent if _stock_ref != null else null
 
-# Only ingots can enter construction. Keep historical snapshots stable
+# Keep historical ingot snapshots stable
 # across authorized ore receipts while checking the real revision below.
 const ORE := preload("res://data/items/test_ore.tres")
 var _received_ore := 0
@@ -91,12 +91,33 @@ var _ore_transactions := 0
 # Cumulative receipts stay intact for commander conservation. Every
 # completed batch accounts for two consumed ore and one additional ingot.
 var crafted := 0
+const MixedLoad := preload("res://scripts/components/mixed_construction_load.gd")
+var mixed: MixedLoad
+var committed_ore := 0
+
+func can_fund(bill: Dictionary) -> bool:
+	var costs: Dictionary = bill.get("materials", {bill.item: bill.amount})
+	for material in costs:
+		if stock().get_unreserved_amount(material) < int(costs[material]):
+			return false
+	return true
+
+func mixed_ready() -> bool:
+	return mixed != null and mixed.phase == &"ready" and mixed.valid(self)
+
+func _close_mixed() -> bool:
+	if mixed == null:
+		return true
+	if not mixed.close(self):
+		return false
+	mixed = null
+	return true
 var _writing_ore := false
 var _issuing_claim: RefCounted
 var _finishing: RefCounted
 
 func hub_ore() -> int:
-	return _received_ore - 2 * crafted
+	return _received_ore - 2 * crafted - committed_ore - (mixed.away() if mixed != null else 0)
 
 func finish_batch(service: Node, token: RefCounted, revision: int) -> bool:
 	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p2b.tscn" or not _live(service) or service != get_parent().get_node_or_null("HubCraft"):
@@ -124,7 +145,7 @@ func ore_space() -> int:
 	# Cover a possible cancellation from pickup until retirement, even
 	# before the drone has converted that liability into an actual claim.
 	var liability := maxi(0, _picked_amount - _d_returned - stock().get_reserved_return_space())
-	return maxi(0, stock().get_available_space() - liability)
+	return maxi(0, stock().get_available_space() - liability - (mixed.away() if mixed != null else 0))
 
 func receive_ore(actor: Node, revision: int) -> int:
 	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"] or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
@@ -161,9 +182,12 @@ func valid_ledger() -> bool:
 			return false
 	elif not _picked_receipt.is_empty():
 		return false
+	if mixed != null and not mixed.valid(self):
+		return false
+	var extra := 1 if mixed != null and mixed.phase == &"claimed" else 0
 	if _claim_token == null:
-		return inventory._drone_stock_claims.is_empty() and _claim_amount == 0 and _claim_job == null and _claim_generation == null and _claim_site == null and _claim_item == null
-	return inventory._drone_stock_claims.size() == 1 and inventory.has_drone_stock_claim(_claim_token, _claim_item, _claim_amount) and _claim_item == INGOT and _claim_amount > 0 and _expected_stock >= _claim_amount and _claim_site != null and _claim_job != null and _claim_generation != null
+		return inventory._drone_stock_claims.size() == extra and _claim_amount == 0 and _claim_job == null and _claim_generation == null and _claim_site == null and _claim_item == null
+	return inventory._drone_stock_claims.size() == 1 + extra and inventory.has_drone_stock_claim(_claim_token, _claim_item, _claim_amount) and _claim_item == INGOT and _claim_amount > 0 and _expected_stock >= _claim_amount and _claim_site != null and _claim_job != null and _claim_generation != null
 
 func has_claim() -> bool:
 	return _claim_token != null
@@ -176,7 +200,7 @@ func reserve_original(owner: Node, site: ConstructionSite, job: ConstructionJob,
 		return false
 	var bill := read_bill(site.target_definition)
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
-	if bill.is_empty() or bill.item != item or bill.amount != amount or not dock.available or stock().get_unreserved_amount(item) < amount + dock.minimum_retained:
+	if bill.is_empty() or not can_fund(bill) or bill.item != item or bill.amount != amount or not dock.available or stock().get_unreserved_amount(item) < amount + dock.minimum_retained:
 		return false
 	if not _take(owner, &"reserve"):
 		return false
@@ -186,6 +210,14 @@ func reserve_original(owner: Node, site: ConstructionSite, job: ConstructionJob,
 	_issuing_claim = null
 	if not reserved:
 		return false
+	if bill.has("materials"):
+		var load_record := MixedLoad.new()
+		if not load_record.reserve(self, owner, site, job, generation, bill):
+			_issuing_claim = token
+			stock().release_drone_stock(token)
+			_issuing_claim = null
+			return false
+		mixed = load_record
 	_claim_token = token
 	_claim_site = weakref(site)
 	_claim_job = job
@@ -200,7 +232,12 @@ func release_original(owner: Node, site: ConstructionSite, job: ConstructionJob,
 		return false
 	if not _take(owner, &"release"):
 		return false
-	if not stock().release_drone_stock(_claim_token):
+	if mixed != null and not owner._c_launched and not _close_mixed():
+		return false
+	_issuing_claim = _claim_token
+	var released := stock().release_drone_stock(_claim_token)
+	_issuing_claim = null
+	if not released:
 		return false
 	_claim_token = null
 	_claim_site = null
@@ -245,7 +282,10 @@ func consume_original_c(owner: Node, site: ConstructionSite, job: ConstructionJo
 			return false
 	if not _take(owner, &"pickup"):
 		return false
-	if not stock().consume_drone_stock_claim(_claim_token, item, amount):
+	_issuing_claim = _claim_token
+	var transferred := stock().consume_drone_stock_claim(_claim_token, item, amount)
+	_issuing_claim = null
+	if not transferred:
 		return false
 	_picked_receipt = {"site": weakref(site), "job": job, "generation": generation, "item": item, "amount": amount, "source": _stock_ref, "dock": _dock_ref, "stock_token": _claim_token, "source_revision": _expected_revision + 1}
 	_picked_amount = amount
@@ -301,7 +341,10 @@ func d_reserve(owner: Node, site: ConstructionSite, job: ConstructionJob, genera
 func d_deposit(owner: Node, item: ItemDefinition, amount: int) -> bool:
 	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token == null or _d_returned != 0 or item != INGOT or amount != _picked_amount or not _picked_receipt.has("flight_token") or _picked_receipt.flight_token == null or not _take(owner, &"d_deposit"):
 		return false
-	if not stock().consume_drone_return_claim(_d_return_token, item, amount):
+	_issuing_claim = _d_return_token
+	var transferred := stock().consume_drone_return_claim(_d_return_token, item, amount)
+	_issuing_claim = null
+	if not transferred:
 		return false
 	_d_return_receipt = {"flight_token": _picked_receipt.flight_token, "pickup_token": _picked_receipt.stock_token, "return_token": _d_return_token, "job": _picked_receipt.job, "generation": _picked_receipt.generation, "source": _stock_ref, "dock": _dock_ref, "item": item, "amount": amount, "credit_revision": construction_revision()}
 	_d_return_receipt.make_read_only()
@@ -362,7 +405,10 @@ func _u1a_capacity_aux(owner: Node, action: StringName) -> bool:
 func d_release_return(owner: Node, item: ItemDefinition, amount: int) -> bool:
 	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not valid_ledger() or _d_return_token == null or _d_returned != 0 or item != INGOT or amount != _picked_amount or not _take(owner, &"d_release"):
 		return false
-	if not stock().has_drone_return_claim(_d_return_token, item, amount) or not stock().release_drone_return_space(_d_return_token):
+	_issuing_claim = _d_return_token
+	var released := stock().has_drone_return_claim(_d_return_token, item, amount) and stock().release_drone_return_space(_d_return_token)
+	_issuing_claim = null
+	if not released:
 		return false
 	_d_released_return_tokens.append(_d_return_token)
 	_d_return_token = null
@@ -371,6 +417,8 @@ func d_release_return(owner: Node, item: ItemDefinition, amount: int) -> bool:
 # Rearm is an exact authority transaction, never a stock reseed.
 func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool:
 	if not valid_ledger() or has_claim() or _d_return_token != null or _withdrawn != 0 or not stock()._drone_stock_claims.is_empty() or not stock()._drone_return_claims.is_empty() or receipt.stock != _expected_stock or receipt.revision != _expected_revision or not bool(owner.call("i2c_take_rearm", self, generation, receipt, &"reservations")):
+		return false
+	if not _close_mixed():
 		return false
 	_i2c_base_stock = _expected_stock
 	_picked_amount = 0

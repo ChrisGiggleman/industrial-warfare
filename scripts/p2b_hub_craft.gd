@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 	if batch != null:
 		if not _attended():
 			_cancel("Out of reach • batch cancelled")
-		elif not _valid() or stock.get_reserved_amount(ledger.ORE) != 2:
+		elif not _valid() or stock._batch != batch or stock.get_reserved_amount(ledger.ORE) < 2:
 			_cancel("Hub changed • batch cancelled")
 		else:
 			grant = _power()

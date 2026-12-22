@@ -121,7 +121,21 @@ func _successor_path(world: Node) -> String:
 func u1b_context() -> bool:
 	return _u1b_mode and enable_u1b and u1a_context()
 
+const P3 := preload("res://scripts/components/mixed_construction_load.gd")
+
+# Only these debug roots can request accounting missions. A game launched
+# directly, including the P2B F5 project, never admits a mixed plan.
+func p3_fixture() -> bool:
+	if not OS.is_debug_build() or not u1b_context() or _scope().scene_file_path != P2B_WORLD:
+		return false
+	for root in get_tree().root.get_children():
+		if root.scene_file_path in P3.FIXTURES and root.get_script() != null and root.get_script().resource_path == "res://tests/p3_accounting.gd" and root.get("world") == _scope():
+			return true
+	return false
+
 func mission_spec(definition: BuildingDefinition) -> Dictionary:
+	if P3.RECIPES.has(definition) and p3_fixture():
+		return P3.spec(definition)
 	if not u1b_context() or not U1B_RECIPES.has(definition):
 		return u1a_definition_contract(definition)
 	var recipe: Array = U1B_RECIPES[definition]
@@ -169,7 +183,13 @@ func u1a_read_bill(definition: BuildingDefinition) -> Dictionary:
 	if not u1a_context():
 		return {}
 	var spec := mission_spec(definition)
-	return {"line": spec.line, "item": spec.item, "amount": spec.amount} if not spec.is_empty() else {}
+	if spec.is_empty():
+		return {}
+	var bill := {"line": spec.line, "item": spec.item, "amount": spec.amount}
+	if spec.has("materials"):
+		bill["materials"] = spec.materials
+	bill.make_read_only()
+	return bill
 
 func _u1a_site_definition_valid(site: ConstructionSite) -> bool:
 	if not _live(site):
@@ -1248,7 +1268,7 @@ func _b_bill_matches(site: ConstructionSite) -> bool:
 	if not _live(site) or _b_bill.is_empty() or not _live(_b_helper()) or not _u1a_mission_valid(site):
 		return false
 	var current := _b_helper().read_bill(site.target_definition)
-	return not current.is_empty() and current.line == _b_bill.line and current.item == _b_bill.item and current.amount == _b_bill.amount
+	return not current.is_empty() and current == _b_bill
 
 func _b_claim_matches() -> bool:
 	return _b_bill_matches(_original_site()) and _b_helper().matches_claim(_original_site(), _job, _guard_token, _b_bill.item, _b_bill.amount)
@@ -1353,7 +1373,7 @@ func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
 	if c1r_admission_detail != &"eligible":
 		b_last_result = &"admission_denied"
 		return false
-	if _b_helper().stock().get_unreserved_amount(_b_bill.item) < int(_b_bill.amount):
+	if not _b_helper().can_fund(_b_bill):
 		c1r_admission_detail = &"insufficient_stock"
 		b_last_result = &"insufficient_stock"
 		return false
@@ -1517,6 +1537,8 @@ func physical_action_for_verification(site: ConstructionSite, caller: Node, acti
 	if _c_launched and not _b_live_admission(site):
 		_quarantined = true
 		c_last_result = &"physical_admission_denied"
+		return false
+	if action == &"launch" and _b_bill.has("materials") and not _b_helper().mixed_ready():
 		return false
 	if not _c_controller().can_action(action, delta) or (action == &"launch" and _c_launched) or (action != &"launch" and not _c_launched):
 		return false
@@ -1898,7 +1920,7 @@ func _u1a_guarded_count() -> int:
 	if u1b_context():
 		var interaction := _scope().get_node("WorldInteraction")
 		for node: Node in _scope().get_children():
-			if _live(node) and migrated_path(node.scene_file_path):
+			if _live(node) and (migrated_path(node.scene_file_path) or (node.scene_file_path == P3.MARKER.resource_path and p3_fixture())):
 				if node == interaction.get("placement_ghost") and node.is_in_group("construction_preview") and node.process_mode == Node.PROCESS_MODE_DISABLED and not node.can_process():
 					continue
 				count += 1
@@ -2132,6 +2154,8 @@ func u1b_insert_belt(site: ConstructionSite, generation: RefCounted, belt: Conve
 func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
 	if not _live(building) or building.get_parent() != _scope() or building.scene_file_path != u1a_active_spec().get("scene_path", C2_PRESS_SCENE) or not building.is_in_group("player_built") or not building.global_transform.is_equal_approx(_plan_transform) or _u1a_guarded_count() != _u1a_prior_guarded_count() + 1:
 		return false
+	if u1a_active_spec().has("materials") and p3_fixture():
+		return P3.marker_valid(building, u1a_active_spec().definition, false)
 	if u1b_context() and U1B_RECIPES.has(u1a_active_spec().definition):
 		return _migrated_identity(building, u1a_active_spec().definition, false)
 	if u1a_context() and u1a_active_spec().get("definition") == U1A_STORAGE:
@@ -2923,7 +2947,7 @@ func _i2c_history_valid() -> bool:
 	var seen_generations: Array[RefCounted] = []
 	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
-		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in (([0, 1, 2, 3, 5, 8] if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
+		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ((([0, 1, 2, 3, 4, 5, 6, 8] if p3_fixture() else [0, 1, 2, 3, 5, 8]) if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
 			return false
 		seen.append(entry.site_id)
 		var spec: Dictionary = entry.get("definition_spec", {}) if u1a_context() else u1a_definition_contract(PRESS)
@@ -3160,10 +3184,12 @@ func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_de
 	return source.has_node("MergerComponent" if definition.building_id == &"conveyor_merger" else "SplitterComponent")
 
 func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool, definition: BuildingDefinition = PRESS) -> bool:
-	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != definition.building_scene.resource_path) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
+	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != (P3.MARKER.resource_path if P3.RECIPES.has(definition) and p3_fixture() else definition.building_scene.resource_path)) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
 		return false
 	if u1b_context() and U1B_RECIPES.has(definition):
 		return _migrated_identity(source, definition, allow_dead)
+	if P3.RECIPES.has(definition) and p3_fixture():
+		return P3.marker_valid(source, definition, allow_dead)
 	if definition == U1A_STORAGE:
 		return _u1a_storage_identity(source, allow_dead)
 	if definition != PRESS:

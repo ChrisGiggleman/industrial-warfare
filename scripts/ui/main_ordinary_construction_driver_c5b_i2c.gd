@@ -179,6 +179,15 @@ func _advance() -> void:
 		_send(&"recovery", site, request.action)
 		_capacity_fixture_ref = null
 		return
+	# A mixed mission uses this same driver and worker. Finish the first
+	# trip before ordinary dispatch, and the last return before settlement.
+	if helper.mixed != null and _live(site):
+		var cancelling: bool = not _intent.is_empty() and _intent.action == &"cancel" and _intent.generation == a._guard_token and _intent.site.get_ref() == site
+		if helper.mixed.needs_trip(a, cancelling):
+			if powered and not a._c_controller().mixed_step(a, helper, cancelling, QUANTUM):
+				a._quarantined = true
+				last_result = &"mixed_custody_fault"
+			return
 	# Consume user intent before any ordinary advance or final tick.
 	if not _intent.is_empty():
 		var requested := _intent

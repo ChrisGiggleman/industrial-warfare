@@ -638,7 +638,10 @@ func i2b2_c_prepare_candidate(owner: Node, generation: RefCounted) -> bool:
 		return false
 	if not is_instance_valid(target_definition) or not is_instance_valid(target_definition.building_scene):
 		return false
-	var instance := target_definition.building_scene.instantiate()
+	var completion_scene := target_definition.building_scene
+	if owner.has_method("p3_fixture") and owner.call("p3_fixture"):
+		completion_scene = owner.call("u1a_active_spec").scene
+	var instance := completion_scene.instantiate()
 	if not instance is Node3D:
 		if is_instance_valid(instance):
 			instance.free()
@@ -646,9 +649,12 @@ func i2b2_c_prepare_candidate(owner: Node, generation: RefCounted) -> bool:
 	var candidate := instance as Node3D
 	var belt := candidate is ConveyorSegment and target_definition == preload("res://data/buildings/conveyor_belt.tres") and bool(owner.call("u1b_context"))
 	var valid_body := candidate.get_node_or_null("ConveyorBody/ConveyorBody") is CollisionShape3D if belt else candidate.get_node_or_null("BuildingRuntime") is BuildingRuntime and candidate.get_node_or_null("BuildingBody/CollisionShape3D") is CollisionShape3D
-	if candidate.scene_file_path != target_definition.building_scene.resource_path or not candidate.is_in_group("player_built") or not valid_body:
+	if candidate.scene_file_path != completion_scene.resource_path or not candidate.is_in_group("player_built") or not valid_body:
 		candidate.free()
 		return false
+	if completion_scene != target_definition.building_scene:
+		var box := candidate.get_node("BuildingBody/CollisionShape3D").shape as BoxShape3D
+		box.size = Vector3(footprint.x, 1, footprint.y)
 	_i2b2_c_candidate = candidate
 	return true
 
@@ -666,7 +672,10 @@ func i2b2_c_activate_original(owner: Node, generation: RefCounted) -> bool:
 	var building := _i2b2_c_candidate
 	var parent_node := get_parent() as Node3D
 	var final_transform := global_transform
-	if parent_node == null or building.scene_file_path != target_definition.building_scene.resource_path:
+	var expected_path := target_definition.building_scene.resource_path
+	if owner.has_method("p3_fixture") and owner.call("p3_fixture"):
+		expected_path = owner.call("u1a_active_spec").scene_path
+	if parent_node == null or building.scene_file_path != expected_path:
 		return false
 	# Actual authored building, with its final transform before entering tree.
 	# From this point on a partial insertion must be preserved as evidence.

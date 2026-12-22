@@ -193,6 +193,9 @@ var _c_route_cause: StringName = &""
 func _i2c_c_press(source: Node3D) -> bool:
 	var world := get_parent()
 	if is_instance_valid(world) and world.scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"] and is_instance_valid(source):
+		if source.scene_file_path == "res://tests/p3_receipt.tscn":
+			var authority := _i2c_c_owner()
+			return authority != null and bool(authority.call("p3_fixture"))
 		return source.scene_file_path in [C_PRESS, "res://scenes/buildings/test_storage.tscn", "res://scenes/logistics/conveyor_straight.tscn", "res://scenes/buildings/conveyor_merger.tscn", "res://scenes/buildings/conveyor_splitter.tscn", "res://scenes/buildings/test_building_large.tscn"]
 	return is_instance_valid(world) and world.scene_file_path in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn"] and is_instance_valid(source) and (source.scene_file_path == C_PRESS or (world.scene_file_path == "res://scenes/core/main_gameplay_u1a.tscn" and source.scene_file_path == "res://scenes/buildings/test_storage.tscn"))
 
