@@ -5,6 +5,7 @@ const I2_SCOPE := "res://scenes/core/playable_main_ordinary_construction_c5b_i2b
 const I2_PRESS := preload("res://data/buildings/prototype_ammunition_press.tres")
 const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
+const P2B_WORLD := "res://scenes/core/main_gameplay_p2b.tscn"
 const P2A_WORLD := "res://scenes/core/main_gameplay_p2a.tscn"
 const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
 const U1B_BELT := preload("res://data/buildings/conveyor_belt.tres")
@@ -102,7 +103,7 @@ func _u1a_storage_alias(definition: BuildingDefinition) -> bool:
 	return is_instance_valid(definition) and (definition == U1A_STORAGE or definition.building_id == U1A_STORAGE.building_id or definition.building_scene == U1A_STORAGE.building_scene)
 
 func _u1a_legacy_instant_definition(definition: BuildingDefinition) -> bool:
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD] and MainOrdinaryConstructionAuthorityC5BI2B.U1B_RECIPES.has(definition):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD] and MainOrdinaryConstructionAuthorityC5BI2B.U1B_RECIPES.has(definition):
 		return false
 	return definition in [
 		preload("res://data/buildings/test_extractor.tres"),
@@ -138,7 +139,7 @@ func _toggle_blueprint_mode() -> bool:
 	return super._toggle_blueprint_mode()
 
 func _connect_existing_conveyor_junction() -> void:
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().preflight_snapshot().can_plan):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().preflight_snapshot().can_plan):
 		_i2_result(&"connection_denied")
 		return
 	super._connect_existing_conveyor_junction()
@@ -151,7 +152,7 @@ func _try_place_object() -> void:
 	if not placement_mode_active or demolition_mode_active:
 		return
 	var definition := _get_selected_building_definition()
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().u1b_context()):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().u1b_context()):
 		_i2_result(&"authority_unavailable")
 		return
 	if definition == U1B_BELT and _migrated(definition):
@@ -194,7 +195,7 @@ func _update_placement_preview() -> void:
 			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
 	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):
 		deny = true
-	if get_parent().scene_file_path == P2A_WORLD and is_instance_valid(placement_ghost) and definition != null:
+	if get_parent().scene_file_path in [P2A_WORLD, P2B_WORLD] and is_instance_valid(placement_ghost) and definition != null:
 		var turns := roundi(placement_ghost.rotation.y / (PI / 2))
 		var tiles := FactoryGrid.rotated_footprint(definition.footprint_tiles, turns)
 		if not get_parent().get_node("Commander").route_clear(placement_ghost.global_position, tiles):

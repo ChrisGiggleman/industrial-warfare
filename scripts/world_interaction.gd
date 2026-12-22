@@ -1853,7 +1853,7 @@ func _update_placement_preview() -> void:
 	if (
 		enable_blueprint_planning
 		and blueprint_mode_active
-		and get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"]
+		and get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"]
 		and _is_conveyor_selected()
 	):
 		_update_straight_conveyor_blueprint_preview()

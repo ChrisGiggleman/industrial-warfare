@@ -58,7 +58,7 @@ func _i2b_live_owner(owner: Node) -> bool:
 	var script := owner.get_script() as Script
 	# I2C-B has a separate, exact startup-latched interactive scope.
 	# A scene path alone never admits a new construction owner.
-	if is_instance_valid(root) and root.scene_file_path in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"]:
+	if is_instance_valid(root) and root.scene_file_path in ["res://scenes/core/playable_main_ordinary_construction_c5b_i2c.tscn", "res://scenes/core/main_gameplay_c5b_i2c_c.tscn", "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"]:
 		return root.is_inside_tree() and not root.is_queued_for_deletion() and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd" and bool(owner.get("_latched")) and owner.has_method("_i2c_b_context") and bool(owner.call("_i2c_b_context")) and owner.has_method("_exact_scope") and bool(owner.call("_exact_scope"))
 	return is_instance_valid(root) and root.is_inside_tree() and not root.is_queued_for_deletion() and root.scene_file_path == "res://scenes/core/playable_main_ordinary_construction_c5b_i2b.tscn" and root.get_node_or_null("OrdinaryConstructionAuthority") == owner and script != null and script.resource_path == "res://scripts/ui/main_ordinary_construction_authority_c5b_i2b.gd"
 
@@ -82,7 +82,7 @@ func latch_i2b_guard(owner: Node, token: RefCounted) -> bool:
 		_i2b2_c_guard_latched = owner.has_method("_i2b2_c_context") and bool(owner.call("_i2b2_c_context"))
 		_i2b2_b_clock_permit = &"latch"
 		var duration := 18.0
-		if owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"]:
+		if owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"]:
 			duration = float(owner.call("u1a_guarded_clock_duration", self, token))
 		var ok := _lifecycle.i2b2_b_latch(self, token, duration)
 		_i2b2_b_clock_permit = &""
@@ -366,7 +366,7 @@ func u1a_storage_clock_authorized(clock: RefCounted, generation: RefCounted, dur
 	if not _i2b2_b_guard_latched or not _i2b2_c_guard_latched or _i2b2_b_invalidated or _i2b2_b_clock_permit != &"latch" or clock != _lifecycle or generation == null or generation != _i2b_guard_token or _i2b_guard_owner == null:
 		return false
 	var owner := _i2b_guard_owner.get_ref() as Node
-	return i2b_guard_matches(owner, generation) and owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"] and owner.has_method("u1a_guarded_clock_duration") and float(owner.call("u1a_guarded_clock_duration", self, generation)) == duration and (duration == 10.0 or owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn"])
+	return i2b_guard_matches(owner, generation) and owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"] and owner.has_method("u1a_guarded_clock_duration") and float(owner.call("u1a_guarded_clock_duration", self, generation)) == duration and (duration == 10.0 or owner.get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"])
 
 func i2b2_b_grant_original(owner: Node, generation: RefCounted, slot: RefCounted) -> bool:
 	if not _i2b2_b_guard_latched or _i2b2_b_invalidated or _i2b2_b_ever_granted or _i2c_cancel_frozen or slot == null or state != State.QUEUED or not _i2b_unclaimed() or not i2b_guard_matches(owner, generation):

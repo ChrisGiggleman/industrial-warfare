@@ -88,12 +88,37 @@ func stock() -> InventoryComponent:
 const ORE := preload("res://data/items/test_ore.tres")
 var _received_ore := 0
 var _ore_transactions := 0
+# Cumulative receipts stay intact for commander conservation. Every
+# completed batch accounts for two consumed ore and one additional ingot.
+var crafted := 0
+var _writing_ore := false
+var _issuing_claim: RefCounted
+var _finishing: RefCounted
+
+func hub_ore() -> int:
+	return _received_ore - 2 * crafted
+
+func finish_batch(service: Node, token: RefCounted, revision: int) -> bool:
+	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p2b.tscn" or not _live(service) or service != get_parent().get_node_or_null("HubCraft"):
+		return false
+	if token == null or _finishing != null or revision != _expected_revision or not valid_ledger() or not service.ready_to_commit(token):
+		return false
+	# Synchronous exchange. No signals, notifications or awaits within this boundary.
+	_finishing = token
+	var ok: bool = stock().call("exchange_batch", token, revision)
+	_finishing = null
+	if ok:
+		crafted += 1
+		_expected_revision += 1
+		_expected_stock += 1
+		_i2c_base_stock += 1
+	return ok
 
 func construction_revision() -> int:
-	return stock().get_mutation_revision() - _ore_transactions
+	return stock().get_mutation_revision() - _ore_transactions - crafted
 
 func construction_stock() -> int:
-	return stock().get_total_amount() - _received_ore
+	return stock().get_total_amount() - hub_ore()
 
 func ore_space() -> int:
 	# Cover a possible cancellation from pickup until retirement, even
@@ -102,7 +127,7 @@ func ore_space() -> int:
 	return maxi(0, stock().get_available_space() - liability)
 
 func receive_ore(actor: Node, revision: int) -> int:
-	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p2a.tscn" or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
+	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"] or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
 		return 0
 	if revision != _expected_revision or not valid_ledger() or not actor.can_unload():
 		return 0
@@ -110,7 +135,9 @@ func receive_ore(actor: Node, revision: int) -> int:
 	if amount <= 0:
 		return 0
 	# InventoryComponent.add_item is synchronous and emits no signals.
+	_writing_ore = true
 	var accepted := stock().add_item(ORE, amount)
+	_writing_ore = false
 	if accepted > 0:
 		actor.carried -= accepted
 		_received_ore += accepted
@@ -127,7 +154,7 @@ func valid_ledger() -> bool:
 	var dock := _dock_ref.get_ref() as PrototypeDroneStorageDock
 	if not pristine_services(owner, hub, inventory, dock) or not hub.has_meta(&"iw_prototype_starter_stock_seeded") or inventory.max_capacity != 40 or not inventory.enable_isolated_drone_claims or inventory.enable_isolated_drone_return_claims != bool(owner.call("_d_context")) or not _d_claim_valid(inventory):
 		return false
-	if _expected_stock != _i2c_base_stock - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_amount(ORE) != _received_ore or inventory.get_total_amount() != _expected_stock + _received_ore or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
+	if _expected_stock != _i2c_base_stock - _withdrawn - _picked_amount + _d_returned + _d_aux_balance or inventory.get_amount(ORE) != hub_ore() or inventory.get_total_amount() != _expected_stock + hub_ore() or inventory.get_amount(INGOT) != _expected_stock or inventory.get_mutation_revision() != _expected_revision:
 		return false
 	if _picked_amount != 0:
 		if not bool(owner.call("_c_context")) or _picked_receipt.is_empty() or _picked_receipt.amount != _picked_amount or _picked_receipt.item != INGOT or _picked_receipt.stock_token == null or _picked_receipt.source_revision != (_d_pickup_revision if bool(owner.call("_d_context")) else _expected_revision) or _claim_token != null:
@@ -154,7 +181,10 @@ func reserve_original(owner: Node, site: ConstructionSite, job: ConstructionJob,
 	if not _take(owner, &"reserve"):
 		return false
 	var token := RefCounted.new()
-	if not stock().reserve_drone_stock(token, item, amount, dock.minimum_retained):
+	_issuing_claim = token
+	var reserved := stock().reserve_drone_stock(token, item, amount, dock.minimum_retained)
+	_issuing_claim = null
+	if not reserved:
 		return false
 	_claim_token = token
 	_claim_site = weakref(site)
@@ -260,7 +290,10 @@ func d_reserve(owner: Node, site: ConstructionSite, job: ConstructionJob, genera
 	if not _owner_valid(owner) or not bool(owner.call("_d_context")) or not matches_picked(site, job, generation, item, amount) or _d_return_token != null or _d_returned != 0 or not _take(owner, &"d_reserve"):
 		return false
 	var token := RefCounted.new()
-	if not stock().reserve_drone_return_space(token, item, amount):
+	_issuing_claim = token
+	var reserved := stock().reserve_drone_return_space(token, item, amount)
+	_issuing_claim = null
+	if not reserved:
 		return false
 	_d_return_token = token
 	return true
