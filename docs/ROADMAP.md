@@ -20,7 +20,7 @@ Read the [owner’s Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.
 | P2A | [Harvest, carry and deposit ore](P2A_STARTER_SUPPLY.md). Demonstrate one physical route with exact accounting, rejection and retry. |
 | P2B | Bring basic Hub crafting forward from P6. Recover from insufficient ingots through manual work. Prove real factory output can return to the Hub and fund expansion under the current routes before enabling mixed costs. Add a relay only if reach demonstrably requires it. |
 | P3 | [Isolated accounting](P3_VERIFICATION.md) accepted for Extractor, Smelter and Turret bills. The accepted inventory now covers 131 suites / 1,621 sections. |
-| P4 | Split the former U1C grouping. Enable timed Extractor and Smelter only after the sustainable opening and custody proofs. Repeat the loop from a fresh start and pay a second mixed bill with new production. |
+| P4 | [P4A live construction](P4A_VERIFICATION.md) passed provisional automation. P4B must prove physical collection and reinvestment before combined developer F5. |
 | P5 | Separate operational power, regional Ammo Silo supply and timed Turret into successive approvals. Demonstrate outage and ammunition recovery, powered firing and first assault survival. Keep historical turret fixtures. |
 | P6 | Extend minimal carrying into commander equipment, battery, repair, wreckage, replacement and onboarding. Verify recovery without duplicate salvage. |
 | P7 | Establish versioned saves before expanding persistent industry. Add ports, buffers, transport layers, grid growth and labs. Profile throughput and conservation under load. |

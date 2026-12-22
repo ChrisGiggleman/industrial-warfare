@@ -8,7 +8,7 @@ func _i2_scope() -> bool:
 	if not _interactive_scope_latched:
 		return false
 	var root := get_parent()
-	if not is_instance_valid(root) or root.scene_file_path not in [MAIN_GAMEPLAY_ROOT, U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD] or root.get_node_or_null("WorldInteraction") != self or root.get_parent() != get_tree().root:
+	if not is_instance_valid(root) or root.scene_file_path not in [MAIN_GAMEPLAY_ROOT, U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD] or root.get_node_or_null("WorldInteraction") != self or root.get_parent() != get_tree().root:
 		return false
 	var owner := root.get_node_or_null("OrdinaryConstructionAuthority") as MainOrdinaryConstructionAuthorityC5BI2B
 	return is_instance_valid(owner) and owner.enable_main_gameplay_construction and (owner._i2c_b_authored(true) if _interactive_startup else owner._i2c_c_context())
@@ -19,8 +19,8 @@ func _i2c_c_demolition_intent(target: Node3D) -> bool:
 func _handle_guarded_player_demolition(target: Node) -> bool:
 	if not is_instance_valid(target):
 		return false
-	var migrated := get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD] and MainOrdinaryConstructionAuthorityC5BI2B.migrated_path(target.scene_file_path)
-	if not migrated and target.scene_file_path != I2_PRESS.building_scene.resource_path and not (get_parent().scene_file_path in [U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD] and target.scene_file_path == U1A_STORAGE.building_scene.resource_path):
+	var migrated := get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD] and (MainOrdinaryConstructionAuthorityC5BI2B.migrated_path(target.scene_file_path) or (get_parent().scene_file_path == P4_WORLD and MainOrdinaryConstructionAuthorityC5BI2B.P3.machine_path(target.scene_file_path)))
+	if not migrated and target.scene_file_path != I2_PRESS.building_scene.resource_path and not (get_parent().scene_file_path in [U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD] and target.scene_file_path == U1A_STORAGE.building_scene.resource_path):
 		return false
 	# Even an invalid or not-yet-committed Press cannot fall through to
 	# the legacy direct queue_free path in this production adapter.
@@ -36,7 +36,7 @@ func _handle_guarded_player_demolition(target: Node) -> bool:
 		demolition_hover_target = null
 	if migrated:
 		_i2_result(&"demolished" if is_instance_valid(cache) else &"demolition_denied")
-	elif get_parent().scene_file_path in [U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD] and target.scene_file_path == U1A_STORAGE.building_scene.resource_path:
+	elif get_parent().scene_file_path in [U1A_WORLD, U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD] and target.scene_file_path == U1A_STORAGE.building_scene.resource_path:
 		_i2_result(&"storage_demolished" if is_instance_valid(cache) else &"storage_demolition_denied")
 	else:
 		_i2_result(&"press_demolished" if is_instance_valid(cache) else &"press_demolition_denied")
@@ -46,7 +46,7 @@ func _handle_guarded_player_demolition(target: Node) -> bool:
 # Keep real overlap blocked; exact shared edges are not physical overlap.
 func _is_placement_clear() -> bool:
 	var definition := _get_selected_building_definition()
-	if _i2_scope() and _u1a_plan_mode(definition) and (definition == I2_PRESS or (_u1a_scope() and definition == U1A_STORAGE)) and is_instance_valid(placement_ghost):
+	if _i2_scope() and _u1a_plan_mode(definition) and (definition == I2_PRESS or (_u1a_scope() and definition == U1A_STORAGE) or (_i2_owner() != null and _i2_owner().p4_machine(definition))) and is_instance_valid(placement_ghost):
 		var owner := _i2_owner()
 		return is_instance_valid(owner) and owner._plan_geometry(placement_ghost.global_transform, null, definition) and _blueprint_placement_clear(definition, placement_ghost.global_transform)
 	return super._is_placement_clear()

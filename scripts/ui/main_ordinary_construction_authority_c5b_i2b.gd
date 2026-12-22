@@ -102,6 +102,7 @@ const U1A_STORAGE := preload("res://data/buildings/test_storage.tres")
 const U1A_INGOT := preload("res://data/items/test_ingot.tres")
 const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
 const P2B_WORLD := "res://scenes/core/main_gameplay_p2b.tscn"
+const P4_WORLD := "res://scenes/core/main_gameplay_p4.tscn"
 const P2A_WORLD := "res://scenes/core/main_gameplay_p2a.tscn"
 const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
 const BELT := preload("res://data/buildings/conveyor_belt.tres")
@@ -116,7 +117,7 @@ const U1B_RECIPES := {
 var _u1b_mode := false
 
 func _successor_path(world: Node) -> String:
-	return world.scene_file_path if world.scene_file_path in [P2A_WORLD, P2B_WORLD] else U1B_WORLD
+	return world.scene_file_path if world.scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD] else U1B_WORLD
 
 func u1b_context() -> bool:
 	return _u1b_mode and enable_u1b and u1a_context()
@@ -133,7 +134,12 @@ func p3_fixture() -> bool:
 			return true
 	return false
 
+func p4_machine(definition: BuildingDefinition) -> bool:
+	return definition in [P3.EXTRACTOR, P3.SMELTER] and u1b_context() and _scope().scene_file_path == P4_WORLD
+
 func mission_spec(definition: BuildingDefinition) -> Dictionary:
+	if p4_machine(definition):
+		return P3.spec(definition, true)
 	if P3.RECIPES.has(definition) and p3_fixture():
 		return P3.spec(definition)
 	if not u1b_context() or not U1B_RECIPES.has(definition):
@@ -857,9 +863,9 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, def
 			return false
 		footprint = FactoryGrid.rotated_footprint(spec.footprint, turns)
 		definition = spec.definition
-	if _scope().scene_file_path in [P2A_WORLD, P2B_WORLD] and not _scope().get_node("Commander").route_clear(placement.origin, footprint):
+	if _scope().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD] and not _scope().get_node("Commander").route_clear(placement.origin, footprint):
 		return false
-	var migrated := u1b_context() and U1B_RECIPES.has(definition)
+	var migrated := u1b_context() and (U1B_RECIPES.has(definition) or p4_machine(definition))
 	if (not migrated or definition != BELT) and not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
 		return false
 	if absf(placement.origin.y) > 0.025:
@@ -956,9 +962,9 @@ func preview_planned_admission(definition: BuildingDefinition, placement: Transf
 		return false
 	if not _caller_valid(caller) or not preflight_snapshot().can_plan or (mission_spec(definition).is_empty() if u1a_context() else definition != PRESS):
 		return false
-	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and U1B_RECIPES.has(definition))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
+	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and (U1B_RECIPES.has(definition) or p4_machine(definition)))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
 		return false
-	if (not u1b_context() or not U1B_RECIPES.has(definition)) and is_instance_valid(caller.get("building_placement_snap_belt")):
+	if (not u1b_context() or not (U1B_RECIPES.has(definition) or p4_machine(definition))) and is_instance_valid(caller.get("building_placement_snap_belt")):
 		return false
 	if _b_mode and _b_helper().read_bill(definition).is_empty():
 		return false
@@ -1920,7 +1926,7 @@ func _u1a_guarded_count() -> int:
 	if u1b_context():
 		var interaction := _scope().get_node("WorldInteraction")
 		for node: Node in _scope().get_children():
-			if _live(node) and (migrated_path(node.scene_file_path) or (node.scene_file_path == P3.MARKER.resource_path and p3_fixture())):
+			if _live(node) and (migrated_path(node.scene_file_path) or (_scope().scene_file_path == P4_WORLD and P3.machine_path(node.scene_file_path)) or (node.scene_file_path == P3.MARKER.resource_path and p3_fixture())):
 				if node == interaction.get("placement_ghost") and node.is_in_group("construction_preview") and node.process_mode == Node.PROCESS_MODE_DISABLED and not node.can_process():
 					continue
 				count += 1
@@ -2156,7 +2162,7 @@ func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
 		return false
 	if u1a_active_spec().has("materials") and p3_fixture():
 		return P3.marker_valid(building, u1a_active_spec().definition, false)
-	if u1b_context() and U1B_RECIPES.has(u1a_active_spec().definition):
+	if u1b_context() and (U1B_RECIPES.has(u1a_active_spec().definition) or p4_machine(u1a_active_spec().definition)):
 		return _migrated_identity(building, u1a_active_spec().definition, false)
 	if u1a_context() and u1a_active_spec().get("definition") == U1A_STORAGE:
 		return _u1a_storage_identity(building, false, not operating)
@@ -2947,7 +2953,7 @@ func _i2c_history_valid() -> bool:
 	var seen_generations: Array[RefCounted] = []
 	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
-		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ((([0, 1, 2, 3, 4, 5, 6, 8] if p3_fixture() else [0, 1, 2, 3, 5, 8]) if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
+		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ((([0, 1, 2, 3, 4, 5, 6, 8] if p3_fixture() else ([0, 1, 2, 3, 4, 5, 8] if _scope().scene_file_path == P4_WORLD else [0, 1, 2, 3, 5, 8])) if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
 			return false
 		seen.append(entry.site_id)
 		var spec: Dictionary = entry.get("definition_spec", {}) if u1a_context() else u1a_definition_contract(PRESS)
@@ -2966,7 +2972,7 @@ func _i2c_history_valid() -> bool:
 				seen_buildings.append(entry.building_id)
 		committed += int(entry.committed)
 		external += int(entry.external)
-		if _scope().scene_file_path == P2B_WORLD:
+		if _scope().scene_file_path in [P2B_WORLD, P4_WORLD]:
 			if not entry.has("crafted") or entry.crafted < crafted_at_retirement or entry.crafted > _b_helper().crafted:
 				return false
 			crafted_at_retirement = entry.crafted
@@ -3067,7 +3073,7 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var evidence := {"job": old_job, "generation": generation, "site_id": id, "flight": _c_controller()._flight_token, "stock": helper.construction_stock(), "revision": helper.stock().get_mutation_revision(), "committed": committed, "external": helper._d_aux_balance, "building": completed_ref if _i2c_c_mode else (weakref(building) if success else null), "building_id": completed_id if _i2c_c_mode else (building.get_instance_id() if success else 0), "transform": completed_transform if _i2c_c_mode else (building.global_transform if success else _plan_transform), "retirement": _c2_retirement if success else _i2c_cancel_receipt, "pickup": helper._picked_receipt, "return": helper._d_return_receipt, "escrow": _a_escrow().snapshot().sealed, "settlement": _a_escrow().snapshot().settlement, "outages": _i2c_power_history.duplicate()}
 	if u1a_context():
 		evidence["definition_spec"] = u1a_active_spec()
-	if _scope().scene_file_path == P2B_WORLD:
+	if _scope().scene_file_path in [P2B_WORLD, P4_WORLD]:
 		evidence["crafted"] = helper.crafted
 	evidence.outages.make_read_only()
 	evidence.make_read_only()
@@ -3179,6 +3185,10 @@ func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_de
 	var collision := source.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
 	if not _live(runtime) or runtime.building_definition != definition or not health is BuildingHealthComponent or not _live(collision) or collision.disabled or not collision.shape is BoxShape3D:
 		return false
+	if p4_machine(definition):
+		if definition == P3.EXTRACTOR:
+			return source.has_node("ExtractorComponent") and source.get_node_or_null("InventoryComponent") is InventoryComponent and source.has_node("OutputPort")
+		return source.has_node("ProducerComponent") and source.get_node_or_null("InputInventory") is InventoryComponent and source.get_node_or_null("OutputInventory") is InventoryComponent and source.has_node("OutputPort") and source.has_node("InputPort")
 	if definition == LARGE:
 		return source.get_node_or_null("InventoryComponent") is InventoryComponent and collision.shape.size.is_equal_approx(Vector3(1.8, 1, 1.8))
 	return source.has_node("MergerComponent" if definition.building_id == &"conveyor_merger" else "SplitterComponent")
@@ -3186,7 +3196,7 @@ func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_de
 func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool, definition: BuildingDefinition = PRESS) -> bool:
 	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != (P3.MARKER.resource_path if P3.RECIPES.has(definition) and p3_fixture() else definition.building_scene.resource_path)) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
 		return false
-	if u1b_context() and U1B_RECIPES.has(definition):
+	if u1b_context() and (U1B_RECIPES.has(definition) or p4_machine(definition)):
 		return _migrated_identity(source, definition, allow_dead)
 	if P3.RECIPES.has(definition) and p3_fixture():
 		return P3.marker_valid(source, definition, allow_dead)

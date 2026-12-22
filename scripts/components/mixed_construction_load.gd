@@ -13,7 +13,13 @@ const RECIPES := {
 	preload("res://data/buildings/prototype_defensive_turret.tres"): [&"prototype_defensive_turret", Vector2i.ONE, 15.0, 6],
 }
 
-static func spec(definition: BuildingDefinition) -> Dictionary:
+const EXTRACTOR := preload("res://data/buildings/test_extractor.tres")
+const SMELTER := preload("res://data/buildings/test_smelter.tres")
+
+static func machine_path(path: String) -> bool:
+	return path in ["res://scenes/buildings/test_extractor.tscn", "res://scenes/buildings/test_smelter.tscn"]
+
+static func spec(definition: BuildingDefinition, live := false) -> Dictionary:
 	if not RECIPES.has(definition):
 		return {}
 	var recipe: Array = RECIPES[definition]
@@ -32,7 +38,7 @@ static func spec(definition: BuildingDefinition) -> Dictionary:
 		return {}
 	costs.make_read_only()
 	var result := {"definition": definition, "building_id": recipe[0], "footprint": recipe[1],
-		"scene": MARKER, "scene_path": MARKER.resource_path, "duration": recipe[2], "demand": 7,
+		"scene": definition.building_scene if live else MARKER, "scene_path": definition.building_scene.resource_path if live else MARKER.resource_path, "duration": recipe[2], "demand": 7,
 		"materials": costs, "ore_line": lines[ORE], "line": lines[INGOT], "item": INGOT, "amount": costs[INGOT]}
 	result.make_read_only()
 	return result
@@ -71,7 +77,7 @@ var _frame := -1
 var _receipt := {}
 
 func reserve(helper: Node, authority: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, bill: Dictionary) -> bool:
-	if _owner != null or not authority.p3_fixture() or authority._guard_token != generation or helper.mixed != null:
+	if _owner != null or not (authority.p3_fixture() or authority.p4_machine(site.target_definition)) or authority._guard_token != generation or helper.mixed != null:
 		return false
 	if not authority._b_busy or helper != authority._b_helper() or site != authority._original_site() or job != authority._job or bill != authority._b_bill:
 		return false

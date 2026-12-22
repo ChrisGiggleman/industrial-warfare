@@ -120,7 +120,7 @@ func hub_ore() -> int:
 	return _received_ore - 2 * crafted - committed_ore - (mixed.away() if mixed != null else 0)
 
 func finish_batch(service: Node, token: RefCounted, revision: int) -> bool:
-	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p2b.tscn" or not _live(service) or service != get_parent().get_node_or_null("HubCraft"):
+	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn"] or not _live(service) or service != get_parent().get_node_or_null("HubCraft"):
 		return false
 	if token == null or _finishing != null or revision != _expected_revision or not valid_ledger() or not service.ready_to_commit(token):
 		return false
@@ -148,7 +148,7 @@ func ore_space() -> int:
 	return maxi(0, stock().get_available_space() - liability - (mixed.away() if mixed != null else 0))
 
 func receive_ore(actor: Node, revision: int) -> int:
-	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn"] or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
+	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn"] or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
 		return 0
 	if revision != _expected_revision or not valid_ledger() or not actor.can_unload():
 		return 0
