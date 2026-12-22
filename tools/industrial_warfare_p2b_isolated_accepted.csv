@@ -1,0 +1,3 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,p2b_craft_test.tscn,8,p2b,d76ff890d52aea159edd379b2ccb8db1c3eec268,accepted_developer_local
+2,p2b_recovery_test.tscn,3,p2b,d76ff890d52aea159edd379b2ccb8db1c3eec268,accepted_developer_local
