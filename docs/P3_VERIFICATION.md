@@ -1,6 +1,6 @@
 # P3 | Mixed construction accounting in isolation
 
-**Provisional, pending developer review.** Base and rollback reference [P2B acceptance](P2B_VERIFICATION.md) `18a8a575b75fcd7af1644e4aa930dc7d1f1efd75`, tree `c7cff21afbc975ca3fded9e41e6f1f3f294511e6`. [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md) governs under [Master Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md).
+**Formally accepted at `a37d9581c3bee4077a3ddc7bd7df7f4ba66609fd`, tree `c89f0b5a0d34ffe2b56dc7cb25f1129963feb3ac`.** The developer accepted the implementation, automated verification and focused reruns. All four genuine F5 compatibility checks passed, covering physical supply, attended crafting and power restoration, simultaneous construction and crafting, and physical cancellation recovery. Base and rollback reference [P2B acceptance](P2B_VERIFICATION.md) `18a8a575b75fcd7af1644e4aa930dc7d1f1efd75`, tree `c7cff21afbc975ca3fded9e41e6f1f3f294511e6`. [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md) governs under [Master Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md).
 
 ## What runs
 
@@ -24,7 +24,7 @@ Batch `C48-5d0a66c71db7447726508ceea69f280a` under `E:\GameDev\Industrial-Warfar
 | p3_cancel | K02 | 8/8 | Ore shortage, pre-pickup, both flights, partial and full staging, powered cancellation, full Hub, partial deposit and simultaneous disjoint craft claims. |
 | p3_recovery | Z02 | 6/6 | Three Press completions exhaust 15 ingots. Walk, harvest eight, deposit and craft three times. Smelter denied, exact Extractor bill spent once, both items empty and another request denied. No injection. |
 
-The fixture checks physical totals, claims, staging, escrow and consumption on physics frames. R01–R03 replay P2B recovery. These 18 checks remain separate from the accepted **128 suites / 1,603 sections**.
+The fixture checks physical totals, claims, staging, escrow and consumption on physics frames. R01–R03 replay P2B recovery. The [accepted P3 inventory](../tools/industrial_warfare_p3_isolated_accepted.csv) adds three distinct suites and 18 expected sections to 128 / 1,603. The new total is **131 suites / 1,621 sections**. Focused reruns add nothing.
 
 ## Focused compatibility
 
@@ -49,4 +49,4 @@ Use a fresh disposable [P2B configuration](P2B_VERIFICATION.md) for F5. Keep the
 1. Walk west then north with the arrow keys, hold **F** for 24 seconds, return south then east and press **G** at the Hub. Expect 8 ore and 15 ingots.
 2. Press **C**, then **V** before six seconds. Expect unchanged totals. Restart with **C**, switch the generator off and on, and remain nearby. Progress pauses, resumes and ends at 6 ore and 16 ingots.
 3. Use **B**, **3**, **P**, left-click a covered Storage site near (−4, 1), **Ctrl+E**, then right-click out. Press **C** during work. Check grants of 7 and 1 and one completion each. Repeat on a clear site and press **X** while loaded. Confirm the three ingots physically return.
-4. Review the isolated reports for the mixed cases. F5 offers no new timed mixed route. Formal P3 acceptance is outstanding.
+4. Review the isolated reports for the mixed cases. F5 offers no new timed mixed route. P4 live activation is separately authorized.
