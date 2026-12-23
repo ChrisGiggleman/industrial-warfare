@@ -1,6 +1,6 @@
 # P4B — Automated production and physical reinvestment
 
-**Provisional.** Parent [P4A](P4A_VERIFICATION.md) `ac42d01a762f300385da9f0af8cf2066ebcca0f7`, tree `d0e8684ac3a2927e55f6aa8776cba06c09eb71f2`. Both await [combined developer F5](P4_GENUINE_F5.md) and formal acceptance. [P3 acceptance](P3_VERIFICATION.md) was published separately at `a08ed1178df7bcbd74d3e5e63e801bc77f99800f`. Accepted inventory stays at 131 distinct suites / 1,621 expected sections.
+**[Formally accepted](P4_ACCEPTANCE.md).** Parent [P4A](P4A_VERIFICATION.md) `ac42d01a762f300385da9f0af8cf2066ebcca0f7`, tree `d0e8684ac3a2927e55f6aa8776cba06c09eb71f2`. Both passed [combined developer F5](P4_GENUINE_F5.md). [P3 acceptance](P3_VERIFICATION.md) was published separately at `a08ed1178df7bcbd74d3e5e63e801bc77f99800f`. Combined accepted inventory now totals 137 distinct suites / 1,651 expected sections.
 
 ## Runtime boundary
 
@@ -17,7 +17,7 @@ Fresh disposable projects, rendered Godot 4.6.2 stable D3D12 Forward+, C4.8 batc
 - The same run filled all buffers naturally (mine 50, belt 1, input 50, output 100). Yield and downstream revisions held steady for 160 physics frames. Taking eight restarted the line. Repeated trips filled the Hub to 40 with seven still carried. A loaded five-ingot Press cancellation preserved return space and restored 40. Completing a Press freed five. G restored 40 with two retained.
 - **N02retry, 4/4** covered reserved output, misbound inventory, stale revision, released request, single-yield ownership and blocked belt competition. Only this negative fixture limits the receiver to one unit. The main run also rejected remote, duplicate, wrong-item and stale actions.
 - **W03, 4/4** spent all 15 ingots on three Press builds. Eight manual ore and three attended batches gave 8/0 → 6/1 → 4/2 → 2/3. Smelter funding failed. The recovered live Extractor spent the full bill and began yielding at 0/0.
-- **K03retry, 8/8** and **J04, 2/2** repeated both trips, partial and full cancellation, escrow, power, concurrent crafting, reverse placement modes and combat salvage. Total **27 checks across five runs**, including repeated assertions. No addition to accepted manifests.
+- **K03retry, 8/8** and **J04, 2/2** repeated both trips, partial and full cancellation, escrow, power, concurrent crafting, reverse placement modes and combat salvage. Total **27 checks across five runs**, including repeated assertions. Only factory and pickup are new suite entries.
 
 No material deadlock appeared in these demonstrations. Full stores require a legal spend or conversion. The second mill has no new feed. These tests do not establish recovery after every spatial blockage or loss. Values remain provisional. Panel overlap is deferred. Operational electricity and future design decisions remain open for separate P5 planning.
 

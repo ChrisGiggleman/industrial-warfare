@@ -1,6 +1,6 @@
 # P4A | Live mixed construction
 
-Provisional pending combined developer F5. Base and rollback checkpoint [P3 acceptance](P3_VERIFICATION.md) `a08ed1178df7bcbd74d3e5e63e801bc77f99800f`. [Master v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) and [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md) govern.
+**[Formally accepted](P4_ACCEPTANCE.md)** after combined developer F5. Base and rollback checkpoint [P3 acceptance](P3_VERIFICATION.md) `a08ed1178df7bcbd74d3e5e63e801bc77f99800f`. [Master v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) and [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md) govern.
 
 The dedicated main_gameplay_p4.tscn inherits P2B. Only the disposable project changes run/main_scene, producing blob `f664bf339e611ba70ec57eecc4e6cbe99b84a674`. All earlier scene and configuration sources remain intact. P3 retains its inert fixtures. Live P4 admits the canonical Extractor and Smelter only for the new mixed routes. The Turret and Press policies are unchanged.
 
@@ -25,4 +25,4 @@ Focused compatibility passed 125 sections from 12 suites. M02/D01/Z01 replay all
 
 The initial command formatting failure preceded launch. L01, L06, B1 and B2 had import failures or CSV reimport diagnostics. L01retry exposed an adjacent preview rejection and a retired job observation error. L02 printed teardown after its terminal marker. L03 and L07 were successful interim runs. L04/L05 missed the desktop pointer target. The fixture now checks a real viewport preview and clicks in the same frame. J01 accessed a canceled site after removal, corrected by observing the original pose. J02 was an interim pass. K01 used an unsuitable legacy test position and was rerun at the actual P1 mine. Reserve printed 16 passes but timed out on unrecognized informational lines. M01 was blocked by that remaining window. Only the identity-verified disposable window was closed normally. Neither attempt received credit. The collector and accepted tests remain unchanged.
 
-P4B must still verify reinvestment and output collection. No developer F5 claimed for P4A.
+[P4B](P4B_VERIFICATION.md) subsequently proved collection and reinvestment. The developer passed all three combined runs.

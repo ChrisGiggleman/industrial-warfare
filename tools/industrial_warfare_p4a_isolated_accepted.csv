@@ -1,0 +1,5 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,p4_live.tscn,3,p4,ac42d01a762f300385da9f0af8cf2066ebcca0f7,accepted_developer_local
+2,p4_alternate.tscn,2,p4,ac42d01a762f300385da9f0af8cf2066ebcca0f7,accepted_developer_local
+3,p4_cancel.tscn,8,p4,ac42d01a762f300385da9f0af8cf2066ebcca0f7,accepted_developer_local
+4,p4_zero.tscn,4,p4,ac42d01a762f300385da9f0af8cf2066ebcca0f7,accepted_developer_local

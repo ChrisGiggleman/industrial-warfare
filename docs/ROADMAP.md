@@ -2,7 +2,7 @@
 
 ## Opening economy before mixed construction | 18 December 2026
 
-The owner accepted this sequence **in principle**. P0 is [accepted](U1B_FINAL_ACCEPTANCE.md). [P1 physical feasibility](P1_OPENING_ECONOMY_FEASIBILITY.md) and [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) reconciliation are accepted. [P2A](P2A_VERIFICATION.md) is accepted after genuine developer F5. [P2B attended Hub crafting](P2B_VERIFICATION.md) is accepted after all six genuine developer F5 checks. [P3 accounting](P3_VERIFICATION.md) is accepted in isolation after four genuine F5 compatibility checks. P4A and P4B are authorized separately from this acceptance. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
+The owner accepted this sequence **in principle**. P0 is [accepted](U1B_FINAL_ACCEPTANCE.md). [P1 physical feasibility](P1_OPENING_ECONOMY_FEASIBILITY.md) and [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) reconciliation are accepted. [P2A](P2A_VERIFICATION.md) is accepted after genuine developer F5. [P2B attended Hub crafting](P2B_VERIFICATION.md) is accepted after all six genuine developer F5 checks. [P3 accounting](P3_VERIFICATION.md) is accepted in isolation after four genuine F5 compatibility checks. [P4A and P4B](P4_ACCEPTANCE.md) are formally accepted after all three combined F5 runs. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
 
 Read the [owner’s Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.md) as a dated snapshot. Its branch status, references to an unchanged roadmap and closing request describe the review before this publication.
 
@@ -19,8 +19,8 @@ Read the [owner’s Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.
 | P1 | Use the starter budget below to select a reachable opening. Validate the proposed geometry in the successor before relying on it. |
 | P2A | [Harvest, carry and deposit ore](P2A_STARTER_SUPPLY.md). Demonstrate one physical route with exact accounting, rejection and retry. |
 | P2B | Bring basic Hub crafting forward from P6. Recover from insufficient ingots through manual work. Prove real factory output can return to the Hub and fund expansion under the current routes before enabling mixed costs. Add a relay only if reach demonstrably requires it. |
-| P3 | [Isolated accounting](P3_VERIFICATION.md) accepted for Extractor, Smelter and Turret bills. The accepted inventory now covers 131 suites / 1,621 sections. |
-| P4 | [P4A live construction](P4A_VERIFICATION.md) and [P4B factory reinvestment](P4B_VERIFICATION.md) passed provisional automation. Both await [combined genuine developer F5](P4_GENUINE_F5.md) and formal acceptance. |
+| P3 | [Isolated accounting](P3_VERIFICATION.md) accepted for Extractor, Smelter and Turret bills. At P3 the accepted inventory covered 131 suites / 1,621 sections. |
+| P4 | [P4A live construction](P4A_VERIFICATION.md) and [P4B factory reinvestment](P4B_VERIFICATION.md) passed automation and [combined genuine developer F5](P4_GENUINE_F5.md). Accepted inventory totals 137 suites / 1,651 expected sections. |
 | P5 | Separate operational power, regional Ammo Silo supply and timed Turret into successive approvals. Demonstrate outage and ammunition recovery, powered firing and first assault survival. Keep historical turret fixtures. |
 | P6 | Extend minimal carrying into commander equipment, battery, repair, wreckage, replacement and onboarding. Verify recovery without duplicate salvage. |
 | P7 | Establish versioned saves before expanding persistent industry. Add ports, buffers, transport layers, grid growth and labs. Profile throughput and conservation under load. |

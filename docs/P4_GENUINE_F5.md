@@ -1,6 +1,6 @@
 # Combined P4A and P4B developer F5
 
-Both milestones await genuine developer play and formal acceptance. Use Godot 4.6.2 stable, Forward+ on Windows. Import this disposable project in Project Manager, wait for import, open the editor and press **F5**. Confirm the main scene is `res://scenes/core/main_gameplay_p4.tscn`. The tracked project still starts U1B.
+The developer passed all three runs and [accepted both milestones](P4_ACCEPTANCE.md). These are the original reproduction steps. Use Godot 4.6.2 stable, Forward+ on Windows. Import this disposable project in Project Manager, wait for import, open the editor and press **F5**. Confirm the main scene is `res://scenes/core/main_gameplay_p4.tscn`. The tracked project still starts U1B.
 
 ```text
 E:\GameDev\Industrial-Warfare-P01-Staging\C48-b9084faf5a45f0e0d4d0c6a8294baa4e\P4-F5\project\project.godot
