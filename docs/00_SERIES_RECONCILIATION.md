@@ -1,0 +1,43 @@
+# 00-series reconciliation at P4 acceptance
+
+**Decision boundary.** [P4 acceptance](P4_ACCEPTANCE.md) fixes the evidence baseline. The proposed sequence in [the roadmap](ROADMAP.md) and [P5A recommendation](P5A_READINESS.md) require separate approval. No gameplay, tuning, serialization or historical design changes accompany this review.
+
+## Source order and limits
+
+1. Current explicit developer decisions govern their stated scope. P4A and P4B are accepted, including all three combined F5 runs. The present request preserves free transport and ammunition distribution and authorizes planning only.
+2. [Master v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md), 20 December 2026, is the latest available consolidated 00-series reference. Use §§17–19 for decision IDs, supersessions and unresolved questions. Its engineering snapshot predates the accepted work.
+3. [Opening Economy v0.2](Industrial_Warfare_Opening_Economy_v0.2.md), 18 December, supplies OE-D01–D10 for the starter prototype. [Design Handoff v0.1](Industrial_Warfare_Design_Handoff_v0.1.md) of the same date supplies earlier intent and the phase framework where compatible. The three document blobs at acceptance are respectively `b427f4f179b78f471e02950ce4101caa2b9c2c19`, `11030eb8ada453161e284da9446ceb0da58efe90` and `22e2156966c50111f6861c1ed233a87d4c8f3740`.
+4. Actual behavior comes from accepted code, [P3](P3_VERIFICATION.md), [P4A](P4A_VERIFICATION.md), [P4B](P4B_VERIFICATION.md), current roadmap status and the external handoff. The December 11 repository HANDOFF and earlier roadmap entries are historical. Global and repository AGENTS govern engineering work.
+
+No later approved standalone 00-series revision was located in the supplied material, approved checkout or connected workspace search. No newer design branch was apparent among published heads. Central Hub Design v1.3, Drone Infrastructure and Automated Logistics v0.1–v0.3 and original 00-series conversations are available here only through Master’s consolidation. No independent claim about unavailable wording, other conversations or private revisions. No evidence warrants rewriting the master or promoting DR15–DR22.
+
+## What changed since Master
+
+- **Newly accepted implementation decisions.** The authored opening works without P2C. The P2A ore stack became a single eight-unit ore **or** ingot stack. Local U / Shift+U pickup and G redeposit close the factory loop. Holding at an empty Extractor can claim one next yield. No remote credit. P3 proved three bills in isolation. Only Extractor and Smelter gained live mixed Direct and Blueprint construction in P4. The Hub alone supplies them, with ore first, then ingots. Factory output now funds expansion. These decisions close specific §19 uncertainties.
+- **Prototype values.** Prices, rates, capacity, coordinates, power and the two-drone proof fleet are accepted for reproduction. Their long-term tuning remains open. The earlier historical distant deposit, instant machines and lack of a replenishment route still describe earlier configurations. The old P2B gate suggesting factory pickup before mixed activation was overtaken by the accepted P3 → P4A → P4B sequence.
+- **No evidenced new strategic decisions since v0.3.** The following directions already appear in Master. HUB-D04 replaces D03’s full reset. DR09 A supersedes a docking-only recharge assumption. Research packages supersede the earlier exclusion of manufactured science. Regional ammunition supersedes direct turret belts for future gameplay. Global ammo, exact emergency state names, numeric wave timing and the logistics option letters for DR15–DR22 remain proposals or open questions.
+
+## Reuse and limits by system
+
+| Area | Accepted behavior and reusable boundary | Extension or decision to defer |
+| --- | --- | --- |
+| 1. Hub | Fixed core, stock, dock, generator and craft interaction. Preserve physical capacity and identity. | HUB-D01–D19 envisage four initial positions, physical growth, one primary branch and limited secondary access, costly reconfiguration and damage thresholds. Preserve passive functions through outages. No module bus needed now. |
+| 2. Supply | One enabled 12-unit Hub, 4.5 radius. Reuse live network and source health. | Automatic pole connections, independent components, future generators and smaller Emergency coverage need separate production integration. |
+| 3. Construction power | Real full escrow, seven-unit grant, one builder clock and explicit release. | Keep site requests exclusive to construction. Fixed spare assertions would reject machine requests in that list. |
+| 4. Craft power | Two claimed ore, one granted unit for six seconds, one ingot. Existing attendance, cancel and net-capacity checks. | Share the residual budget. Multiple independent reads of spare supply can overspend it. |
+| 5. Extraction and manufacture | Infinite starter and finite historical resources, stored yield signal, input/output checks and transactional completion. | Gate clocks and completion together. Existing stop helpers reset time. Recipe expansion and balance wait. |
+| 6. Conveyors and ports | Physical reciprocal links, directional transfer and blocked cargo retention. | Keep movement independent of power. No new junction load. Later transport layers retain ownership. |
+| 7. Commander | Independent camera, collision, reach, clear approach, timed harvesting and one typed stack. | HUB-D25, D28–29, D38 cover equipment, restored installations and recoverable cargo. Personal energy and chassis recovery wait. |
+| 8. Inventory | Existing item identities, revision and claim checks, Hub ingress and protected return space. | Reuse the ledger. Energy bookkeeping must never become a second material owner. |
+| 9. Construction | Direct requests work, plans wait. One mission, sequential trips, staged loads, escrow, cancellation and exact retirement. | Use committed identity before operation. Keep isolated Turret accounting distinct from live activation. |
+| 10. Drones | Dedicated logistics and builder remain the proof fleet. DR01–07 establish future utility and specialized roles. | DR08–14 require station reach, energy, passive powered recharge, optional warehouse stations, regional support, mobile coverage and outage recovery. No new charging load or scheduler now. |
+| 11. Storage | Physical stock and ports remain separate from authorized Hub construction supply. | DR15–22 roles, claim granularity, suppliers, replenishment, multi-stop, regional rules, reserves and direct production delivery are undecided. Avoid parallel freight logic. |
+| 12. Damage | Reuse committed loss records, salvage cache, protected return and exact loss handling. | Damage, repair and reconstruction are distinct. HUB-D27 requires explicit rebuilding authority. Future player recovery remains available while the Hub stands even during ordinary outage. |
+| 13. Defense | Blueprint Press uses the shared producer. Historical turret ammo port stays available to its fixtures. | Master §12 requires physical regional Silo supply, magazines, integrated Hub defense and firing-only power. Resolve starting ammo, range and first assault from measured timing. |
+| 14. Environment | One authored landing proves access only. | HUB-D20–22 call for selective environmental effects, adaptation and paths. Preserve a validated recovery corridor in later procedural worlds. |
+| 15. Research | Existing recipes and item definitions can represent future inputs. | HUB-D32–34 and D36 require foundational Hub research, powered labs, physical packages, archival benefits and optional discoveries. Settle capped RP interaction before implementing. |
+| 16. Communications | Local physical transfers work without remote systems. | HUB-D30/35 retain feasible local work under last valid policy when communications fail. Separate stale status, commands and reconnection from grid state. DR20 remains open. |
+| 17. Campaign | No campaign persistence demonstrated by fresh F5 worlds. | HUB-D04/31/34/37 retain knowledge and constrained loadouts with a new physical base. Define save ownership before scaling and distinguish planet loss from archive loss. |
+| 18. Interface | Reuse contextual actions, progress and generator controls. Overlapping debug panels remain deferred. | Show actual grants and reasons beside the affected task. Keep full onboarding, automation overrides and management UI later. |
+
+**Planning consequence.** Only one shared residual calculation and a reliable power pause boundary are immediate prerequisites. Reuse current physical ownership, component topology and construction guarantees. There is no evidence for an extra infrastructure phase before the first powered factory.

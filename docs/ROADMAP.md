@@ -1,6 +1,25 @@
 # Industrial Warfare — Development Roadmap
 
-## Opening economy before mixed construction | 18 December 2026
+## Current gate after P4 acceptance
+
+[Accepted P4 evidence](P4_ACCEPTANCE.md) · [00-series reconciliation](00_SERIES_RECONCILIATION.md) · [P5A budget and decision](P5A_READINESS.md)
+
+| Phase | Current status or proposed implementation order | Evidence needed to move on |
+| --- | --- | --- |
+| P0–P1 | U1B and authored physical opening accepted | Retain the working layout and original entry profiles |
+| P2A–P2B | Accepted manual supply and attended recovery. P2C unnecessary for this layout | Reopen reach only on a demonstrated coverage failure |
+| P3–P4 | Accepted isolated accounting, then live mixed construction, physical collection and reinvestment | Preserve 137 suites / 1,651 sections and all three F5 outcomes |
+| P5A | **Awaiting approval.** Operational industry, residual allocation, outage feedback and recovery | Prove sustained paid production, shortage fairness and zero-stock recovery with unchanged supply |
+| P5B | Physical regional ammunition supply, unpowered Silos and distribution relays | Resolve local refill, range, finite initial stock and magazines. Verify no double debit or direct turret belt |
+| P5C | Timed Turret and first defended factory including Hub defense integration | Firing-only power, outage and empty-ammo recovery, measured first-wave timing and survivable assault |
+| P6 | Commander equipment, repairs, reconstruction and recovery onboarding. Extend local drone manufacture and station roles as needed | Preserve cargo, equipment and explicit rebuild authorization. Separate station reach from electricity |
+| P7 | Define versioned saves before persistent industry scales. Expand manufacturing, grid, warehouse roles, drone logistics, foundational Hub research and labs | Prove reload of physical ownership and progress. Decide DR15–22 where needed and settle packages versus RP. Add Hub framework as capabilities require |
+| P8 | One finishable planet, terrain and mitigation, visibility, communications, autonomous regions, rail, forward supply and siege | Test disconnected local operation, reconnection and conquest |
+| P9 | Deployment choices, failure, blueprint archives, constrained loadouts, advanced Hub specialization and campaign persistence | Prove a second deployment preserves approved knowledge and resets physical industry. Add variety afterward |
+
+P5 onward is a proposal. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. No extra prerequisite milestone is indicated.
+
+## Historical opening plan | 18 December 2026
 
 The owner accepted this sequence **in principle**. P0 is [accepted](U1B_FINAL_ACCEPTANCE.md). [P1 physical feasibility](P1_OPENING_ECONOMY_FEASIBILITY.md) and [Master Game Design v0.3](Industrial_Warfare_Game_Design_Master_v0.3.md) reconciliation are accepted. [P2A](P2A_VERIFICATION.md) is accepted after genuine developer F5. [P2B attended Hub crafting](P2B_VERIFICATION.md) is accepted after all six genuine developer F5 checks. [P3 accounting](P3_VERIFICATION.md) is accepted in isolation after four genuine F5 compatibility checks. [P4A and P4B](P4_ACCEPTANCE.md) are formally accepted after all three combined F5 runs. The older engineering milestones below remain historical records. The P numbers here describe development phases, independent of regression suite IDs.
 
