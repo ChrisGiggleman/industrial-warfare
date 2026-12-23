@@ -13,9 +13,11 @@
 | P5B | Physical regional ammunition supply, unpowered Silos and distribution relays | Resolve local refill, range, finite initial stock and magazines. Verify no double debit or direct turret belt |
 | P5C | Timed Turret and first defended factory including Hub defense integration | Firing-only power, outage and empty-ammo recovery, measured first-wave timing and survivable assault |
 | P6 | Commander equipment, repairs, reconstruction and recovery onboarding. Extend local drone manufacture and station roles as needed | Preserve cargo, equipment and explicit rebuild authorization. Separate station reach from electricity |
-| P7 | Define versioned saves before persistent industry scales. Expand manufacturing, grid, warehouse roles, drone logistics, foundational Hub research and labs | Prove reload of physical ownership and progress. Decide DR15–22 where needed and settle packages versus RP. Add Hub framework as capabilities require |
+| P7 | Define versioned saves before persistent industry scales. Expand manufacturing, grid, warehouse roles, drone logistics, foundational Hub research and labs | Prove reload of physical ownership and progress. Apply confirmed DR15–22 and settle capacity and reserve parameters and settle packages versus RP. Add Hub framework as capabilities require |
 | P8 | One finishable planet, terrain and mitigation, visibility, communications, autonomous regions, rail, forward supply and siege | Test disconnected local operation, reconnection and conquest |
 | P9 | Deployment choices, failure, blueprint archives, constrained loadouts, advanced Hub specialization and campaign persistence | Prove a second deployment preserves approved knowledge and resets physical industry. Add variety afterward |
+
+[Master v0.4](Industrial_Warfare_Game_Design_Master_v0.4.md) and [Drone v0.8](Industrial_Warfare_Drone_Infrastructure_Design_v0.8.md) confirm DR01–54. Proposed sequencing places repair and safe recovery foundations in P6, warehouse policies, per-building funding, service guarantees and refits in P7, and regional custody, outages and evacuation in P8. DR53 defers combat drones. None requires a new pre-P5A milestone.
 
 P5 onward is a proposal. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. No extra prerequisite milestone is indicated.
 

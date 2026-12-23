@@ -2,6 +2,12 @@
 
 **Recommendation for approval only.** Static assessment of [accepted P4](P4_ACCEPTANCE.md) at `6182c87577870c85bb9db273c61fe9d02719e6aa`, tree `1bc4e6165d21715ce6ce840f9e6f473c588f6030`. See [design status](00_SERIES_RECONCILIATION.md) and [roadmap](ROADMAP.md). No engine launch, new performance results or P5A gameplay verification.
 
+## Effect of the updated 00-series decisions
+
+[Master v0.4 §21](Industrial_Warfare_Game_Design_Master_v0.4.md) and [Drone v0.8 §10](Industrial_Warfare_Drone_Infrastructure_Design_v0.8.md) preserve this approval gate. DR01–54 are confirmed architecture. DR16 retains complete construction funding, DR25 does not increase the current worker count and DR31–36 support fairness without setting an industrial quantum. DR08–14 remain future energy dependencies. Do not reserve hypothetical charging power. DR44 communications loss alone must not revoke a valid local electrical grant.
+
+The 12-unit comparison below still applies. New approved directions add no P5A consumers. Reassess measured load when active charging, powered labs, Hub modules or firing enter an approved implementation. The 2/2/2 trial and rotation interval still require explicit approval.
+
 ## Decisions to authorize together
 
 1. **Eligibility and trial loads.** Recommend only completed, intact Extractors, Smelters and Blueprint Presses requesting two units each while ready to work. Zero idle demand. The Press shares the manufacturing path and provides a real competing load. Deferring it to P5B narrows initial testing but leaves an unpowered manufacturing exception. These are trial numbers and scope choices.
