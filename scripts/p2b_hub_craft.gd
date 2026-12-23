@@ -13,6 +13,7 @@ const DEMAND := 1
 var batch: RefCounted
 var elapsed := 0.0
 var grant := 0
+var tick_grant := 0
 var _request := -1
 var _down := false
 var _last_frame := -1
@@ -67,7 +68,8 @@ func _power() -> int:
 
 func ready_to_commit(token: RefCounted) -> bool:
 	return batch == token and token != null and elapsed >= DURATION and grant == DEMAND \
-		and _attended() and _valid() and _power() == DEMAND
+		and _attended() and _valid() and _power() == DEMAND \
+		and (get_parent().scene_file_path != "res://scenes/core/main_gameplay_p5a.tscn" or (_last_frame == Engine.get_physics_frames() and tick_grant == DEMAND))
 
 func _cancel(reason: String) -> void:
 	if batch != null and is_instance_valid(stock):
@@ -98,6 +100,7 @@ func _physics_process(delta: float) -> void:
 	if frame == _last_frame:
 		return
 	_last_frame = frame
+	tick_grant = 0
 	_notice_time -= delta
 	if _request >= 0:
 		_begin()
@@ -108,6 +111,7 @@ func _physics_process(delta: float) -> void:
 			_cancel("Hub changed • batch cancelled")
 		else:
 			grant = _power()
+			tick_grant = grant
 			if grant == DEMAND:
 				elapsed += delta
 				if elapsed + 1e-9 >= DURATION:

@@ -409,6 +409,8 @@ func can_store_recipe_outputs() -> bool:
 # after our isolated manufacturing tests pass.
 
 func try_complete_recipe_cycle() -> bool:
+	if _requires_grid and (not is_instance_valid(_grid) or not _grid.authorize(self, true)):
+		return false
 
 	# =============================================================================
 	# VALIDATE INVENTORY REFERENCES
@@ -586,7 +588,28 @@ func _rollback_recipe_cycle(
 #
 # The progress timer resets when production is blocked.
 
+var _requires_grid := false
+var _grid: Node
+
+func _enter_tree() -> void:
+	var world := get_parent()
+	while world != null and world.scene_file_path != "res://scenes/core/main_gameplay_p5a.tscn":
+		world = world.get_parent()
+	if world != null:
+		_requires_grid = true
+		_grid = world.get_node_or_null("Industry")
+
+func powered_step(grid: Node, delta: float) -> void:
+	if _requires_grid and is_instance_valid(_grid) and grid == _grid:
+		_advance_cycle(delta)
+
 func _process(delta: float) -> void:
+	if not _requires_grid:
+		_advance_cycle(delta)
+
+func _advance_cycle(delta: float) -> void:
+	if _requires_grid and (not is_instance_valid(_grid) or not _grid.authorize(self, false)):
+		return
 
 	# =============================================================================
 	# VALIDATE PRODUCTION RECIPE

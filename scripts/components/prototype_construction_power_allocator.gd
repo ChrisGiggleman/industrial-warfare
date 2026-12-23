@@ -201,8 +201,11 @@ func _find_covering_node(
 ) -> ConstructionPowerNetworkNode:
 	if not _valid_site(site):
 		return null
-	var half_x: float = 0.5 * float(site.footprint.x)
-	var half_z: float = 0.5 * float(site.footprint.y)
+	return _covering_footprint(site, site.footprint, energized)
+
+func _covering_footprint(target: Node3D, size: Vector2i, energized: Array[ConstructionPowerNetworkNode]) -> ConstructionPowerNetworkNode:
+	var half_x: float = 0.5 * float(size.x)
+	var half_z: float = 0.5 * float(size.y)
 	var corners: Array[Vector3] = [
 		Vector3(-half_x, 0.0, -half_z),
 		Vector3(-half_x, 0.0, half_z),
@@ -212,7 +215,7 @@ func _find_covering_node(
 	for power_node: ConstructionPowerNetworkNode in energized:
 		var covered: bool = true
 		for corner: Vector3 in corners:
-			var position: Vector3 = site.to_global(corner)
+			var position: Vector3 = target.to_global(corner)
 			var offset: Vector2 = Vector2(
 				position.x - power_node.global_position.x,
 				position.z - power_node.global_position.z
@@ -266,3 +269,56 @@ func spare_generation_for(node: ConstructionPowerNetworkNode) -> int:
 		if component.has(_find_covering_node(site, energized)):
 			generation -= int(allocations[site])
 	return maxi(0, generation)
+
+# P5A only. The construction-only queries above retain their 12/5 contract.
+# The ordinary world admits one Hub and no edges. Never pool other islands.
+var _industrial_frame := -1
+var _industrial_source: ConstructionPowerNetworkNode
+var _held_build := 0
+const Rotation = preload("res://scripts/p5a_rotation.gd")
+var _rotation: Rotation
+
+func begin_industry_tick(node: ConstructionPowerNetworkNode) -> void:
+	if _industrial_frame == Engine.get_physics_frames():
+		return
+	if node != _industrial_source or _rotation == null:
+		_rotation = Rotation.new()
+	_industrial_frame = Engine.get_physics_frames()
+	_industrial_source = node
+	_held_build = _construction_load(node)
+
+func _construction_load(node: ConstructionPowerNetworkNode) -> int:
+	if not is_instance_valid(node) or not is_instance_valid(_network) or not _network.is_energized(node):
+		return 0
+	var hub := node.get_parent() as PrototypePowerStructure
+	if hub == null or hub.get_power_node() != node:
+		return 0
+	return maxi(0, hub.available_nameplate_generation() - spare_generation_for(node))
+
+func industrial_coverage(node: ConstructionPowerNetworkNode, building: Node3D, size: Vector2i) -> bool:
+	if not is_instance_valid(node) or not is_instance_valid(_network) or not _network.is_energized(node):
+		return false
+	return _covering_footprint(building, size, _network.get_operational_component(node)) != null
+
+var _settled_frame := -1
+
+func industrial_budget(node: ConstructionPowerNetworkNode, craft: int, ready: Array[int], delta: float) -> Dictionary:
+	var frame := Engine.get_physics_frames()
+	if not is_instance_valid(node) or not is_instance_valid(_network) or not is_finite(delta) or delta <= 0.0 or craft not in [0, 1]:
+		return {}
+	if not Engine.is_in_physics_frame() or frame != _industrial_frame or frame == _settled_frame or node != _industrial_source:
+		return {}
+	_settled_frame = frame
+	var hub := node.get_parent() as PrototypePowerStructure
+	var supply := hub.available_nameplate_generation() if _network.is_energized(node) else 0
+	var build := mini(supply, maxi(_held_build, _construction_load(node)))
+	if craft > supply - build:
+		return {}
+	var residual := supply - build - craft
+	var grants := _rotation.allocate(ready, residual, delta)
+	grants.make_read_only()
+	var result := {"frame": frame, "world": get_parent().get_instance_id(), "source": node.get_instance_id(),
+		"supply": supply, "build": build, "craft": craft, "grants": grants,
+		"free": residual - grants.size() * 2, "waiting": (ready.size() - grants.size()) * 2}
+	result.make_read_only()
+	return result
