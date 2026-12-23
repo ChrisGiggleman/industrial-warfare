@@ -104,6 +104,7 @@ const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
 const P2B_WORLD := "res://scenes/core/main_gameplay_p2b.tscn"
 const P4_WORLD := "res://scenes/core/main_gameplay_p4.tscn"
 const P5A_WORLD := "res://scenes/core/main_gameplay_p5a.tscn"
+const P5A1_WORLD := "res://scenes/core/main_gameplay_p5a1.tscn"
 const P2A_WORLD := "res://scenes/core/main_gameplay_p2a.tscn"
 const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
 const BELT := preload("res://data/buildings/conveyor_belt.tres")
@@ -117,8 +118,16 @@ const U1B_RECIPES := {
 @export var enable_u1b := false
 var _u1b_mode := false
 
+func _expected_radius() -> float:
+	if _scope().scene_file_path == P5A1_WORLD:
+		var plans := _scope().get_node_or_null("ConstructionPlans")
+		if _live(plans) and plans.get_script() != null and plans.get_script().resource_path == "res://scripts/p5a1_plans.gd":
+			return plans.radius()
+		return 0.0
+	return 4.5
+
 func _successor_path(world: Node) -> String:
-	return world.scene_file_path if world.scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] else U1B_WORLD
+	return world.scene_file_path if world.scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] else U1B_WORLD
 
 func u1b_context() -> bool:
 	return _u1b_mode and enable_u1b and u1a_context()
@@ -136,7 +145,7 @@ func p3_fixture() -> bool:
 	return false
 
 func p4_machine(definition: BuildingDefinition) -> bool:
-	return definition in [P3.EXTRACTOR, P3.SMELTER] and u1b_context() and _scope().scene_file_path in [P4_WORLD, P5A_WORLD]
+	return definition in [P3.EXTRACTOR, P3.SMELTER] and u1b_context() and _scope().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD]
 
 func mission_spec(definition: BuildingDefinition) -> Dictionary:
 	if p4_machine(definition):
@@ -334,7 +343,9 @@ func _i2c_b_authored(startup: bool = false) -> bool:
 		return false
 	if (enable_u1a and not production) or (enable_u1b and not enable_u1a):
 		return false
-	if world.scene_file_path == P5A_WORLD:
+	if world.scene_file_path == P5A1_WORLD and _expected_radius() == 0.0:
+		return false
+	if world.scene_file_path in [P5A_WORLD, P5A1_WORLD]:
 		var industry := world.get_node_or_null("Industry")
 		var craft := world.get_node_or_null("HubCraft")
 		var clock := world.get_node_or_null("InteractiveConstructionDriver")
@@ -663,7 +674,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var collision := hub.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
 	if not _live(node) or not _live(health) or not _live(stock) or not _live(body) or not _live(collision):
 		return &"missing_hub_component"
-	if node.get_parent() != hub or health.get_parent() != hub or stock.get_parent() != hub or body.get_parent() != hub or collision.get_parent() != body or not health.is_intact() or node.link_range != 8.0 or node.coverage_radius != 4.5:
+	if node.get_parent() != hub or health.get_parent() != hub or stock.get_parent() != hub or body.get_parent() != hub or collision.get_parent() != body or not health.is_intact() or node.link_range != 8.0 or node.coverage_radius != _expected_radius():
 		return &"invalid_hub_component"
 	if collision.disabled or not collision.shape is BoxShape3D or not (collision.shape as BoxShape3D).size.is_equal_approx(Vector3(2, 1, 2)) or body.collision_layer != 6 or not body.transform.is_equal_approx(Transform3D.IDENTITY) or not collision.transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))):
 		return &"invalid_hub_footprint"
@@ -872,7 +883,7 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, def
 			return false
 		footprint = FactoryGrid.rotated_footprint(spec.footprint, turns)
 		definition = spec.definition
-	if _scope().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] and not _scope().get_node("Commander").route_clear(placement.origin, footprint):
+	if _scope().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] and not _scope().get_node("Commander").route_clear(placement.origin, footprint):
 		return false
 	var migrated := u1b_context() and (U1B_RECIPES.has(definition) or p4_machine(definition))
 	if (not migrated or definition != BELT) and not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
@@ -971,6 +982,8 @@ func preview_planned_admission(definition: BuildingDefinition, placement: Transf
 		return false
 	if not _caller_valid(caller) or not preflight_snapshot().can_plan or (mission_spec(definition).is_empty() if u1a_context() else definition != PRESS):
 		return false
+	if _scope().scene_file_path == P5A1_WORLD and caller.promoting_plan(definition, placement):
+		return not _b_helper().read_bill(definition).is_empty() and _plan_geometry(placement, null, definition)
 	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and (U1B_RECIPES.has(definition) or p4_machine(definition)))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
 		return false
 	if (not u1b_context() or not (U1B_RECIPES.has(definition) or p4_machine(definition))) and is_instance_valid(caller.get("building_placement_snap_belt")):
@@ -1935,7 +1948,7 @@ func _u1a_guarded_count() -> int:
 	if u1b_context():
 		var interaction := _scope().get_node("WorldInteraction")
 		for node: Node in _scope().get_children():
-			if _live(node) and (migrated_path(node.scene_file_path) or (_scope().scene_file_path in [P4_WORLD, P5A_WORLD] and P3.machine_path(node.scene_file_path)) or (node.scene_file_path == P3.MARKER.resource_path and p3_fixture())):
+			if _live(node) and (migrated_path(node.scene_file_path) or (_scope().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD] and P3.machine_path(node.scene_file_path)) or (node.scene_file_path == P3.MARKER.resource_path and p3_fixture())):
 				if node == interaction.get("placement_ghost") and node.is_in_group("construction_preview") and node.process_mode == Node.PROCESS_MODE_DISABLED and not node.can_process():
 					continue
 				count += 1
@@ -1987,7 +2000,7 @@ func _c2_services_live() -> bool:
 		return false
 	if not _live(network) or not _live(allocator) or network.is_processing() or network.is_physics_processing() or allocator.is_processing() or allocator.is_physics_processing() or allocator._network != network or network._nodes.size() != 1 or network._nodes[0].get_ref() != power_node or not network._edges.is_empty() or not network.is_energized(power_node):
 		return false
-	if not _scope().global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)) or power_node.link_range != 8.0 or power_node.coverage_radius != 4.5:
+	if not _scope().global_transform.is_equal_approx(Transform3D.IDENTITY) or not hub.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION)) or power_node.link_range != 8.0 or power_node.coverage_radius != _expected_radius():
 		return false
 	var controller := _i2b2_b_controller()
 	if not _live(controller) or controller != _scope().get_node_or_null("BuilderExecutionVerification") or not controller.i2b2_c_context() or not _live(_a_escrow()) or _a_escrow() != _scope().get_node_or_null("EscrowVerification") or not _live(_c_controller()) or _c_controller() != _scope().get_node_or_null("PhysicalLogisticsVerification") or not _live(_c_stage()) or _c_stage() != _scope().get_node_or_null("PhysicalStagingVerification") or not _live(_b_helper()) or _b_helper() != _scope().get_node_or_null("ReservationVerification"):
@@ -2963,7 +2976,7 @@ func _i2c_history_valid() -> bool:
 	var seen_generations: Array[RefCounted] = []
 	var seen_buildings: Array[int] = []
 	for entry: Dictionary in _i2c_retired_history:
-		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ((([0, 1, 2, 3, 4, 5, 6, 8] if p3_fixture() else ([0, 1, 2, 3, 4, 5, 8] if _scope().scene_file_path in [P4_WORLD, P5A_WORLD] else [0, 1, 2, 3, 5, 8])) if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
+		if not entry.is_read_only() or entry.site_id in seen or entry.job == null or entry.generation == null or entry.committed not in ((([0, 1, 2, 3, 4, 5, 6, 8] if p3_fixture() else ([0, 1, 2, 3, 4, 5, 8] if _scope().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD] else [0, 1, 2, 3, 5, 8])) if u1b_context() else [0, 3, 5]) if u1a_context() else [0, 5]):
 			return false
 		seen.append(entry.site_id)
 		var spec: Dictionary = entry.get("definition_spec", {}) if u1a_context() else u1a_definition_contract(PRESS)
@@ -2982,11 +2995,11 @@ func _i2c_history_valid() -> bool:
 				seen_buildings.append(entry.building_id)
 		committed += int(entry.committed)
 		external += int(entry.external)
-		if _scope().scene_file_path in [P2B_WORLD, P4_WORLD, P5A_WORLD]:
+		if _scope().scene_file_path in [P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD]:
 			if not entry.has("crafted") or entry.crafted < crafted_at_retirement or entry.crafted > _b_helper().crafted:
 				return false
 			crafted_at_retirement = entry.crafted
-		if _scope().scene_file_path in [P4_WORLD, P5A_WORLD]:
+		if _scope().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD]:
 			if not entry.has("received_ingots") or entry.received_ingots < returned_ingots or entry.received_ingots > _b_helper().received_ingots:
 				return false
 			returned_ingots = entry.received_ingots
@@ -3087,9 +3100,9 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var evidence := {"job": old_job, "generation": generation, "site_id": id, "flight": _c_controller()._flight_token, "stock": helper.construction_stock(), "revision": helper.stock().get_mutation_revision(), "committed": committed, "external": helper._d_aux_balance, "building": completed_ref if _i2c_c_mode else (weakref(building) if success else null), "building_id": completed_id if _i2c_c_mode else (building.get_instance_id() if success else 0), "transform": completed_transform if _i2c_c_mode else (building.global_transform if success else _plan_transform), "retirement": _c2_retirement if success else _i2c_cancel_receipt, "pickup": helper._picked_receipt, "return": helper._d_return_receipt, "escrow": _a_escrow().snapshot().sealed, "settlement": _a_escrow().snapshot().settlement, "outages": _i2c_power_history.duplicate()}
 	if u1a_context():
 		evidence["definition_spec"] = u1a_active_spec()
-	if _scope().scene_file_path in [P2B_WORLD, P4_WORLD, P5A_WORLD]:
+	if _scope().scene_file_path in [P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD]:
 		evidence["crafted"] = helper.crafted
-		if _scope().scene_file_path in [P4_WORLD, P5A_WORLD]:
+		if _scope().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD]:
 			evidence["received_ingots"] = helper.received_ingots
 	evidence.outages.make_read_only()
 	evidence.make_read_only()

@@ -1,0 +1,186 @@
+extends Node3D
+
+# Plans are spatial intentions only. Only the live authority owns a job,
+# a reservation, a drone assignment or a power request.
+@export var expanded_testing := false
+@onready var authority := $"../OrdinaryConstructionAuthority"
+@onready var adapter := $"../WorldInteraction"
+@onready var driver := $"../InteractiveConstructionDriver"
+@onready var ledger := $"../ReservationVerification"
+@onready var hub := $"../MainHub"
+@onready var status := $"../Commander/Display/QueueStatus" as Label
+
+var pending: Array[Dictionary] = []
+var dispatch: Dictionary = {}
+var submitting: Dictionary = {}
+var serial := 0
+var preview_hint := ""
+
+func radius() -> float:
+	if expanded_testing:
+		for path in ["../PrototypeZombieTarget", "../PrototypeMovingZombie"]:
+			var target := get_node_or_null(path)
+			if target == null or target.get_script() != null or target.get_child_count() != 0 or target.process_mode != Node.PROCESS_MODE_DISABLED:
+				return 4.5
+		return 12.0
+	return 4.5
+
+func _enter_tree() -> void:
+	if radius() == 12.0:
+		$"../MainHub".get_power_node().coverage_radius = 12.0
+
+func _bounds(definition: BuildingDefinition, pose: Transform3D) -> Rect2:
+	var turns := 1 if absf(pose.basis.x.z) > 0.5 else 0
+	var size := Vector2(FactoryGrid.rotated_footprint(definition.footprint_tiles, turns))
+	if definition == authority.LARGE:
+		size = Vector2(1.8, 1.8)
+	return Rect2(Vector2(pose.origin.x, pose.origin.z) - size * 0.5, size)
+
+func _covered(rect: Rect2) -> bool:
+	var source: Vector3 = hub.get_power_node().global_position
+	var center := Vector2(source.x, source.z)
+	return ((rect.get_center() - center).abs() + rect.size * 0.5).length() <= radius()
+
+func preview(definition: BuildingDefinition, pose: Transform3D) -> bool:
+	preview_hint = "Blocked"
+	if not is_node_ready() or authority._quarantined or authority.mission_spec(definition).is_empty() or not authority._plan_geometry(pose, null, definition):
+		return false
+	var rect := _bounds(definition, pose)
+	for plan in pending:
+		if rect.grow(-0.001).intersects(plan.rect):
+			preview_hint = "Plan #%d occupies this space" % plan.id
+			return false
+	var active: ConstructionSite = authority._original_site()
+	if is_instance_valid(active) and rect.grow(-0.001).intersects(_bounds(active.target_definition, active.global_transform)):
+		return false
+	if not _covered(rect):
+		preview_hint = "Outside power coverage"
+		return false
+	preview_hint = "Covered  (%.1f, %.1f)" % [pose.origin.x, pose.origin.z]
+	return true
+
+func place(definition: BuildingDefinition, pose: Transform3D, route: Dictionary, direct: bool) -> StringName:
+	if not preview(definition, pose) or ledger.read_bill(definition).is_empty():
+		return &"blocked"
+	serial += 1
+	var rect := _bounds(definition, pose)
+	var marker := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(rect.size.x - 0.06, 0.09, rect.size.y - 0.06)
+	var tint := StandardMaterial3D.new()
+	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tint.albedo_color = Color(0.08, 0.68, 1, 0.58)
+	box.material = tint
+	marker.mesh = box
+	add_child(marker)
+	marker.global_position = pose.origin + Vector3.UP * 0.08
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 28
+	label.pixel_size = 0.004
+	label.no_depth_test = true
+	label.position.y = 0.25
+	marker.add_child(label)
+	# Adjacent straight pieces discover open neighbors only at paid insertion.
+	if route.get("kind") in ["port", "snap", "bridge"]:
+		route = {"kind": "auto"}
+	route.make_read_only()
+	pending.append({"id": serial, "definition": definition, "pose": pose, "route": route,
+		"rect": rect, "marker": marker, "label": label, "authorized": direct})
+	return &"queued" if direct else &"planned"
+
+func point_action(cancel: bool) -> bool:
+	var camera := adapter.camera as Camera3D
+	if not is_instance_valid(camera):
+		return false
+	var cursor := get_viewport().get_mouse_position()
+	var hit = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(cursor), camera.project_ray_normal(cursor))
+	if hit == null:
+		return false
+	for plan in pending:
+		if plan.rect.has_point(Vector2(hit.x, hit.z)):
+			if cancel:
+				plan.marker.queue_free()
+				pending.erase(plan)
+			else:
+				plan.authorized = true
+			return true
+	return false
+
+func authorize_all() -> int:
+	var count := 0
+	for plan in pending:
+		if not plan.authorized:
+			plan.authorized = true
+			count += 1
+	return count
+
+func promoting(definition: BuildingDefinition, pose: Transform3D) -> bool:
+	return not dispatch.is_empty() and dispatch.authorized and dispatch.definition == definition and dispatch.pose == pose and pending.has(dispatch)
+
+func _submit(plan: Dictionary) -> void:
+	dispatch = plan
+	var site: ConstructionSite = adapter._create_blueprint_site(plan.definition, plan.pose)
+	dispatch = {}
+	if not is_instance_valid(site):
+		plan.label.text = "#%d  Site blocked" % plan.id
+		return
+	pending.erase(plan)
+	plan.marker.visible = false
+	submitting = plan
+	submitting.site = weakref(site)
+	adapter._authorize_blueprint_site(site)
+
+func _settle_request() -> void:
+	# Stock can change between promotion and the driver's physics tick.
+	# Retire a rejected pristine site through ordinary cancellation and
+	# keep its original priority. Never resubmit after player cancellation.
+	var site: ConstructionSite = submitting.site.get_ref()
+	if not is_instance_valid(site) or driver._intent.get("action") == &"cancel" or authority._authorized_unclaimed or site.job.state != ConstructionJob.State.PLANNED:
+		submitting.marker.queue_free()
+		submitting = {}
+	elif driver._intent.is_empty() and adapter._cancel_blueprint_site(site):
+		submitting.marker.visible = true
+		var index := 0
+		while index < pending.size() and pending[index].id < submitting.id:
+			index += 1
+		pending.insert(index, submitting)
+		submitting = {}
+
+func _physics_process(_delta: float) -> void:
+	if not submitting.is_empty():
+		_settle_request()
+	var next := {}
+	var busy: bool = not submitting.is_empty() or is_instance_valid(authority._original_site()) or authority._i2c_rearm_busy or Engine.get_physics_frames() == authority._i2c_rearm_frame
+	var powered: bool = hub.available_nameplate_generation() and $"../PowerAllocator".spare_generation_for(hub.get_power_node()) >= 7
+	for plan in pending:
+		var reason := "E to start"
+		if plan.authorized:
+			if authority._quarantined:
+				reason = "Authority stopped"
+			elif not ledger.can_fund(ledger.read_bill(plan.definition)):
+				reason = "Materials"
+			elif not hub.available_nameplate_generation():
+				reason = "Power off"
+			elif busy or not next.is_empty():
+				reason = "Drone busy"
+			elif not powered or not _covered(plan.rect):
+				reason = "Power"
+			elif not authority.preflight_snapshot().can_plan:
+				reason = "Hub busy"
+			else:
+				dispatch = plan
+				var clear: bool = authority._plan_geometry(plan.pose, null, plan.definition)
+				dispatch = {}
+				if clear:
+					next = plan
+					reason = "Starting"
+				else:
+					reason = "Blocked"
+		plan.label.text = "#%d  %s" % [plan.id, reason]
+		plan.label.modulate = Color("#ffdb88") if plan.authorized else Color("#bcefff")
+	if not next.is_empty():
+		_submit(next)
+	status.text = "Power radius %.1f   •   %d plans   •   E authorize   Ctrl+E all   X cancel" % [radius(), pending.size()]
+	if adapter.placement_mode_active:
+		status.text += "   •   " + (preview_hint if adapter.placement_is_valid or preview_hint.begins_with("Outside") else "Blocked")

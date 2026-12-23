@@ -97,7 +97,7 @@ var _grid: Node
 
 func _enter_tree() -> void:
 	var world := get_parent()
-	while world != null and world.scene_file_path != "res://scenes/core/main_gameplay_p5a.tscn":
+	while world != null and world.scene_file_path not in ["res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn"]:
 		world = world.get_parent()
 	if world != null:
 		_requires_grid = true

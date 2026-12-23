@@ -69,7 +69,7 @@ func _power() -> int:
 func ready_to_commit(token: RefCounted) -> bool:
 	return batch == token and token != null and elapsed >= DURATION and grant == DEMAND \
 		and _attended() and _valid() and _power() == DEMAND \
-		and (get_parent().scene_file_path != "res://scenes/core/main_gameplay_p5a.tscn" or (_last_frame == Engine.get_physics_frames() and tick_grant == DEMAND))
+		and (get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn"] or (_last_frame == Engine.get_physics_frames() and tick_grant == DEMAND))
 
 func _cancel(reason: String) -> void:
 	if batch != null and is_instance_valid(stock):

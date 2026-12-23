@@ -18,7 +18,7 @@ func _valid(node: Node) -> bool:
 	return is_instance_valid(node) and node.is_inside_tree() and not node.is_queued_for_deletion()
 
 func _bound() -> bool:
-	return get_parent().scene_file_path == WORLD and get_parent().get_node_or_null("Industry") == self \
+	return get_parent().scene_file_path in [WORLD, "res://scenes/core/main_gameplay_p5a1.tscn"] and get_parent().get_node_or_null("Industry") == self \
 		and _valid(authority) and authority.u1b_context() and not authority._quarantined \
 		and _valid(hub) and hub == authority._c2_hub() and _valid(allocator) and allocator == authority._a_allocator() \
 		and _valid(craft) and craft == get_parent().get_node_or_null("HubCraft") and craft.allocator == allocator

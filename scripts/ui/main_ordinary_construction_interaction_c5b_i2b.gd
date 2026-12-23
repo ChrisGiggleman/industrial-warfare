@@ -8,9 +8,17 @@ const U1A_WORLD := "res://scenes/core/main_gameplay_u1a.tscn"
 const P2B_WORLD := "res://scenes/core/main_gameplay_p2b.tscn"
 const P4_WORLD := "res://scenes/core/main_gameplay_p4.tscn"
 const P5A_WORLD := "res://scenes/core/main_gameplay_p5a.tscn"
+const P5A1_WORLD := "res://scenes/core/main_gameplay_p5a1.tscn"
 const P2A_WORLD := "res://scenes/core/main_gameplay_p2a.tscn"
 const U1B_WORLD := "res://scenes/core/main_gameplay_u1b.tscn"
 const U1B_BELT := preload("res://data/buildings/conveyor_belt.tres")
+
+func _plans() -> Node:
+	return get_parent().get_node_or_null("ConstructionPlans") if get_parent().scene_file_path == P5A1_WORLD else null
+
+func promoting_plan(definition: BuildingDefinition, pose: Transform3D) -> bool:
+	var plans := _plans()
+	return plans != null and plans.promoting(definition, pose)
 
 func _migrated(definition: BuildingDefinition) -> bool:
 	var authority := _i2_owner()
@@ -40,6 +48,8 @@ func _connect_existing() -> void:
 	_i2_result(&"reconnected" if ok else &"connection_denied")
 
 func _blueprint_placement_clear(definition: BuildingDefinition, placement: Transform3D) -> bool:
+	if promoting_plan(definition, placement):
+		return _i2_owner()._plan_geometry(placement, null, definition)
 	if not _migrated(definition) or _i2_owner().p4_machine(definition):
 		return super._blueprint_placement_clear(definition, placement)
 	if not is_instance_valid(placement_ghost) or not _preview_matches(definition) or not placement.is_equal_approx(placement_ghost.global_transform):
@@ -54,6 +64,9 @@ func _blueprint_placement_clear(definition: BuildingDefinition, placement: Trans
 # Snapshot the chosen physical endpoints once. Mouse motion and later
 # hotbar changes must never redirect a paid construction job.
 func u1b_route() -> Dictionary:
+	var plans := _plans()
+	if plans != null and not plans.dispatch.is_empty():
+		return plans.dispatch.route
 	var route := {}
 	if Input.is_physical_key_pressed(KEY_SHIFT):
 		route = {"kind": "manual"}
@@ -105,9 +118,9 @@ func _u1a_storage_alias(definition: BuildingDefinition) -> bool:
 	return is_instance_valid(definition) and (definition == U1A_STORAGE or definition.building_id == U1A_STORAGE.building_id or definition.building_scene == U1A_STORAGE.building_scene)
 
 func _u1a_legacy_instant_definition(definition: BuildingDefinition) -> bool:
-	if get_parent().scene_file_path in [P4_WORLD, P5A_WORLD] and definition in [MainOrdinaryConstructionAuthorityC5BI2B.P3.EXTRACTOR, MainOrdinaryConstructionAuthorityC5BI2B.P3.SMELTER]:
+	if get_parent().scene_file_path in [P4_WORLD, P5A_WORLD, P5A1_WORLD] and definition in [MainOrdinaryConstructionAuthorityC5BI2B.P3.EXTRACTOR, MainOrdinaryConstructionAuthorityC5BI2B.P3.SMELTER]:
 		return false
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] and MainOrdinaryConstructionAuthorityC5BI2B.U1B_RECIPES.has(definition):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] and MainOrdinaryConstructionAuthorityC5BI2B.U1B_RECIPES.has(definition):
 		return false
 	return definition in [
 		preload("res://data/buildings/test_extractor.tres"),
@@ -143,7 +156,7 @@ func _toggle_blueprint_mode() -> bool:
 	return super._toggle_blueprint_mode()
 
 func _connect_existing_conveyor_junction() -> void:
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().preflight_snapshot().can_plan):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().preflight_snapshot().can_plan):
 		_i2_result(&"connection_denied")
 		return
 	super._connect_existing_conveyor_junction()
@@ -156,13 +169,29 @@ func _try_place_object() -> void:
 	if not placement_mode_active or demolition_mode_active:
 		return
 	var definition := _get_selected_building_definition()
-	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().u1b_context()):
+	if get_parent().scene_file_path in [U1B_WORLD, P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] and (not is_instance_valid(_i2_owner()) or not _i2_owner().u1b_context()):
 		_i2_result(&"authority_unavailable")
 		return
 	if definition == U1B_BELT and _migrated(definition):
 		_update_placement_preview()
 		if _conversion_only():
 			_connect_existing()
+			return
+	var plans := _plans()
+	if plans != null and (blueprint_mode_active or _direct_allowed(definition)):
+		_update_placement_preview()
+		if not placement_is_valid or not is_instance_valid(placement_ghost) or not _preview_matches(definition) or not _blueprint_placement_clear(definition, placement_ghost.global_transform):
+			_i2_result(&"invalid_or_blocked_preview")
+			return
+		var route := u1b_route() if definition == U1B_BELT else {}
+		if definition == U1B_BELT and route.kind not in ["auto", "manual", "port", "snap", "bridge"]:
+			# Conversions depend on mutable live neighbors. Use the original
+			# immediate path only while the physical authority is idle.
+			if not _i2_owner().preflight_snapshot().can_plan:
+				_i2_result(&"conversion_requires_idle")
+				return
+		else:
+			_i2_result(plans.place(definition, placement_ghost.global_transform, route, not blueprint_mode_active))
 			return
 	if blueprint_mode_active:
 		_commit_blueprint_from_preview()
@@ -196,10 +225,14 @@ func _update_placement_preview() -> void:
 		var authority := _i2_owner()
 		deny = (definition != I2_PRESS and not _direct_allowed(definition)) or authority == null or not is_instance_valid(placement_ghost) or _snap_denied(definition)
 		if not deny and placement_is_valid:
-			deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
+			var plans := _plans()
+			if plans == null:
+				deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
+			else:
+				deny = not plans.preview(definition, placement_ghost.global_transform)
 	elif _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):
 		deny = true
-	if get_parent().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD] and is_instance_valid(placement_ghost) and definition != null:
+	if get_parent().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD] and is_instance_valid(placement_ghost) and definition != null:
 		var turns := roundi(placement_ghost.rotation.y / (PI / 2))
 		var tiles := FactoryGrid.rotated_footprint(definition.footprint_tiles, turns)
 		if not get_parent().get_node("Commander").route_clear(placement_ghost.global_position, tiles):
@@ -238,7 +271,7 @@ func _commit_blueprint_from_preview() -> void:
 
 func _create_blueprint_site(definition: BuildingDefinition, placement: Transform3D) -> ConstructionSite:
 	var authority := _i2_owner()
-	if authority == null or not enable_blueprint_planning or not placement_mode_active or not _u1a_plan_mode(definition) or demolition_mode_active:
+	if authority == null or not enable_blueprint_planning or (not promoting_plan(definition, placement) and (not placement_mode_active or not _u1a_plan_mode(definition) or demolition_mode_active)):
 		_i2_result(&"authority_or_planning_unavailable")
 		return null
 	var ticket := authority.begin_plan(definition, placement, self)

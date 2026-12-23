@@ -192,8 +192,8 @@ var _c_route_cause: StringName = &""
 
 func _i2c_c_press(source: Node3D) -> bool:
 	var world := get_parent()
-	if is_instance_valid(world) and world.scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn"] and is_instance_valid(source):
-		if world.scene_file_path in ["res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn"] and source.scene_file_path in ["res://scenes/buildings/test_extractor.tscn", "res://scenes/buildings/test_smelter.tscn"]:
+	if is_instance_valid(world) and world.scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn"] and is_instance_valid(source):
+		if world.scene_file_path in ["res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn"] and source.scene_file_path in ["res://scenes/buildings/test_extractor.tscn", "res://scenes/buildings/test_smelter.tscn"]:
 			return true
 		if source.scene_file_path == "res://tests/p3_receipt.tscn":
 			var authority := _i2c_c_owner()
@@ -203,7 +203,7 @@ func _i2c_c_press(source: Node3D) -> bool:
 
 func _i2c_c_owner() -> Node:
 	var world := get_parent()
-	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
+	if not is_instance_valid(world) or world.scene_file_path not in [C_WORLD, "res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn"] or world.get_node_or_null("WorldDestructionService") != self:
 		return null
 	var authority := world.get_node_or_null("OrdinaryConstructionAuthority")
 	if not is_instance_valid(authority) or authority.get_script() == null or authority.get_script().resource_path != C_OWNER or not bool(authority.call("_i2c_c_service_valid", self)):

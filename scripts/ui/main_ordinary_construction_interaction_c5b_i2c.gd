@@ -85,6 +85,8 @@ func _interactive_driver() -> Node:
 	return get_parent().get_node_or_null("InteractiveConstructionDriver") if _i2_scope() else null
 
 func _authorize_blueprint_site(site: ConstructionSite) -> bool:
+	if site == null and _plans() != null:
+		return _plans().point_action(false)
 	var driver := _interactive_driver()
 	var ok := is_instance_valid(driver) and bool(driver.call("request_intent", self, site, &"authorize"))
 	_i2_result(&"authorization_requested" if ok else &"authorization_denied")
@@ -92,12 +94,19 @@ func _authorize_blueprint_site(site: ConstructionSite) -> bool:
 
 func _authorize_all_blueprint_sites() -> int:
 	var owner := _i2_owner()
-	return 1 if is_instance_valid(owner) and _authorize_blueprint_site(owner._original_site()) else 0
+	var count := 0
+	if is_instance_valid(owner) and is_instance_valid(owner._original_site()) and (_plans() == null or (owner._job.state == ConstructionJob.State.PLANNED and not owner._authorized_unclaimed and _interactive_driver()._intent.is_empty())) and _authorize_blueprint_site(owner._original_site()):
+		count += 1
+	if _plans() != null:
+		count += _plans().authorize_all()
+	return count
 
 func _authorize_selected_blueprint_sites() -> int:
 	return 0
 
 func _cancel_blueprint_site(site: ConstructionSite) -> bool:
+	if site == null and _plans() != null:
+		return _plans().point_action(true)
 	var driver := _interactive_driver()
 	var ok := is_instance_valid(driver) and bool(driver.call("request_intent", self, site, &"cancel"))
 	_i2_result(&"cancel_requested" if ok else &"cancel_denied")
