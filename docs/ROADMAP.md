@@ -1,6 +1,6 @@
 # Industrial Warfare — Development Roadmap
 
-## Current gate after P4 acceptance
+## Current gate after P5A acceptance
 
 [Accepted P4 evidence](P4_ACCEPTANCE.md) · [00-series reconciliation](00_SERIES_RECONCILIATION.md) · [P5A budget and decision](P5A_READINESS.md)
 
@@ -9,7 +9,7 @@
 | P0–P1 | U1B and authored physical opening accepted | Retain the working layout and original entry profiles |
 | P2A–P2B | Accepted manual supply and attended recovery. P2C unnecessary for this layout | Reopen reach only on a demonstrated coverage failure |
 | P3–P4 | Accepted isolated accounting, then live mixed construction, physical collection and reinvestment | Preserve 137 suites / 1,651 sections and all three F5 outcomes |
-| P5A | **Awaiting approval.** Operational industry, residual allocation, outage feedback and recovery | Prove sustained paid production, shortage fairness and zero-stock recovery with unchanged supply |
+| P5A | [Accepted operational electricity](P5A_ACCEPTANCE.md) | Preserve 146 suites / 1,691 sections. Track enemy timing and HUD under attack |
 | P5B | Physical regional ammunition supply, unpowered Silos and distribution relays | Resolve local refill, range, finite initial stock and magazines. Verify no double debit or direct turret belt |
 | P5C | Timed Turret and first defended factory including Hub defense integration | Firing-only power, outage and empty-ammo recovery, measured first-wave timing and survivable assault |
 | P6 | Commander equipment, repairs, reconstruction and recovery onboarding. Extend local drone manufacture and station roles as needed | Preserve cargo, equipment and explicit rebuild authorization. Separate station reach from electricity |
@@ -19,7 +19,7 @@
 
 [Master v0.4](Industrial_Warfare_Game_Design_Master_v0.4.md) and [Drone v0.8](Industrial_Warfare_Drone_Infrastructure_Design_v0.8.md) confirm DR01–54. Proposed sequencing places repair and safe recovery foundations in P6, warehouse policies, per-building funding, service guarantees and refits in P7, and regional custody, outages and evacuation in P8. DR53 defers combat drones. None requires a new pre-P5A milestone.
 
-P5 onward is a proposal. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. No extra prerequisite milestone is indicated.
+Subsequent milestones require their own acceptance. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. No extra prerequisite milestone is indicated.
 
 ## Historical opening plan | 18 December 2026
 

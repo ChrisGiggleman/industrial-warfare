@@ -1,0 +1,10 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,p5a_grid.tscn,2,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+2,p5a_power.tscn,4,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+3,p5a_edges.tscn,4,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+4,p5a_budget.tscn,3,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+5,p5a_alternate.tscn,2,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+6,p5a_cancel.tscn,8,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+7,p5a_pickup.tscn,4,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+8,p5a_zero.tscn,4,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
+9,p5a_factory.tscn,9,p5a,58f6e951cb6b7e6921b89c85f1ea55612f66fa22,accepted_developer_local
