@@ -396,7 +396,7 @@ func _refresh_hud() -> void:
 		_label.text = _label.text.replace("Hub: %s/40" % s.stock, "Hub ingots: %s" % s.stock)
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn"]:
 		var ledger := get_parent().get_node("ReservationVerification") as MainConstructionReservationsC5BI2B
-		_label.text = _label.text.replace("/15\n", "/%d\n" % (15 + ledger.crafted))
+		_label.text = _label.text.replace("/15\n", "/%d\n" % (15 + ledger.crafted + ledger.received_ingots))
 		if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p4.tscn" and _owner.u1a_active_spec().has("materials"):
 			var status := str(ledger.mixed.phase) if ledger.mixed != null else "waiting"
 			_label.text += "\nBill 2 ore + %d ingots • Ore %s" % [s.bill, status]

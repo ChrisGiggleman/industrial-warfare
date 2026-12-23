@@ -11,6 +11,8 @@ var _batch: RefCounted
 func add_item(item: ItemDefinition, amount: int) -> int:
 	if item == INGOT and amount == 15 and _mutation_revision == 0 and ledger._attempted and not ledger._seeded:
 		return super.add_item(item, amount)
+	if item == INGOT and ledger._writing_ingots:
+		return super.add_item(item, amount)
 	if item == ORE and ledger._writing_ore:
 		return super.add_item(item, amount)
 	return 0

@@ -113,6 +113,9 @@ func _close_mixed() -> bool:
 	mixed = null
 	return true
 var _writing_ore := false
+var _writing_ingots := false
+var received_ingots := 0
+var _ingot_transactions := 0
 var _issuing_claim: RefCounted
 var _finishing: RefCounted
 
@@ -136,7 +139,7 @@ func finish_batch(service: Node, token: RefCounted, revision: int) -> bool:
 	return ok
 
 func construction_revision() -> int:
-	return stock().get_mutation_revision() - _ore_transactions - crafted
+	return stock().get_mutation_revision() - _ore_transactions - _ingot_transactions - crafted
 
 func construction_stock() -> int:
 	return stock().get_total_amount() - hub_ore()
@@ -147,8 +150,32 @@ func ore_space() -> int:
 	var liability := maxi(0, _picked_amount - _d_returned - stock().get_reserved_return_space())
 	return maxi(0, stock().get_available_space() - liability - (mixed.away() if mixed != null else 0))
 
+func receive_ingots(actor: Node, revision: int) -> int:
+	if get_parent().scene_file_path != "res://scenes/core/main_gameplay_p4.tscn" or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
+		return 0
+	if revision != _expected_revision or not valid_ledger() or not actor.ingot_cargo or not actor.can_unload():
+		return 0
+	# Both items use the same free capacity after return liabilities.
+	var amount := mini(actor.carried, ore_space())
+	if amount <= 0:
+		return 0
+	_writing_ingots = true
+	var accepted := stock().add_item(INGOT, amount)
+	_writing_ingots = false
+	if accepted > 0:
+		actor.carried -= accepted
+		actor.ingot_cargo = actor.carried > 0
+		received_ingots += accepted
+		_ingot_transactions += 1
+		_expected_stock += accepted
+		_i2c_base_stock += accepted
+		_expected_revision += 1
+	return accepted
+
 func receive_ore(actor: Node, revision: int) -> int:
 	if get_parent().scene_file_path not in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn"] or not _live(actor) or actor != get_parent().get_node_or_null("Commander"):
+		return 0
+	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p4.tscn" and actor.ingot_cargo:
 		return 0
 	if revision != _expected_revision or not valid_ledger() or not actor.can_unload():
 		return 0

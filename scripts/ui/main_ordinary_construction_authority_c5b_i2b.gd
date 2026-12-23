@@ -2948,6 +2948,7 @@ func _i2c_history_valid() -> bool:
 	var committed := 0
 	var external := 0
 	var crafted_at_retirement := 0
+	var returned_ingots := 0
 	var seen: Array[int] = []
 	var seen_jobs: Array[ConstructionJob] = []
 	var seen_generations: Array[RefCounted] = []
@@ -2976,7 +2977,11 @@ func _i2c_history_valid() -> bool:
 			if not entry.has("crafted") or entry.crafted < crafted_at_retirement or entry.crafted > _b_helper().crafted:
 				return false
 			crafted_at_retirement = entry.crafted
-		if entry.stock + committed != 15 + external + crafted_at_retirement:
+		if _scope().scene_file_path == P4_WORLD:
+			if not entry.has("received_ingots") or entry.received_ingots < returned_ingots or entry.received_ingots > _b_helper().received_ingots:
+				return false
+			returned_ingots = entry.received_ingots
+		if entry.stock + committed != 15 + external + crafted_at_retirement + returned_ingots:
 			return false
 		if entry.committed > 0:
 			if _i2c_c_mode and _i2c_c_losses.has(entry.building_id):
@@ -3060,7 +3065,7 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var generation: RefCounted = _c2_receipt.generation if success else _i2c_cancel_intent.generation
 	var id: int = _c2_receipt.site_id if success else _i2c_cancel_intent.site_id
 	var committed := u1a_active_amount() if success else 0
-	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted:
+	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted + helper.received_ingots:
 		return _i2c_cancel_fault(&"rearm_integrity_lost")
 	if success and not _i2b2_c_post_terminal_valid(true):
 		return _i2c_cancel_fault(&"rearm_success_unproved")
@@ -3075,6 +3080,8 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 		evidence["definition_spec"] = u1a_active_spec()
 	if _scope().scene_file_path in [P2B_WORLD, P4_WORLD]:
 		evidence["crafted"] = helper.crafted
+		if _scope().scene_file_path == P4_WORLD:
+			evidence["received_ingots"] = helper.received_ingots
 	evidence.outages.make_read_only()
 	evidence.make_read_only()
 	_i2c_rearm_receipt = evidence

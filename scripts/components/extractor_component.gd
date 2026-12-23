@@ -1,6 +1,10 @@
 extends Node
 class_name ExtractorComponent
 
+# Count successful physical output, including on infinite deposits.
+signal output_stored
+var stored_units := 0
+
 
 # =============================================================================
 # EXTRACTION SETTINGS
@@ -253,6 +257,9 @@ func _extract_resource() -> void:
 	)
 
 	# Report unexpected storage discrepancies during development.
+	if stored_amount > 0:
+		stored_units += stored_amount
+		output_stored.emit()
 	if stored_amount != extracted_amount:
 		push_warning(
 			"Extractor inventory accepted fewer items than extracted."
