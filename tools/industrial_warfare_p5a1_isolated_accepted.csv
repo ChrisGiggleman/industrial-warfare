@@ -1,0 +1,4 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,p5a1_normal.tscn,1,p5a1,d12c05607214bc762006c48cf77a30c927b65bf5,accepted_developer_local
+2,p5a1_line.tscn,4,p5a1_controlled_12,d12c05607214bc762006c48cf77a30c927b65bf5,accepted_developer_local
+3,p5a1_returns.tscn,5,p5a1_controlled_12,d12c05607214bc762006c48cf77a30c927b65bf5,accepted_developer_local
