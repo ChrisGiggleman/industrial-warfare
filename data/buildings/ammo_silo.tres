@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BuildingDefinition" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/buildings/ammo_silo.tscn" id="1_8dtnx"]
+[ext_resource type="Script" path="res://scripts/data/building_definition.gd" id="2_yxl25"]
+
+[ext_resource type="Script" path="res://scripts/data/item_amount.gd" id="iw_cost"]
+[ext_resource type="Resource" path="res://data/items/test_ingot.tres" id="iw_ingot"]
+
+[sub_resource type="Resource" id="iw_ingot_cost"]
+script = ExtResource("iw_cost")
+item = ExtResource("iw_ingot")
+amount = 3
+
+[resource]
+script = ExtResource("2_yxl25")
+building_id = &"ammo_silo"
+display_name = "Ammo Silo"
+description = "Passive regional supply • 16 rounds • radius 6 • Blueprint only"
+category = &"Storage"
+building_scene = ExtResource("1_8dtnx")
+footprint_tiles = Vector2i(1, 1)
+construction_seconds = 10.0
+construction_materials = Array[ExtResource("iw_cost")]([SubResource("iw_ingot_cost")])
+metadata/_custom_type_script = "uid://bbu8q0w5b6dmv"

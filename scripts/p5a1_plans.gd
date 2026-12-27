@@ -125,6 +125,8 @@ func _submit(plan: Dictionary) -> void:
 	if not is_instance_valid(site):
 		plan.label.text = "#%d  Site blocked" % plan.id
 		return
+	if plan.definition == authority.SILO:
+		site.job.set_meta(&"silo_order", plan.id)
 	pending.erase(plan)
 	plan.marker.visible = false
 	submitting = plan

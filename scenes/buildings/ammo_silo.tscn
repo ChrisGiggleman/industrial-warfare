@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/selectable_object.gd" id="1_vaqhg"]
+[ext_resource type="Script" path="res://scripts/components/building_runtime.gd" id="2_nlw34"]
+[ext_resource type="Script" path="res://scripts/components/inventory_component.gd" id="3_hbm6m"]
+[ext_resource type="Script" path="res://scripts/p5b_input.gd" id="4_nlw34"]
+
+[ext_resource type="Script" path="res://scripts/components/building_health_component.gd" id="health_component"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_01ywg"]
+size = Vector3(0.96, 1, 0.96)
+
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.13, 0.23, 0.26, 1)
+metallic = 0.55
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.97, 0.57, 0.1, 1)
+metallic = 0.3
+
+[sub_resource type="CylinderMesh" id="cap"]
+material = SubResource("brass")
+top_radius = 0.33
+bottom_radius = 0.44
+height = 0.16
+
+[sub_resource type="BoxMesh" id="BoxMesh_xycqu"]
+material = SubResource("steel")
+size = Vector3(0.96, 1, 0.96)
+
+[node name="AmmoSilo" type="Node3D" node_paths=PackedStringArray("selection_mesh") groups=["player_built", "selectable"]]
+script = ExtResource("1_vaqhg")
+selection_mesh = NodePath("BuildingMesh")
+
+[node name="BuildingBody" type="StaticBody3D" parent="."]
+collision_layer = 6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BuildingBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("BoxShape3D_01ywg")
+
+[node name="BuildingMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_xycqu")
+
+[node name="BuildingRuntime" type="Node" parent="."]
+script = ExtResource("2_nlw34")
+
+[node name="BuildingHealthComponent" type="Node" parent="."]
+script = ExtResource("health_component")
+
+[node name="InventoryComponent" type="Node" parent="."]
+script = ExtResource("3_hbm6m")
+max_capacity = 16
+
+[node name="InputPort" type="Marker3D" parent="." node_paths=PackedStringArray("inventory")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.5, 0.5, 0)
+script = ExtResource("4_nlw34")
+input_policy = 1
+inventory = NodePath("../InventoryComponent")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.08, 0)
+mesh = SubResource("cap")
+
+[node name="Stock" type="Label3D" parent="."]
+position = Vector3(0, 1.45, 0)
+billboard = 1
+font_size = 28
+pixel_size = 0.006
+modulate = Color(1, 0.83, 0.38, 1)
