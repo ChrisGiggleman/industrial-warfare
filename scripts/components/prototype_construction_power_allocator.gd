@@ -301,6 +301,15 @@ func industrial_coverage(node: ConstructionPowerNetworkNode, building: Node3D, s
 	return _covering_footprint(building, size, _network.get_operational_component(node)) != null
 
 var _settled_frame := -1
+var _shots_open := false
+var _shot_pool := 0
+
+# The only grant window is inside this world's once-per-frame settlement.
+func grant_shot(caller: Node) -> bool:
+	if not _shots_open or _shot_pool < 2 or caller != get_parent().get_node_or_null("Defense") or not Engine.is_in_physics_frame() or Engine.get_physics_frames() != _settled_frame:
+		return false
+	_shot_pool -= 2
+	return true
 
 func industrial_budget(node: ConstructionPowerNetworkNode, craft: int, ready: Array[int], delta: float) -> Dictionary:
 	var frame := Engine.get_physics_frames()
@@ -315,10 +324,20 @@ func industrial_budget(node: ConstructionPowerNetworkNode, craft: int, ready: Ar
 	if craft > supply - build:
 		return {}
 	var residual := supply - build - craft
+	var firing := 0
+	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" and get_parent().get_node_or_null("PowerAllocator") == self:
+		_shot_pool = residual
+		_shots_open = true
+		$"../Defense".settle(self, node, delta)
+		_shots_open = false
+		firing = residual - _shot_pool
+		residual = _shot_pool
 	var grants := _rotation.allocate(ready, residual, delta)
 	grants.make_read_only()
 	var result := {"frame": frame, "world": get_parent().get_instance_id(), "source": node.get_instance_id(),
 		"supply": supply, "build": build, "craft": craft, "grants": grants,
 		"free": residual - grants.size() * 2, "waiting": (ready.size() - grants.size()) * 2}
+	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn":
+		result["firing"] = firing
 	result.make_read_only()
 	return result

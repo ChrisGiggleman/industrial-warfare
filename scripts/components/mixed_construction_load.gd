@@ -20,9 +20,10 @@ static func machine_path(path: String) -> bool:
 	return path in ["res://scenes/buildings/test_extractor.tscn", "res://scenes/buildings/test_smelter.tscn"]
 
 static func spec(definition: BuildingDefinition, live := false) -> Dictionary:
-	if not RECIPES.has(definition):
+	var turret := live and definition == preload("res://data/buildings/regional_turret.tres")
+	if not turret and not RECIPES.has(definition):
 		return {}
-	var recipe: Array = RECIPES[definition]
+	var recipe: Array = [&"regional_turret", Vector2i.ONE, 15.0, 6] if turret else RECIPES[definition]
 	if definition.building_id != recipe[0] or definition.footprint_tiles != recipe[1] or definition.construction_seconds != recipe[2]:
 		return {}
 	if definition.building_scene == null or definition.building_scene.resource_path != "res://scenes/buildings/%s.tscn" % recipe[0]:
@@ -77,7 +78,7 @@ var _frame := -1
 var _receipt := {}
 
 func reserve(helper: Node, authority: Node, site: ConstructionSite, job: ConstructionJob, generation: RefCounted, bill: Dictionary) -> bool:
-	if _owner != null or not (authority.p3_fixture() or authority.p4_machine(site.target_definition)) or authority._guard_token != generation or helper.mixed != null:
+	if _owner != null or not (authority.p3_fixture() or authority.p4_machine(site.target_definition) or authority.is_gun(site.target_definition)) or authority._guard_token != generation or helper.mixed != null:
 		return false
 	if not authority._b_busy or helper != authority._b_helper() or site != authority._original_site() or job != authority._job or bill != authority._b_bill:
 		return false

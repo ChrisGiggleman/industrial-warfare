@@ -56,13 +56,15 @@ func candidates(point: Vector3) -> Array[Dictionary]:
 	return choices
 
 func _eligible(consumer: Node3D, destination: InventoryComponent) -> bool:
+	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" and _live(consumer) and _live(destination) and consumer != probe:
+		return $"../Defense".refilling(consumer, destination)
 	return _live(consumer) and _live(destination) and consumer == probe and consumer.get_parent() == self \
 		and destination == receiver and destination.get_parent() == consumer and destination.get_script() == INVENTORY
 
 # No stock is held. Tickets expire on the next physics frame. Recheck the
 # original receiver, its position and revision, then select from live stock.
 func request(consumer: Node3D, destination: InventoryComponent, amount: int, allow_partial := true) -> RefCounted:
-	if not _eligible(consumer, destination) or amount <= 0:
+	if not _eligible(consumer, destination) or amount <= 0 or (consumer != probe and amount != 1):
 		return null
 	var ticket := RefCounted.new()
 	_requests[ticket] = {"frame": Engine.get_physics_frames(), "point": consumer.global_position,
