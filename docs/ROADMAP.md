@@ -1,6 +1,6 @@
 # Industrial Warfare — Development Roadmap
 
-## P5B developer review
+## P5C readiness after P5B acceptance
 
 [Accepted P4 evidence](P4_ACCEPTANCE.md) · [00-series reconciliation](00_SERIES_RECONCILIATION.md) · [P5A budget and decision](P5A_READINESS.md)
 
@@ -11,7 +11,7 @@
 | P3–P4 | Accepted isolated accounting, then live mixed construction, physical collection and reinvestment | Preserve 137 suites / 1,651 sections and all three F5 outcomes |
 | P5A | [Accepted operational electricity](P5A_ACCEPTANCE.md) | Preserve 146 suites / 1,691 sections. Track enemy timing and HUD under attack |
 | P5A.1 | [Accepted construction queue and controlled coverage](P5A1_ACCEPTANCE.md) | Preserve 149 suites / 1,701 sections and 18 controlled F5 passes |
-| P5B | [Provisional regional ammunition and passive Silos](P5B_VERIFICATION.md) | [Developer F5 review](P5B_F5.md) and explicit acceptance. Keep magazine and combat integration separate |
+| P5B | [Accepted regional supply and Silos](P5B_ACCEPTANCE.md) | Preserve 153 suites / 1,714 sections and 18 controlled F5 passes. Plant1 remains open. |
 | P5C | Timed Turret and first defended factory including Hub defense integration | Firing-only power, outage and empty-ammo recovery, measured first-wave timing and survivable assault |
 | P6 | Commander equipment, repairs, reconstruction and recovery onboarding. Extend local drone manufacture and station roles as needed | Preserve cargo, equipment and explicit rebuild authorization. Separate station reach from electricity |
 | P7 | Define versioned saves before persistent industry scales. Expand manufacturing, grid, warehouse roles, drone logistics, foundational Hub research and labs | Prove reload of physical ownership and progress. Apply confirmed DR15–22 and settle capacity and reserve parameters and settle packages versus RP. Add Hub framework as capabilities require |
