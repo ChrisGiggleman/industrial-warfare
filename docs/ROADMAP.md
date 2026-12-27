@@ -1,6 +1,6 @@
 # Industrial Warfare — Development Roadmap
 
-## P5C readiness after P5B acceptance
+## P5C developer review
 
 [Accepted P4 evidence](P4_ACCEPTANCE.md) · [00-series reconciliation](00_SERIES_RECONCILIATION.md) · [P5A budget and decision](P5A_READINESS.md)
 
@@ -12,7 +12,7 @@
 | P5A | [Accepted operational electricity](P5A_ACCEPTANCE.md) | Preserve 146 suites / 1,691 sections. Track enemy timing and HUD under attack |
 | P5A.1 | [Accepted construction queue and controlled coverage](P5A1_ACCEPTANCE.md) | Preserve 149 suites / 1,701 sections and 18 controlled F5 passes |
 | P5B | [Accepted regional supply and Silos](P5B_ACCEPTANCE.md) | Preserve 153 suites / 1,714 sections and 18 controlled F5 passes. Plant1 remains open. |
-| P5C | Timed Turret and first defended factory including Hub defense integration | Firing-only power, outage and empty-ammo recovery, measured first-wave timing and survivable assault |
+| P5C | [First defended factory](P5C_VERIFICATION.md) with timed regional turret | [Genuine developer F5](P5C_F5.md) and explicit acceptance. Keep Hub defense expansion and permanent assault timing separately gated. |
 | P6 | Commander equipment, repairs, reconstruction and recovery onboarding. Extend local drone manufacture and station roles as needed | Preserve cargo, equipment and explicit rebuild authorization. Separate station reach from electricity |
 | P7 | Define versioned saves before persistent industry scales. Expand manufacturing, grid, warehouse roles, drone logistics, foundational Hub research and labs | Prove reload of physical ownership and progress. Apply confirmed DR15–22 and settle capacity and reserve parameters and settle packages versus RP. Add Hub framework as capabilities require |
 | P8 | One finishable planet, terrain and mitigation, visibility, communications, autonomous regions, rail, forward supply and siege | Test disconnected local operation, reconnection and conquest |
@@ -20,7 +20,7 @@
 
 [Master v0.4](Industrial_Warfare_Game_Design_Master_v0.4.md) and [Drone v0.8](Industrial_Warfare_Drone_Infrastructure_Design_v0.8.md) confirm DR01–54. Proposed sequencing places repair and safe recovery foundations in P6, warehouse policies, per-building funding, service guarantees and refits in P7, and regional custody, outages and evacuation in P8. DR53 defers combat drones. None requires a new pre-P5A milestone.
 
-Subsequent milestones require their own acceptance. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. P5B uses developer-approved trial values. P5C remains deferred.
+Subsequent milestones require their own acceptance. Give grid growth separate scope before P5B or P5C only if a measured footprint or sustained load requires it. Poles extend reach, generators add supply. Resolve the first defense budget before committing to assault timing. Improve local feedback at each phase and defer broader interface work to the relevant player workflows. P5C uses developer-approved provisional values. P6 remains deferred.
 
 ## Historical opening plan | 18 December 2026
 
