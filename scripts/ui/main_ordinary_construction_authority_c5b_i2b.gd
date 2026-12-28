@@ -383,15 +383,43 @@ func _i2c_b_authored(startup: bool = false) -> bool:
 		return false
 	if not enable_foundation or not enable_reservation_verification or not enable_physical_logistics_verification or not enable_physical_return_verification or not enable_escrow_verification or not enable_builder_execution_verification or not enable_construction_completion_verification or not enable_recovery_verification:
 		return false
+	return _unique_construction_nodes(world, production)
+
+# Only the descendant census is shared. Never memoize the surrounding live
+# checks, mission, history or custody. A script swap need not move its node.
+var _census_tick := -1
+var _census_world := 0
+var _census_production := false
+
+func _invalidate_census() -> void:
+	_census_tick = -1
+
+func _unique_construction_nodes(world: Node3D, production: bool) -> bool:
+	var tree := get_tree()
+	var tick := Engine.get_physics_frames()
+	if _census_tick == tick and _census_world == world.get_instance_id() and _census_production == production:
+		return true
+	_invalidate_census()
+	var watch := not _exiting and is_node_ready() and Engine.is_in_physics_frame()
+	if watch and not tree.tree_changed.is_connected(_invalidate_census):
+		watch = tree.tree_changed.connect(_invalidate_census) == OK
 	var count := 0
 	var owner_count := 0
 	for node: Node in world.find_children("*", "", true, false):
+		if watch and not node.script_changed.is_connected(_invalidate_census):
+			watch = node.script_changed.connect(_invalidate_census) == OK
 		var script := node.get_script() as Script
 		if script != null and script.resource_path == I2C_B_DRIVER_SCRIPT:
 			count += 1
 		if node is MainOrdinaryConstructionAuthorityC5BI2B:
 			owner_count += 1
-	return count == 1 and (not production or owner_count == 1)
+	if count != 1 or (production and owner_count != 1):
+		return false
+	if watch:
+		_census_world = world.get_instance_id()
+		_census_production = production
+		_census_tick = tick
+	return true
 
 func _i2c_b_driver() -> Node:
 	return _i2c_b_driver_ref.get_ref() as Node if _i2c_b_driver_ref != null else null
@@ -1256,6 +1284,7 @@ func _finish_retirement(id: int) -> void:
 	print("I2B1-A: original site retired; slot available")
 
 func _exit_tree() -> void:
+	_invalidate_census()
 	_exiting = true
 	_i2c_cancel_permit = &""
 	_i2c_cancel_busy = false

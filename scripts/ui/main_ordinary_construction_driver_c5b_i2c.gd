@@ -343,16 +343,20 @@ func status_snapshot() -> Dictionary:
 	var escrow := a._a_escrow()
 	var allocator := a._a_allocator()
 	var site := a._original_site()
-	var history := a.i2c_history_snapshot()
+	# The display consumes only totals. _advance and the authority still
+	# validate the full retirement chain before acting on a mission.
+	var retired := 0
+	for entry: Dictionary in a._i2c_retired_history:
+		retired += int(entry.committed)
 	var es: Dictionary = escrow.snapshot() if _live(escrow) else {}
 	var active_committed: int = int(es.get("committed_amount", 0))
-	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_amount(preload("res://data/items/test_ingot.tres")) if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and _live(stock) else stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": int(history.committed) + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": a.u1a_active_amount() if a.u1a_context() else 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
+	result.merge({"ready": _context() and not a._quarantined, "quarantined": a._quarantined, "site_id": a._plan_id, "generation": a._guard_token, "generation_id": a._guard_token.get_instance_id() if a._guard_token != null else 0, "job_state": a._job.state if a._job != null else -1, "stock": stock.get_amount(preload("res://data/items/test_ingot.tres")) if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and _live(stock) else stock.get_total_amount() if _live(stock) else -1, "reserved": stock.get_reserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "unreserved": stock.get_unreserved_amount(preload("res://data/items/test_ingot.tres")) if _live(stock) else -1, "cargo": worker.cargo_amount() if _live(worker) else -1, "stage": stage.physical_amount() if _live(stage) else -1, "sealed": int(es.get("sealed_amount", 0)), "committed": retired + active_committed, "generator": _live(hub) and hub.generator_enabled, "grant": allocator.get_allocated_units(site) if _live(site) and _live(allocator) else 0, "demand": 7, "bill": a.u1a_active_amount() if a.u1a_context() else 5, "elapsed": a._job._lifecycle.elapsed_seconds if a._job != null else 0.0, "logistics": a._c_controller().phase if _live(a._c_controller()) else &"missing", "builder": a._i2b2_b_controller().phase if _live(a._i2b2_b_controller()) else &"missing", "worker_state": worker.get_flight_state() if _live(worker) else -1, "builder_state": builder.get_flight_state() if _live(builder) else -1, "cancel": a._i2c_cancel_phase, "completion": a._c2_phase, "paused": a._i2c_open, "presses": a._c2_press_count(), "fault": str(a._a_fault_reason) + " " + str(a._c2_fault_reason) + " " + str(a._i2c_cancel_fault_reason)}, true)
 	if a.u1a_context():
 		result["duration"] = a.u1a_active_duration()
 		result["construction_building"] = str(a.u1a_active_spec().get("building_id", &"none")) if not a._u1a_mission_contract.is_empty() else "CONSTRUCTION"
 		result["storage_count"] = a.u1a_storage_count()
 	if a._i2c_c_mode:
-		result["proved_losses"] = history.get("losses", {}).size()
+		result["proved_losses"] = a._i2c_c_losses.size()
 	result["authorization_feedback"] = _authorization_feedback if _feedback_site_id == int(result.site_id) and int(result.site_id) != 0 else &"not_attempted"
 	result["preparation_remaining"] = _preparation_movement.preparation_remaining if _live(_preparation_movement) else 0.0
 	result["covered_corners"] = -1
@@ -383,30 +387,32 @@ func _refresh_hud() -> void:
 	if not s.has("stock"):
 		_label.text = ("Interactive construction\n" if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_u1a.tscn", "res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] else "Interactive Press construction\n") + str(s.reason)
 		return
-	_label.text = "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
+	var display_text := "PRESS CONSTRUCTION | %s\nSite: %s | Mission: %s | Bill: %s ingots\nHub: %s/40 | Reserved: %s | Free: %s\nCargo: %s | Stage: %s | Sealed: %s | Committed: %s\nPower: %s/%s | Work: %.1f/18 s\nLogistics: %s | Builder: %s\nCancel: %s | Completion: %s | Paused: %s\nPresses: %s | Accounted: %s/15\n%s\nP: blueprint  E/Ctrl+E: authorize  X: cancel" % [s.reason, s.site_id, s.generation_id, s.bill, s.stock, s.reserved, s.unreserved, s.cargo, s.stage, s.sealed, s.committed, s.grant, s.demand, s.elapsed, s.logistics, s.builder, s.cancel, s.completion, s.paused, s.presses, s.accounted, s.fault]
 	if _owner.u1a_context():
-		_label.text = _label.text.replace("PRESS CONSTRUCTION", str(s.get("construction_building", "CONSTRUCTION")).to_upper()).replace("/18 s", "/%.1f s" % float(s.get("duration", 18.0)))
-		_label.text += "\nStorage: %s" % s.get("storage_count", 0)
+		display_text = display_text.replace("PRESS CONSTRUCTION", str(s.get("construction_building", "CONSTRUCTION")).to_upper()).replace("/18 s", "/%.1f s" % float(s.get("duration", 18.0)))
+		display_text += "\nStorage: %s" % s.get("storage_count", 0)
 	if _owner._i2c_c_mode:
 		if _owner.u1a_context():
-			_label.text += "\nDestroyed buildings: %s | Finite starter budget" % s.get("proved_losses", 0)
+			display_text += "\nDestroyed buildings: %s | Finite starter budget" % s.get("proved_losses", 0)
 		else:
-			_label.text += "\nDestroyed Presses: %s | Finite starter budget" % s.get("proved_losses", 0)
-		_label.text += "\nAuthorization: %s" % s.authorization_feedback
+			display_text += "\nDestroyed Presses: %s | Finite starter budget" % s.get("proved_losses", 0)
+		display_text += "\nAuthorization: %s" % s.authorization_feedback
 		if s.covered_corners >= 0:
-			_label.text += " | Footprint coverage: %s/4" % s.covered_corners
-		_label.text += ("\nEnemy preparation: %ds" % ceili(s.preparation_remaining)) if s.preparation_remaining > 0.0 else "\nEnemy phase: active"
+			display_text += " | Footprint coverage: %s/4" % s.covered_corners
+		display_text += ("\nEnemy preparation: %ds" % ceili(s.preparation_remaining)) if s.preparation_remaining > 0.0 else "\nEnemy phase: active"
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"]:
-		_label.text = _label.text.replace("Hub: %s/40" % s.stock, "Hub ingots: %s" % s.stock)
+		display_text = display_text.replace("Hub: %s/40" % s.stock, "Hub ingots: %s" % s.stock)
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"]:
 		var ledger := get_parent().get_node("ReservationVerification") as MainConstructionReservationsC5BI2B
-		_label.text = _label.text.replace("/15\n", "/%d\n" % (15 + ledger.crafted + ledger.received_ingots))
+		display_text = display_text.replace("/15\n", "/%d\n" % (15 + ledger.crafted + ledger.received_ingots))
 		if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and _owner.u1a_active_spec().has("materials"):
 			var status := str(ledger.mixed.phase) if ledger.mixed != null else "waiting"
-			_label.text += "\nBill 2 ore + %d ingots • Ore %s" % [s.bill, status]
+			display_text += "\nBill 2 ore + %d ingots • Ore %s" % [s.bill, status]
 			if ledger.mixed == null and s.authorization_feedback == &"insufficient_stock":
 				var inventory := ledger.stock()
-				_label.text += "\nMissing %d ore, %d ingots" % [maxi(0, 2 - inventory.get_unreserved_amount(ledger.ORE)), maxi(0, s.bill - inventory.get_unreserved_amount(ledger.INGOT))]
+				display_text += "\nMissing %d ore, %d ingots" % [maxi(0, 2 - inventory.get_unreserved_amount(ledger.ORE)), maxi(0, s.bill - inventory.get_unreserved_amount(ledger.INGOT))]
+	if _label.text != display_text:
+		_label.text = display_text
 	var logistics_label := get_parent().get_node_or_null("LogisticsDrone/RoleLabel") as Label3D
 	var builder_label := get_parent().get_node_or_null("ConstructionDrone/RoleLabel") as Label3D
 	if _live(logistics_label):

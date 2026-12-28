@@ -168,7 +168,9 @@ func _physics_process(_delta: float) -> void:
 				reason = "Drone busy"
 			elif not powered or not _covered(plan.rect):
 				reason = "Power"
-			elif not authority.preflight_snapshot().can_plan:
+			# A completed site can disappear before the builder is home.
+			# Preflight cannot grant admission until the old job retires.
+			elif authority._job != null or not authority.preflight_snapshot().can_plan:
 				reason = "Hub busy"
 			else:
 				dispatch = plan
