@@ -23,6 +23,11 @@ func _enter_tree() -> void:
 		if get_parent().scene_file_path == P5C_WORLD:
 			buildable_definitions.append(MainOrdinaryConstructionAuthorityC5BI2B.GUN)
 
+func _toggle_placement_mode() -> void:
+	super._toggle_placement_mode()
+	if get_parent().scene_file_path == P5C_WORLD:
+		$"../CameraRig".set_build_mode(placement_mode_active)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if get_parent().scene_file_path == P5C_WORLD and placement_mode_active and not demolition_mode_active and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_0:
 		if _i2_scope() and (build_hud == null or not build_hud.is_catalog_open()):

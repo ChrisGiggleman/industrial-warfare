@@ -8,6 +8,7 @@ extends CharacterBody3D
 
 const ORE := preload("res://data/items/test_ore.tres")
 @onready var ledger: MainConstructionReservationsC5BI2B = $"../ReservationVerification"
+@onready var _rig := get_node_or_null("../CameraRig")
 @onready var adapter: MainOrdinaryConstructionInteractionC5BI2B = $"../WorldInteraction"
 @onready var hub: StaticBody3D = $"../MainHub/BuildingBody"
 @onready var deposit: StaticBody3D = $"../TestOreDeposit/CollisionBody"
@@ -156,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var x := int(Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_LEFT))
 		var z := int(Input.is_physical_key_pressed(KEY_DOWN)) - int(Input.is_physical_key_pressed(KEY_UP))
-		walk(Vector3(x, 0, z), delta)
+		walk(_rig.commander_direction() if _rig != null and _rig.has_method("commander_direction") else Vector3(x, 0, z), delta)
 		harvest(delta)
 		unload()
 	var stock := ledger.stock()
@@ -164,8 +165,11 @@ func _physics_process(delta: float) -> void:
 		$Display/Readout.text = "Hub unavailable"
 		return
 	var prompt := "Arrows move • WASD camera • west lane to ore"
+	var follow := _rig != null and _rig.has_method("commander_direction")
+	if follow:
+		prompt = "WASD move • Wheel zoom • B build"
 	if not available():
-		prompt = "Exit build mode or UI to interact • west lane protected"
+		prompt = "WASD pan • Wheel zoom • B return" if follow and adapter.placement_mode_active else "Exit build mode or UI to interact • west lane protected"
 	elif _held and nearby(deposit):
 		prompt = "Harvesting  %.1f / %.1f s" % [progress, cycle]
 	elif _seconds > 0:
@@ -173,7 +177,7 @@ func _physics_process(delta: float) -> void:
 	elif nearby(deposit):
 		prompt = "Hold F to harvest" if carried < capacity else "Cargo full • return to Hub"
 	elif nearby(hub):
-		prompt = "G  Deposit ore" if carried else "Arrows west then north • hold F at ore"
+		prompt = "G  Deposit ore" if carried else ("A west then W north • hold F at ore" if follow else "Arrows west then north • hold F at ore")
 	$Display/Readout.text = "ORE  %d/%d   |   HUB  %d ore • %d ingots (%d free)\n%d/40 stored • %d open for ore\n%s" % [
 		carried, capacity, stock.get_amount(ORE), stock.get_amount(ledger.INGOT),
 		stock.get_unreserved_amount(ledger.INGOT), stock.get_total_amount(), ledger.ore_space(), prompt]
