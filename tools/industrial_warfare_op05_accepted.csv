@@ -1,0 +1,2 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,op05_checks.tscn,10,p5c,17406f3d3f2581ce56335c77e8096b7e63229f7f,accepted_developer_local
