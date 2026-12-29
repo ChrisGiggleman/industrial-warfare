@@ -1,0 +1,9 @@
+# Conveyor connectivity and corner remediation | Formal acceptance
+
+Accepted at candidate 936fa219008a61f4449e378babb9e52df52931ba tree 1fef0c275bf7fb27c3c8a63022a96f5698e52580. Runtime 313626fab5f20d4bb01b3e435c9b6bbc6710073e. Preserve the [initial implementation](CONVEYOR_BLUEPRINT_VERIFICATION.md) and [remediation record](CONVEYOR_CORNER_REMEDIATION.md).
+
+Original Belt-F5 transport **FAIL** remains historical. Other previously unreported developer tests remain ungraded. On the separate Corner-Retest-F5 genuine retest both corners passed, ore reached the final belt, indicators were clear and gameplay felt smooth and responsive. No other observations supplied. The developer's description of a screenshot showing bent arrows and ore through the terminal supports the result. No independent screenshot review or developer FPS measurement claimed.
+
+Rechecked the 1,324-input manifest 1633F99451B2CBF7D49A4B5DB3577011AF018D07D4E2D03D606147B5B6E79C17 against the archived matrix project, allowing generated UID sidecars. Evidence batch C48-974e662edb1a4abcb51af2dd1cee38c4. Archived logs and hashes verified, no fresh execution. Legacy1 19/19, Corners2 12/12 including all eight directed turns with physical receipt, Edge1 10/10 and Guard1 8/8 give 49 distinct selected sections. Short1 confirms normal production. Promote only belt_checks and corner_checks, adding 2 suites and 31 expected sections to 161 / 1,762 for **163 / 1,793**. Retain both provisional manifests and all previous records.
+
+Keep earlier unsuccessful collector and raw deletion attempts, Overlay1–3 discrepancies, Motion1/2 targeting failures and Corners1 cleanup warning. Motion3 reproduced pointer movement between preview and click. Original input histories remain incomplete. No proven electrical bypass. Isolated Render1 peaks remain 234.38 ms entering Build, 161.61 ms replacing plans and 151.31 ms during construction. No full regression rerun or larger-scale performance inference.

@@ -1,0 +1,3 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,belt_checks.tscn,19,p5c_radius9,915b92e91168f795e92ff9eb35e42c1edab01d6b,accepted_developer_local
+2,corner_checks.tscn,12,p5c_radius9,1aacbcd99da3231580ca78dab6641812f71ff227,accepted_developer_local
