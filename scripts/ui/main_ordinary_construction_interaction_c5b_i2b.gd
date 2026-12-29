@@ -227,13 +227,17 @@ func _try_place_object() -> void:
 	# Existing normal-mode non-Press path is unchanged. No plan fallback.
 	super._try_place_object()
 
+var placement_feedback := ""
+
 func _update_placement_preview() -> void:
 	super._update_placement_preview()
+	placement_feedback = "Placement unavailable" if placement_is_valid else placement_obstacle
 	if not _i2_scope():
 		return
 	var definition := _get_selected_building_definition()
 	if definition == U1B_BELT and _migrated(definition):
 		if _conversion_only():
+			placement_feedback = "Conversion requires idle Hub" if placement_is_valid else "Conversion obstructed"
 			return
 		if not gap_connector_preview.is_empty() and is_instance_valid(placement_ghost):
 			placement_ghost.global_transform = gap_connector_preview.transform
@@ -247,12 +251,18 @@ func _update_placement_preview() -> void:
 				deny = not authority.preview_planned_admission(definition, placement_ghost.global_transform, self)
 			else:
 				deny = not plans.preview(definition, placement_ghost.global_transform)
+				placement_feedback = plans.preview_hint
+				if not deny and not plans.hub.available_nameplate_generation():
+					placement_feedback = "Plan allowed • Power off"
 	elif definition == MainOrdinaryConstructionAuthorityC5BI2B.SILO or _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):
 		deny = true
+		placement_feedback = "Select Blueprint mode (P)"
 	if get_parent().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD, P5B_WORLD, P5C_WORLD] and is_instance_valid(placement_ghost) and definition != null:
 		var turns := roundi(placement_ghost.rotation.y / (PI / 2))
 		var tiles := FactoryGrid.rotated_footprint(definition.footprint_tiles, turns)
 		if not get_parent().get_node("Commander").route_clear(placement_ghost.global_position, tiles):
+			if preview_on_ground:
+				placement_feedback = "Reserved commander lane"
 			deny = true
 	if deny:
 		placement_is_valid = false

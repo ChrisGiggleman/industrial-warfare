@@ -132,6 +132,8 @@ var build_hotbar: BuildHotbarConfiguration = null
 
 var current_placement_position: Vector3 = Vector3.ZERO
 var placement_is_valid: bool = false
+var placement_obstacle := ""
+var preview_on_ground := false
 var placement_rotation_degrees: float = 0.0
 
 # Placement ghost state.
@@ -1848,6 +1850,8 @@ func _update_straight_conveyor_blueprint_preview() -> void:
 
 
 func _update_placement_preview() -> void:
+	preview_on_ground = false
+	placement_obstacle = "Footprint obstructed"
 	# Sandbox blueprints use straight ghosts with optional planned Storage
 	# port snapping. Live conveyor corner/bridge previews are unchanged.
 	if (
@@ -1877,6 +1881,7 @@ func _update_placement_preview() -> void:
 	)
 
 	if result:
+		preview_on_ground = true
 		var hit_position: Vector3 = result["position"]
 
 		current_placement_position = Vector3(
@@ -2486,7 +2491,10 @@ func _update_placement_preview() -> void:
 
 			if extractor_component != null:
 				placement_is_valid = _extractor_has_resource_node()
+				if not placement_is_valid:
+					placement_obstacle = "Extractor needs a resource node"
 	else:
+		placement_obstacle = "Aim at the ground"
 		# Never retain a stale conversion candidate after the mouse leaves
 		# the ground, or allow a click to commit it at an old location.
 		_clear_receiver_corner_preview()

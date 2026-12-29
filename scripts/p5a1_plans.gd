@@ -42,8 +42,11 @@ func _covered(rect: Rect2) -> bool:
 	return ((rect.get_center() - center).abs() + rect.size * 0.5).length() <= radius()
 
 func preview(definition: BuildingDefinition, pose: Transform3D) -> bool:
-	preview_hint = "Blocked"
-	if not is_node_ready() or authority._quarantined or authority.mission_spec(definition).is_empty() or not authority._plan_geometry(pose, null, definition):
+	preview_hint = "Construction unavailable"
+	if not is_node_ready() or authority._quarantined or authority.mission_spec(definition).is_empty():
+		return false
+	if not authority._plan_geometry(pose, null, definition):
+		preview_hint = "Blocked footprint or invalid grid position"
 		return false
 	var rect := _bounds(definition, pose)
 	for plan in pending:
@@ -52,6 +55,7 @@ func preview(definition: BuildingDefinition, pose: Transform3D) -> bool:
 			return false
 	var active: ConstructionSite = authority._original_site()
 	if is_instance_valid(active) and rect.grow(-0.001).intersects(_bounds(active.target_definition, active.global_transform)):
+		preview_hint = "Construction site occupies this space"
 		return false
 	if not _covered(rect):
 		preview_hint = "Outside power coverage"
@@ -186,5 +190,9 @@ func _physics_process(_delta: float) -> void:
 	if not next.is_empty():
 		_submit(next)
 	status.text = "Power radius %.1f   •   %d plans   •   E authorize   Ctrl+E all   X cancel" % [radius(), pending.size()]
-	if adapter.placement_mode_active:
-		status.text += "   •   " + (preview_hint if adapter.placement_is_valid or preview_hint.begins_with("Outside") else "Blocked")
+	if get_parent().has_node("ElectricalCoverage"):
+		status.text = "O electric  %.1f   •   %d plans   •   E / Ctrl+E all   X cancel" % [radius(), pending.size()]
+	if adapter.placement_mode_active and not adapter.demolition_mode_active and not adapter._blueprint_area_selection_mode:
+		var selected: BuildingDefinition = adapter._get_selected_building_definition()
+		if selected != null:
+			status.text += "   •   " + selected.display_name + "   •   " + adapter.placement_feedback

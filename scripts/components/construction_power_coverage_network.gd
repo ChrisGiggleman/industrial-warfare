@@ -147,7 +147,16 @@ func covers_site(site: ConstructionSite) -> bool:
 		return false
 	return footprint_covered_corners(site.global_transform, site.footprint) == 4
 
-func footprint_covered_corners(placement: Transform3D, footprint: Vector2i) -> int:
+func coverage_sources() -> Array[ConstructionPowerNetworkNode]:
+	var sources: Array[ConstructionPowerNetworkNode] = []
+	for ref: WeakRef in _nodes:
+		var node := ref.get_ref() as ConstructionPowerNetworkNode
+		if _valid_node(node):
+			sources.append(node)
+	return sources
+
+func footprint_covered_corners(placement: Transform3D, footprint: Vector2i, detail: Dictionary = {}) -> int:
+	detail.clear()
 	if not placement.is_finite() or footprint.x < 1 or footprint.y < 1:
 		return 0
 	var half_x: float = float(footprint.x) * 0.5
@@ -158,15 +167,23 @@ func footprint_covered_corners(placement: Transform3D, footprint: Vector2i) -> i
 		Vector3(half_x, 0, -half_z),
 		Vector3(half_x, 0, half_z)
 	]
+	for i in 4:
+		corners[i] = placement * corners[i]
+	detail.assign({"corners": corners, "source": 0, "mask": 0})
 	var best := 0
 	for power_node: ConstructionPowerNetworkNode in get_energized_nodes():
 		var count := 0
-		for corner: Vector3 in corners:
-			var world_position: Vector3 = placement * corner
+		var mask := 0
+		for i in 4:
+			var world_position := corners[i]
 			var delta := Vector2(world_position.x - power_node.global_position.x, world_position.z - power_node.global_position.z)
 			if delta.length() <= power_node.coverage_radius + 0.0001:
 				count += 1
-		best = maxi(best, count)
+				mask |= 1 << i
+		if count > best or detail.source == 0:
+			best = count
+			detail.source = power_node.get_instance_id()
+			detail.mask = mask
 	return best
 
 
