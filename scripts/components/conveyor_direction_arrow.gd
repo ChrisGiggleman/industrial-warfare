@@ -100,7 +100,13 @@ func _ready() -> void:
 # Because this node is a child of OutputEndpoint,
 # the arrow follows the endpoint's rotation.
 
-func _create_arrow_mesh() -> ArrayMesh:
+func show_corner(entry: Marker3D) -> void:
+	# Output-local +Z points from the arrow tip back toward the pivot.
+	var side := to_local(entry.global_position).x
+	if absf(side) > 0.45:
+		mesh = _create_arrow_mesh(signf(side))
+
+func _create_arrow_mesh(side := 0.0) -> ArrayMesh:
 
 	# =============================================================================
 	# DEFINE ARROW VERTICES
@@ -137,6 +143,15 @@ func _create_arrow_mesh() -> ArrayMesh:
 	# CREATE COMBINED ARROW MESH
 	# =============================================================================
 
+	if side != 0.0:
+		for i in [0, 1, 3]:
+			vertices[i].z = 0.305
+		var near := 0.055 * side
+		var far := 0.43 * side
+		vertices.append_array(PackedVector3Array([
+			Vector3(near, 0, 0.195), Vector3(far, 0, 0.195), Vector3(far, 0, 0.305),
+			Vector3(near, 0, 0.195), Vector3(far, 0, 0.305), Vector3(near, 0, 0.305)
+		]))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 

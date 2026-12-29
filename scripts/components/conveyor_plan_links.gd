@@ -41,8 +41,7 @@ func _open(pos: Vector2i, input: bool) -> bool:
 		return not is_instance_valid(belt.previous_segment) and not is_instance_valid(belt.input_building_port)
 	return not belt.has_meta("conveyor_turn") and not is_instance_valid(belt.next_segment) and not is_instance_valid(belt.output_building_port)
 
-# Rotation specifies the incoming heading. Only bend an open output into
-# a receiver facing directly away. Never infer a change of receiver input.
+# Prefer a straight join, then a source bend with the original input.
 func _choice(pos: Vector2i) -> Dictionary:
 	if not _open(pos, false):
 		return {}
@@ -61,9 +60,66 @@ func _choice(pos: Vector2i) -> Dictionary:
 			return {"ambiguous": true}
 	return {"dest": dest} if choices.size() == 1 else {"ambiguous": true}
 
+# A rotated receiver can also be the pivot. Require a through route:
+# an incoming run, one side feed, a straight continuation, and no rival
+# for either end. A lone adjacent or opposing pair is not sufficient.
+func _receiver(pos: Vector2i) -> Dictionary:
+	if not _open(pos, true):
+		return {}
+	var d: Vector2i = cells[pos].dir
+	var dest := pos + d
+	if not cells.has(dest) or cells[dest].dir != d:
+		return {}
+	var pivot: ConveyorSegment = cells[pos].belt
+	if pivot != null and (pivot.has_meta("conveyor_turn") or is_instance_valid(pivot.output_building_port)):
+		return {}
+	if cells.has(pos - d) and (cells[pos - d].dir == d or _choice(pos - d).get("dest") == pos):
+		return {}
+	var result := {}
+	var normal := Vector2i(-d.y, d.x)
+	for side: Vector2i in [normal, -normal]:
+		var src := pos - side
+		if not _open(src, false) or cells[src].dir != side:
+			continue
+		if not result.is_empty() or not _choice(src).is_empty():
+			return {"ambiguous": true}
+		result = {"src": src, "incoming": side}
+	if result.is_empty():
+		return {}
+	var source: ConveyorSegment = cells[result.src].belt
+	if source != null and (is_instance_valid(source.previous_segment) or is_instance_valid(source.input_building_port)):
+		return result
+	var feed: Vector2i = result.src - result.incoming
+	var upstream := _choice(feed)
+	if upstream.get("dest") == result.src or (upstream.has("straight") and cells[feed].dir == result.incoming):
+		return result
+	return {}
+
+func _connect(src: Vector2i, dest: Vector2i, mode: String) -> void:
+	var a: ConveyorSegment = cells[src].belt
+	var b: ConveyorSegment = cells[dest].belt
+	if a == null or b == null:
+		return
+	if mode == "convert_receiver":
+		# Both supporting links must actually exist. In particular a pending
+		# continuation must never make two previously paid lines operational.
+		if not (is_instance_valid(a.previous_segment) or is_instance_valid(a.input_building_port)):
+			return
+		if b.next_segment == null or b.next_segment != cells[dest + cells[dest].dir].belt:
+			return
+	var pair := ConveyorExistingEndpointFinder.inspect_pair(a, b)
+	if pair.get("mode") == mode and ConveyorExistingConnection.try_connect_candidate(pair):
+		var pivot := b if mode == "convert_receiver" else a
+		pivot.get_node("OutputEndpoint/DirectionArrow").show_corner(pivot.get_node("InputEndpoint"))
+
 func _label(pos: Vector2i) -> String:
 	var d: Vector2i = cells[pos].dir
 	var arrow: String = ARROWS[DIRS.find(d)]
+	var receiver := _receiver(pos)
+	if receiver.has("ambiguous"):
+		return arrow + " ? Keep straight"
+	if receiver.has("src"):
+		return ARROWS[DIRS.find(receiver.incoming)] + arrow + " Turn"
 	var out := _choice(pos)
 	var incoming := _choice(pos - d)
 	if out.has("ambiguous") or incoming.has("ambiguous"):
@@ -88,6 +144,11 @@ func hint(pose: Transform3D) -> String:
 	cells.erase(pos)
 	return result
 
+func _try_receiver(pos: Vector2i) -> void:
+	var intent := _receiver(pos)
+	if intent.has("src"):
+		_connect(intent.src, pos, "convert_receiver")
+
 func _refresh(pos: Vector2i, paid: bool) -> void:
 	# Only insertion can create a transport link. Removal updates feedback.
 	if paid:
@@ -96,12 +157,13 @@ func _refresh(pos: Vector2i, paid: bool) -> void:
 			var intent := _choice(src)
 			if not intent.has("dest"):
 				continue
-			var a: ConveyorSegment = cells[src].belt
-			var b: ConveyorSegment = cells[intent.dest].belt
-			if a != null and b != null:
-				var pair := ConveyorExistingEndpointFinder.inspect_pair(a, b)
-				if pair.get("mode") == "convert_source":
-					ConveyorExistingConnection.try_connect_candidate(pair)
+			_connect(src, intent.dest, "convert_source")
+		# Insertion can finish either supporting link, including the feeder
+		# two cells before a receiver. Resolve only on these four axes.
+		_try_receiver(pos)
+		for d: Vector2i in DIRS:
+			_try_receiver(pos + d)
+			_try_receiver(pos + d * 2)
 	# A competing source can be two cells away from the pivot, and its
 	# receiving label one further. Bound the work independently of world size.
 	for x in range(-3, 4):

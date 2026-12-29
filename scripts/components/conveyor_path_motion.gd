@@ -38,6 +38,10 @@ static func _bend_position(
 ) -> Vector3:
 	var start: Vector3 = input_endpoint.position
 	var finish: Vector3 = output_endpoint.position
+	# Receiver conversion rotates the input instead of the output. Travel
+	# along the input axis first in both local frames.
+	if absf(input_endpoint.transform.basis.z.x) > 0.99:
+		return Vector3(finish.x, start.y, start.z)
 	return Vector3(start.x, start.y, finish.z)
 
 
