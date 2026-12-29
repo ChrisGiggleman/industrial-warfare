@@ -1,0 +1,2 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,camera_checks.tscn,12,p5c_radius9,36e725953341a897fae3ad0478606518dbe705d7,accepted_developer_local
