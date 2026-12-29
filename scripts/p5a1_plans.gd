@@ -23,11 +23,13 @@ func radius() -> float:
 			if target == null or target.get_script() != null or target.get_child_count() != 0 or target.process_mode != Node.PROCESS_MODE_DISABLED:
 				return 4.5
 		return 12.0
-	return 4.5
+	# Historical inherited scenes retain their original authored Hub.
+	return 9.0 if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" else 4.5
 
 func _enter_tree() -> void:
-	if radius() == 12.0:
-		$"../MainHub".get_power_node().coverage_radius = 12.0
+	var reach := radius()
+	if reach != 4.5:
+		$"../MainHub".get_power_node().coverage_radius = reach
 
 func _bounds(definition: BuildingDefinition, pose: Transform3D) -> Rect2:
 	var turns := 1 if absf(pose.basis.x.z) > 0.5 else 0
