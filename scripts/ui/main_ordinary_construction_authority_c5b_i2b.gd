@@ -2224,6 +2224,8 @@ func u1b_insert_belt(site: ConstructionSite, generation: RefCounted, belt: Conve
 	if not linked:
 		return null
 	ConveyorNearbyConnection.complete_open_ends(belt)
+	if world.scene_file_path == P5C_WORLD and route.kind == "auto":
+		world.get_node("ConstructionPlans").links.track(belt.global_transform, belt)
 	return belt
 
 func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:

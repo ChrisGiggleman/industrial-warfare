@@ -97,6 +97,10 @@ func u1b_route() -> Dictionary:
 	elif not missing_corner_preview.is_empty():
 		route = missing_corner_preview.duplicate()
 		route.kind = "missing"
+	elif get_parent().scene_file_path == P5C_WORLD and _get_selected_building_definition() == U1B_BELT:
+		# Standard P5C unit belts retain the selected pose. Resolve neighbors
+		# at insertion, never bind an unpaid plan to a transient live node.
+		route = {"kind": "auto"}
 	elif is_instance_valid(conveyor_bridge_source):
 		route = {"kind": "bridge", "source": conveyor_bridge_source, "destination": conveyor_bridge_destination}
 	elif is_instance_valid(conveyor_corner_snap_source):
@@ -257,6 +261,8 @@ func _update_placement_preview() -> void:
 			else:
 				deny = not plans.preview(definition, placement_ghost.global_transform)
 				placement_feedback = plans.preview_hint
+				if not deny and definition == U1B_BELT and get_parent().scene_file_path == P5C_WORLD and gap_connector_preview.is_empty() and missing_corner_preview.is_empty():
+					placement_feedback += "  Manual" if Input.is_physical_key_pressed(KEY_SHIFT) else "  " + plans.belt_hint(placement_ghost.global_transform)
 				if not deny and not plans.hub.available_nameplate_generation():
 					placement_feedback = "Plan allowed • Power off"
 	elif definition == MainOrdinaryConstructionAuthorityC5BI2B.SILO or _i2_is_press(definition) or (_u1a_scope() and (_u1a_storage_alias(definition) or not _u1a_legacy_instant_definition(definition))):

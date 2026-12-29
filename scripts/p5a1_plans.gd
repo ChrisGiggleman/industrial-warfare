@@ -15,6 +15,25 @@ var dispatch: Dictionary = {}
 var submitting: Dictionary = {}
 var serial := 0
 var preview_hint := ""
+var links := preload("res://scripts/components/conveyor_plan_links.gd").new()
+
+func belt_hint(pose: Transform3D) -> String:
+	return links.hint(pose)
+
+func _track_plan(plan: Dictionary, owner: Node) -> void:
+	if get_parent().scene_file_path == authority.P5C_WORLD and plan.definition == authority.BELT and plan.route.kind == "auto":
+		if owner == plan.marker and not plan.has("arrow"):
+			var arrow := Label3D.new()
+			arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			arrow.font_size = 64
+			arrow.outline_size = 12
+			arrow.pixel_size = 0.006
+			arrow.no_depth_test = true
+			arrow.position.y = 0.13
+			owner.add_child(arrow)
+			plan.arrow = arrow
+			plan.label.position.y = 0.54
+		links.track(plan.pose, owner, plan if owner == plan.marker else {})
 
 func radius() -> float:
 	if expanded_testing:
@@ -93,6 +112,7 @@ func place(definition: BuildingDefinition, pose: Transform3D, route: Dictionary,
 	route.make_read_only()
 	pending.append({"id": serial, "definition": definition, "pose": pose, "route": route,
 		"rect": rect, "marker": marker, "label": label, "authorized": direct})
+	_track_plan(pending.back(), marker)
 	return &"queued" if direct else &"planned"
 
 func point_action(cancel: bool) -> bool:
@@ -137,6 +157,7 @@ func _submit(plan: Dictionary) -> void:
 	plan.marker.visible = false
 	submitting = plan
 	submitting.site = weakref(site)
+	_track_plan(plan, site)
 	adapter._authorize_blueprint_site(site)
 
 func _settle_request() -> void:
@@ -153,6 +174,7 @@ func _settle_request() -> void:
 		while index < pending.size() and pending[index].id < submitting.id:
 			index += 1
 		pending.insert(index, submitting)
+		_track_plan(submitting, submitting.marker)
 		submitting = {}
 
 func _physics_process(_delta: float) -> void:
@@ -187,7 +209,11 @@ func _physics_process(_delta: float) -> void:
 					reason = "Starting"
 				else:
 					reason = "Blocked"
-		plan.label.text = "#%d  %s" % [plan.id, reason]
+		var caption := "#%d  %s" % [plan.id, reason]
+		if plan.has("flow"):
+			caption += plan.turn_caption
+		if plan.label.text != caption:
+			plan.label.text = caption
 		plan.label.modulate = Color("#ffdb88") if plan.authorized else Color("#bcefff")
 	if not next.is_empty():
 		_submit(next)
