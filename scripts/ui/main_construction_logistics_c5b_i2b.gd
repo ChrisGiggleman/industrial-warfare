@@ -121,6 +121,16 @@ func run_action(owner: Node, action: StringName, delta: float, worker: Prototype
 			ok = worker.i2b_c_launch(self, _flight_token, site, job, _target)
 			if ok:
 				phase = &"pickup_outbound"
+				if _d_helper().freight.matches(site, generation):
+					_staging_permit = true
+					ok = _d_helper().adopt(self, site, generation)
+					if ok:
+						worker._cargo_site = weakref(site)
+						worker._cargo_job = job
+						worker._cargo_definition = site.target_definition
+						worker._state = PrototypeConstructionWorkerDrone.FlightState.DOCKED
+						_d_outcome = &"delivered"
+						phase = &"parked"
 	else:
 		if _owner_ref.get_ref() != owner or drone() != worker or _site_ref.get_ref() != site or _job != job or _generation != generation or _dock_ref.get_ref() != dock or staging() != stage or _item != item or _amount != amount:
 			_active = &""
@@ -174,7 +184,7 @@ func i2b_take_drone_permit(worker: PrototypeConstructionWorkerDrone, token: RefC
 	return true
 
 func i2b_take_staging_permit(stage: Node, action: StringName, item: ItemDefinition, amount: int) -> bool:
-	if not exact_context() or not _staging_permit or not _live(stage) or stage != staging() or item != _item or amount != _amount or not ((action == &"bind" and _active == &"launch") or (action == &"unload" and _active == &"unload" and not _drone_permit)):
+	if not exact_context() or not _staging_permit or not _live(stage) or stage != staging() or item != _item or amount != _amount or not ((action == &"bind" and _active == &"launch") or (action == &"unload" and _active in [&"unload", &"launch"] and not _drone_permit)):
 		return false
 	_staging_permit = false
 	return true
@@ -206,7 +216,7 @@ func valid_custody(owner: Node, worker: PrototypeConstructionWorkerDrone, site: 
 	var stage_ok := stage.matches_original(self, site, job, generation, item, amount)
 	if not _a_handoff_receipt.is_empty():
 		stage_ok = i2b_a_handoff_matches(owner, _a_handoff_receipt.token, _a_handoff_receipt.escrow) and stage.i2b_a_matches_sealed(owner, _a_handoff_receipt.token)
-	if not worker.i2b_c_matches(self, _flight_token, site, job) or not worker.global_transform.is_equal_approx(_expected_transform) or not dock.global_position.is_equal_approx(_pickup_target) or not stage_ok or not helper.valid_ledger() or not stage.marker().global_position.is_equal_approx(_delivery_target):
+	if not worker.i2b_c_matches(self, _flight_token, site, job) or (not helper.freight.flying(worker) and not worker.global_transform.is_equal_approx(_expected_transform)) or not dock.global_position.is_equal_approx(_pickup_target) or not stage_ok or not helper.valid_ledger() or not stage.marker().global_position.is_equal_approx(_delivery_target):
 		return false
 	if worker.is_processing() or worker.is_physics_processing() or worker.grants_worker_readiness():
 		return false
@@ -337,7 +347,8 @@ func _d_valid(worker: PrototypeConstructionWorkerDrone, site: ConstructionSite, 
 	var cargo := amount if loaded else 0
 	var held := amount if not _a_handoff_receipt.is_empty() and phase == &"parked" and _d_outcome == &"delivered" else 0
 	var staged := amount - held if _d_outcome == &"delivered" else 0
-	if worker.get_flight_state() != expected or helper.has_claim() or worker.cargo_amount() != cargo or worker.cargo_item() != (item if loaded else null) or stage.physical_amount() != staged:
+	var independent := held > 0 and helper.freight.flying(worker)
+	if (not independent and (worker.get_flight_state() != expected or worker.cargo_amount() != cargo or worker.cargo_item() != (item if loaded else null))) or helper.has_claim() or stage.physical_amount() != staged:
 		return false
 	if (helper._d_return_token != null) != (phase in [&"return_loaded", &"at_return_dock"]):
 		return false

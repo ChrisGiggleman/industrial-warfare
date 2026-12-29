@@ -2223,7 +2223,8 @@ func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName,
 	return true
 
 func i2c_rearm(authority: Node, generation: RefCounted, receipt: Dictionary, role: StringName) -> bool:
-	if not _i2b_c_scope() or not _i2b_c_scope_latched or _cargo_amount != 0 or _cargo_item != null or _state not in [FlightState.IDLE, FlightState.DOCKED] or not bool(authority.call("i2c_take_rearm", self, generation, receipt, role)):
+	var independent: bool = role == &"logistics_drone" and is_instance_valid(authority) and authority.has_method("_b_helper") and authority._b_helper() != null and authority._b_helper().freight.flying(self)
+	if not _i2b_c_scope() or not _i2b_c_scope_latched or (not independent and (_cargo_amount != 0 or _cargo_item != null or _state not in [FlightState.IDLE, FlightState.DOCKED])) or not bool(authority.call("i2c_take_rearm", self, generation, receipt, role)):
 		return false
 	if role == &"logistics_drone":
 		if _i2b_c_job != receipt.job or _i2b_c_token != receipt.flight:
@@ -2249,5 +2250,6 @@ func i2c_rearm(authority: Node, generation: RefCounted, receipt: Dictionary, rol
 	else:
 		return false
 	# Scope latch is intentionally permanent, so old legacy APIs stay denied.
-	_state = FlightState.IDLE
+	if not independent:
+		_state = FlightState.IDLE
 	return true

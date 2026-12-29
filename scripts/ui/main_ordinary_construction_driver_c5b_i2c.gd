@@ -171,6 +171,17 @@ func _advance() -> void:
 	var bp: StringName = a._i2b2_b_controller().phase
 	var cp: StringName = a._i2c_cancel_phase
 	var terminal: StringName = a._c2_phase
+	if not helper.freight.records.is_empty():
+		var cancelling_active: bool = _intent.get("action") == &"cancel"
+		var can_dispatch: bool = not cancelling_active and cp == &"idle" and (a._job == null or (a._a_token != null and bp == &"working"))
+		if not helper.freight.step(helper, self, QUANTUM, can_dispatch):
+			a._quarantined = true
+			last_result = &"independent_custody_fault"
+			return
+		# Retain the cancel intent until the single carrier is free.
+		if cancelling_active and not helper.freight.mission.is_empty():
+			last_result = &"waiting_for_carrier"
+			return
 	# External-capacity fixture intent never originates from player input.
 	if not _capacity_fixture_intent.is_empty():
 		var request := _capacity_fixture_intent

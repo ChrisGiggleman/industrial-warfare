@@ -102,6 +102,31 @@ func reserve(helper: Node, authority: Node, site: ConstructionSite, job: Constru
 	phase = &"claimed"
 	return true
 
+func adopt(helper: Node, authority: Node, site: ConstructionSite, generation: RefCounted, lot: Dictionary) -> bool:
+	if not authority._c_busy or not helper.freight.matches(site, generation) or lot.amount != 2 or lot.location != site.global_position + Vector3.UP * 2.0:
+		return false
+	_owner = authority
+	_site = site
+	_job = site.job
+	_generation = generation
+	_worker = authority._c_worker()
+	_source = helper.stock()
+	_claim = lot.token
+	_home = _worker.global_position
+	_expected = _worker.global_transform
+	_pickup = helper._dock_ref.get_ref().global_position
+	_target = lot.location
+	_stage = SiteBuffer.new()
+	_stage.set_meta(&"i2b_a_protected_inventory_id", _stage.get_instance_id())
+	_stage.max_capacity = 2
+	_site.add_child(_stage)
+	_stage.writing = true
+	var received := _stage.add_item(ORE, 2)
+	_stage.writing = false
+	_revision = 1
+	phase = &"ready"
+	return received == 2
+
 func away() -> int:
 	return 0 if phase in [&"claimed", &"empty", &"returned", &"committed"] else 2
 
@@ -123,7 +148,7 @@ func valid(helper: Node) -> bool:
 		return false
 	if phase in [&"cargo", &"refunding"]:
 		return _worker.cargo_item() == ORE and _worker.cargo_amount() == 2 and _worker._cargo_job == _job and _worker._cargo_site.get_ref() == _site
-	return _worker.cargo_item() != ORE and (phase != &"sealed" or not _receipt.is_empty())
+	return (_worker.cargo_item() != ORE or helper.freight.flying(_worker)) and (phase != &"sealed" or not _receipt.is_empty())
 
 func needs_trip(authority: Node, cancel: bool) -> bool:
 	if authority._c_launched:

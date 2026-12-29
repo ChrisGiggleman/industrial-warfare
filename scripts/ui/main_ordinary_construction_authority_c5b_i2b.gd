@@ -558,13 +558,13 @@ func _named(world: Node3D) -> Dictionary:
 		"ground": world.get_node_or_null("Ground/StaticBody3D")
 	}
 
-func _drone_inert(drone: PrototypeConstructionWorkerDrone, expected: Vector3) -> bool:
-	if not _live(drone) or drone.is_processing() or drone.is_physics_processing() or not drone.global_position.is_equal_approx(expected):
+func _drone_inert(drone: PrototypeConstructionWorkerDrone, expected: Vector3, independent := false) -> bool:
+	if not _live(drone) or drone.is_processing() or drone.is_physics_processing() or (not independent and not drone.global_position.is_equal_approx(expected)):
 		return false
 	for flag: String in DRONE_FLAGS:
 		if drone.get(flag) != false:
 			return false
-	return drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.IDLE and drone.cargo_amount() == 0 and drone.cargo_item() == null and drone._assignment_job == null and drone._site_ref == null and drone._pickup_token == null and drone._return_token == null and drone._charging_owner == null and drone._charging_token == null and not drone._battery_configured and not drone._c5p_automated and not drone._c5p_builder_runtime_latched and not drone.grants_worker_readiness()
+	return (independent or (drone.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.IDLE and drone.cargo_amount() == 0 and drone.cargo_item() == null)) and drone._assignment_job == null and drone._site_ref == null and drone._pickup_token == null and drone._return_token == null and drone._charging_owner == null and drone._charging_token == null and not drone._battery_configured and not drone._c5p_automated and not drone._c5p_builder_runtime_latched and not drone.grants_worker_readiness()
 
 func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = null) -> StringName:
 	if _i2c_mode and (not _i2c_history_valid() or _u1a_guarded_count() != _u1a_prior_guarded_count()):
@@ -698,7 +698,8 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or (_i2b2_b_token == null and not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + BUILDER_OFFSET))):
 			return &"invalid_physical_role_guard"
 		if not _c_launched:
-			if logistics._i2b_c_logistics_latched or not logistics.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + LOGISTICS_OFFSET)) or not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET) or not c.pristine(self, stage):
+			var independent := _b_helper() != null and _b_helper().freight.flying(logistics)
+			if logistics._i2b_c_logistics_latched or (not independent and not logistics.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + LOGISTICS_OFFSET))) or not _drone_inert(logistics, HUB_POSITION + LOGISTICS_OFFSET, independent) or not c.pristine(self, stage):
 				return &"physical_services_not_pristine"
 		else:
 			if not _c_custody_valid(allowed_site):
@@ -1448,7 +1449,7 @@ func _reserve_and_queue(site: ConstructionSite, caller: Node) -> bool:
 	if c1r_admission_detail != &"eligible":
 		b_last_result = &"admission_denied"
 		return false
-	if not _b_helper().can_fund(_b_bill):
+	if not _b_helper().freight.matches(site, _guard_token) and not _b_helper().can_fund(_b_bill):
 		c1r_admission_detail = &"insufficient_stock"
 		b_last_result = &"insufficient_stock"
 		return false
@@ -1613,7 +1614,7 @@ func physical_action_for_verification(site: ConstructionSite, caller: Node, acti
 		_quarantined = true
 		c_last_result = &"physical_admission_denied"
 		return false
-	if action == &"launch" and _b_bill.has("materials") and not _b_helper().mixed_ready():
+	if action == &"launch" and _b_bill.has("materials") and not _b_helper().mixed_ready() and not _b_helper().freight.matches(site, _guard_token):
 		return false
 	if not _c_controller().can_action(action, delta) or (action == &"launch" and _c_launched) or (action != &"launch" and not _c_launched):
 		return false
@@ -2111,7 +2112,7 @@ func _c2_capture_material() -> bool:
 	var sealed: Dictionary = _a_escrow().snapshot().sealed
 	if not _live(stock) or not _live(buffer) or not _live(marker) or not _live(logistics) or sealed.is_empty() or not sealed.is_read_only() or sealed.amount != u1a_active_amount():
 		return false
-	_c2_material = {"sealed": sealed, "stock_id": stock.get_instance_id(), "stock_revision": _b_helper().construction_revision(), "buffer_id": buffer.get_instance_id(), "buffer_revision": buffer.get_mutation_revision(), "marker_id": marker.get_instance_id(), "marker_transform": marker.global_transform, "logistics_transform": logistics.global_transform, "logistics_state": logistics.get_flight_state()}
+	_c2_material = {"sealed": sealed, "stock_id": stock.get_instance_id(), "stock_revision": _b_helper().construction_revision(), "buffer_id": buffer.get_instance_id(), "buffer_revision": buffer.get_mutation_revision(), "marker_id": marker.get_instance_id(), "marker_transform": marker.global_transform, "logistics_transform": _c_controller()._expected_transform, "logistics_state": PrototypeConstructionWorkerDrone.FlightState.DOCKED}
 	_c2_material.make_read_only()
 	return _c2_custody_valid(false)
 
@@ -2124,11 +2125,11 @@ func _c2_custody_valid(committed: bool) -> bool:
 	var marker := stage.marker()
 	var logistics := _c_worker()
 	var sealed: Dictionary = _c2_material.sealed
-	if not _live(stock) or stock.get_instance_id() != _c2_material.stock_id or _b_helper().construction_revision() != _c2_material.stock_revision or _b_helper().construction_stock() != _b_helper()._i2c_base_stock - u1a_active_amount() or stock.get_amount(sealed.item) != _b_helper()._i2c_base_stock - u1a_active_amount() or not stock._drone_stock_claims.is_empty() or not stock._drone_return_claims.is_empty():
+	if not _live(stock) or stock.get_instance_id() != _c2_material.stock_id or _b_helper().construction_revision() != _c2_material.stock_revision or _b_helper().construction_stock() != _b_helper()._i2c_base_stock - u1a_active_amount() or stock.get_amount(sealed.item) + _b_helper().freight.away(sealed.item) != _b_helper()._i2c_base_stock - u1a_active_amount() or stock._drone_stock_claims.size() != _b_helper().freight.claims() or not stock._drone_return_claims.is_empty():
 		return false
 	if not _live(buffer) or buffer.get_instance_id() != _c2_material.buffer_id or buffer.get_mutation_revision() != _c2_material.buffer_revision or buffer.get_total_amount() != 0 or buffer.get_parent() != stage or buffer.max_capacity != u1a_active_amount() or not buffer._drone_stock_claims.is_empty() or not buffer._drone_return_claims.is_empty() or not MainConstructionStagingC5BI2B.i2b_a_protected_source(buffer) or stage._a_debit_receipt != sealed.debit or stage._a_debited != u1a_active_amount():
 		return false
-	if not _live(marker) or marker.get_instance_id() != _c2_material.marker_id or marker.get_parent() != stage or not marker.global_transform.is_equal_approx(_c2_material.marker_transform) or not _live(logistics) or not logistics.global_transform.is_equal_approx(_c2_material.logistics_transform) or logistics.get_flight_state() != _c2_material.logistics_state or logistics.cargo_amount() != 0 or logistics.cargo_item() != null:
+	if not _live(marker) or marker.get_instance_id() != _c2_material.marker_id or marker.get_parent() != stage or not marker.global_transform.is_equal_approx(_c2_material.marker_transform) or not _live(logistics) or (not _b_helper().freight.flying(logistics) and (not logistics.global_transform.is_equal_approx(_c2_material.logistics_transform) or logistics.get_flight_state() != _c2_material.logistics_state or logistics.cargo_amount() != 0 or logistics.cargo_item() != null)):
 		return false
 	var snap := _a_escrow().snapshot()
 	if snap.fault != &"" or snap.sealed != sealed or not _c_controller().i2b_a_handoff_matches(self, _a_token, sealed):
@@ -2731,7 +2732,7 @@ func _i2c_cancel_live(site: ConstructionSite) -> bool:
 		return false
 	var expected_stock := helper._i2c_base_stock - (0 if returned else u1a_active_amount()) + helper._d_aux_balance
 	var claim_expected := not returned and not waiting
-	return cargo == expected_cargo and worker.cargo_item() == (x.item if cargo > 0 else null) and staged == expected_staged and sealed == expected_sealed and stock.get_amount(x.item) == expected_stock and helper.construction_stock() + cargo + staged + sealed == helper._i2c_base_stock + helper._d_aux_balance and (helper._d_return_token != null) == claim_expected and not worker.grants_worker_readiness()
+	return cargo == expected_cargo and worker.cargo_item() == (x.item if cargo > 0 else null) and staged == expected_staged and sealed == expected_sealed and stock.get_amount(x.item) + helper.freight.away(x.item) == expected_stock and helper.construction_stock() + cargo + staged + sealed == helper._i2c_base_stock + helper._d_aux_balance and (helper._d_return_token != null) == claim_expected and not worker.grants_worker_readiness()
 
 
 func i2c_cancel_action_for_verification(requester: Node, caller: Node, site: ConstructionSite, action: StringName, delta: float) -> bool:
@@ -3136,7 +3137,7 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var generation: RefCounted = _c2_receipt.generation if success else _i2c_cancel_intent.generation
 	var id: int = _c2_receipt.site_id if success else _i2c_cancel_intent.site_id
 	var committed := u1a_active_amount() if success else 0
-	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or worker.cargo_amount() != 0 or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted + helper.received_ingots:
+	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or (not helper.freight.flying(worker) and (worker.cargo_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED)) or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted + helper.received_ingots:
 		return _i2c_cancel_fault(&"rearm_integrity_lost")
 	if success and not _i2b2_c_post_terminal_valid(true):
 		return _i2c_cancel_fault(&"rearm_success_unproved")
