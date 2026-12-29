@@ -1,0 +1,145 @@
+extends "res://tests/belt_checks.gd"
+
+const HEADINGS := [Vector3.FORWARD, Vector3.LEFT, Vector3.BACK, Vector3.RIGHT]
+const ICONS := ["↑", "←", "↓", "→"]
+const PIVOT := Vector3(0, 0, 4)
+
+func _geometry(point: Vector3, incoming: int, outgoing: int) -> bool:
+	var belt := _unit(point)
+	var entry := belt.get_node("InputEndpoint") as Marker3D
+	var exit := belt.get_node("OutputEndpoint") as Marker3D
+	var center := point + Vector3.UP * 0.5
+	assert(entry.global_position.distance_to(center - HEADINGS[incoming] * 0.5) < 0.001)
+	assert(exit.global_position.distance_to(center + HEADINGS[outgoing] * 0.5) < 0.001)
+	assert(entry.global_basis.z.dot(HEADINGS[incoming]) > 0.999)
+	assert(-exit.global_basis.z.dot(HEADINGS[outgoing]) > 0.999)
+	assert(ConveyorPathMotion.position_at_progress(entry, exit, 0.5).distance_to(Vector3.UP * 0.5) < 0.001)
+	var glyph := exit.get_node("DirectionArrow") as MeshInstance3D
+	assert(glyph.is_visible_in_tree() and glyph.mesh.get_aabb().size.x > 0.4)
+	assert(-glyph.global_basis.z.dot(HEADINGS[outgoing]) > 0.999)
+	return true
+
+func _pair(incoming: int, outgoing: int, reverse: bool, individual: bool) -> bool:
+	assert(await _fresh())
+	var dest: Vector3 = PIVOT + HEADINGS[outgoing]
+	if reverse:
+		await _add(dest, outgoing)
+		await _add(PIVOT, incoming)
+	else:
+		await _add(PIVOT, incoming)
+		await _add(dest, outgoing)
+	var second: Vector3 = dest + HEADINGS[outgoing]
+	var last: Vector3 = second + HEADINGS[incoming]
+	await _add(second, incoming)
+	await _add(last, incoming)
+	assert(plans.pending[2].arrow.text == ICONS[outgoing] + ICONS[incoming])
+	var pivot: Dictionary = plans.pending[1 if reverse else 0]
+	assert(pivot.arrow.is_visible_in_tree() and pivot.arrow.text == ICONS[incoming] + ICONS[outgoing])
+	assert("Turn" in pivot.flow and _unit(PIVOT) == null and stock.get_amount(INGOT) == 15)
+	if individual:
+		await _settle_belts(PIVOT if reverse else dest)
+		await _settle_belts(dest if reverse else PIVOT)
+		await _settle_belts(last)
+		await _settle_belts(second)
+	else:
+		_key(KEY_E, true)
+		assert(await _wait(func() -> bool: return plans.pending.is_empty() and _idle(), "pair", 4800))
+	_action(&"toggle_placement_mode")
+	assert(_joined(PIVOT, dest) and _geometry(PIVOT, incoming, outgoing))
+	var src := _unit(PIVOT).get_node("CargoInventory")
+	var dst := _unit(dest).get_node("CargoInventory")
+	assert(src.add_item(ORE, 1) == 1 and dst.get_total_amount() == 0)
+	assert(await _wait(func() -> bool: return dst.get_amount(ORE) == 1, "physical receipt", 180))
+	assert(src.get_total_amount() == 0 and stock.get_amount(INGOT) == 11)
+	assert(_unit(PIVOT).get_node("ConveyorTransportTimer").successful_transfers == 1)
+	assert(_joined(dest, second) and _joined(second, last) and _geometry(second, outgoing, incoming))
+	assert(await _wait(func() -> bool: return _unit(last).get_node("CargoInventory").get_amount(ORE) == 1, "second turn receipt", 360))
+	assert(_unit(second).get_node("ConveyorTransportTimer").successful_transfers == 1)
+	assert(src.get_total_amount() + dst.get_total_amount() + _unit(second).get_node("CargoInventory").get_total_amount() == 0)
+	return true
+
+func _run() -> void:
+	get_tree().create_timer(980).timeout.connect(func(): get_tree().quit(2))
+	assert(OS.is_debug_build() and ProjectSettings.get_setting("application/run/main_scene") == DEFENDED)
+	assert(await _pair(3, 2, false, false))
+	_pass("T01", "east to south planned and physical ore receipt")
+	assert(await _pair(3, 0, true, false))
+	_pass("T02", "east to north planned and physical ore receipt")
+	assert(await _pair(1, 2, false, true))
+	_pass("T03", "west to south planned and physical ore receipt")
+	assert(await _pair(1, 0, true, true))
+	_pass("T04", "west to north planned and physical ore receipt")
+	assert(await _pair(2, 3, false, false))
+	_pass("T05", "south to east planned and physical ore receipt")
+	assert(await _pair(2, 1, true, false))
+	_pass("T06", "south to west planned and physical ore receipt")
+	assert(await _pair(0, 3, false, true))
+	_pass("T07", "north to east planned and physical ore receipt")
+	assert(await _pair(0, 1, true, true))
+	_pass("T08", "north to west planned and physical ore receipt")
+	assert(await _fresh())
+	# Two pivots sharing a junction. Authorize the middle last.
+	var end := B + Vector3.RIGHT
+	await _add(end, 3)
+	await _add(A, 3)
+	await _add(B, 2)
+	assert(plans.pending[1].arrow.text == "→↓" and plans.pending[2].arrow.text == "↓→")
+	await _settle_belts(end)
+	await _settle_belts(A)
+	assert(_unit(A).get_node("CargoInventory").add_item(ORE, 1) == 1)
+	await _frames(80)
+	assert(_unit(end).get_node("CargoInventory").get_total_amount() == 0)
+	await _settle_belts(B)
+	assert(_geometry(A, 3, 2) and _geometry(B, 2, 3))
+	assert(await _wait(func() -> bool: return _unit(end).get_node("CargoInventory").get_amount(ORE) == 1, "adjacent turns", 240))
+	_pass("T09", "adjacent opposite turns with a paid gap closed last")
+	assert(await _fresh())
+	await _add(C, 3)
+	await _add(B, 2)
+	await _add(D, 3)
+	await _add(A, 3)
+	assert(plans.pending[0].arrow.text == "↓→")
+	await _cancel_plan(D)
+	assert(plans.pending[0].arrow.text != "↓→")
+	await _add(D, 3)
+	assert(plans.pending[0].arrow.text == "↓→")
+	_key(KEY_E, true)
+	assert(await _wait(func() -> bool: return plans.pending.is_empty() and _idle(), "reverse pivot", 3600))
+	assert(_joined(A,B) and _joined(B,C) and _joined(C,D) and _geometry(C, 2, 3))
+	assert(_unit(A).get_node("CargoInventory").add_item(ORE, 1) == 1)
+	assert(await _wait(func() -> bool: return _unit(D).get_node("CargoInventory").get_amount(ORE) == 1, "reversed", 350))
+	_pass("T10", "outgoing pivot first and replacement continuation last")
+	assert(await _fresh())
+	assert(await _walk(BEND) and await _walk(FACE))
+	_press(KEY_F)
+	assert(await _wait(func() -> bool: return actor.carried == 2, "harvest", 500))
+	_press(KEY_F, false)
+	assert(await _walk(BEND) and await _walk(HOME))
+	_transfer()
+	assert(stock.get_amount(ORE) == 2)
+	await _open(KEY_1, true, 3)
+	assert(await _put(MINE))
+	for x in [-5, -4, -3, -2]:
+		await _add(Vector3(x,0,1), 3)
+	await _add(B, 2)
+	await _add(C, 3)
+	await _add(D, 3)
+	assert(plans.pending[4].arrow.text == "→↓" and plans.pending[6].arrow.text == "↓→")
+	_key(KEY_E,true)
+	_action(&"toggle_placement_mode")
+	assert(await _wait(func() -> bool: return plans.pending.is_empty() and _idle(), "line", 6500))
+	assert(_unit(LINK).input_building_port == _at(EX,MINE).get_node("OutputPort"))
+	assert(stock.get_amount(INGOT) == 5 and stock.get_amount(ORE) == 0)
+	assert(_joined(A,B) and _joined(B,C) and _joined(C,D) and _geometry(A, 3, 2) and _geometry(C, 2, 3))
+	assert(await _wait(func() -> bool: return _unit(D).get_node("CargoInventory").get_amount(ORE) == 1, "mine receipt", 420))
+	assert(_unit(C).get_node("ConveyorTransportTimer").successful_transfers == 1)
+	_pass("T11", "normal Extractor ore crosses both turns into final buffer")
+	await _frames(95)
+	for point in [A,B,C,D]:
+		assert(_unit(point).get_node("CargoInventory").get_amount(ORE) == 1)
+	assert(_unit(C).get_node("ConveyorTransportTimer").successful_transfers == 1)
+	_pass("T12", "terminal backpressure holds all four one-item buffers")
+	world.queue_free()
+	await _frames(5)
+	print("CORNER VERIFIED ", passes)
+	get_tree().quit()
