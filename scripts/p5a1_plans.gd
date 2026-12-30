@@ -212,6 +212,36 @@ func _authorize(plan: Dictionary) -> void:
 		plan.order = authorization_serial
 	plan.authorized = true
 
+# Only a fully deposited, unchanged authorization can receive a builder.
+# Keep a valid flight locked even if an older order becomes available.
+func supplied_destination(lock: Dictionary, locked_only := false) -> Dictionary:
+	var book: RefCounted = ledger.freight
+	if not dispatch.is_empty() or not submitting.is_empty() or not book.assigned.is_empty() or authority._quarantined or not hub.available_nameplate_generation() or $"../PowerAllocator".spare_generation_for(hub.get_power_node()) < 7:
+		return {}
+	var best := {}
+	for p in pending:
+		if not p.authorized or not book.ready(p.key):
+			continue
+		var i: Dictionary = book.records[p.key].identity
+		var locked := is_same(i, lock)
+		if not locked and (locked_only or (not best.is_empty() and i.order >= best.order)):
+			continue
+		if not is_instance_valid(p.marker) or p.marker.is_queued_for_deletion() or i.marker.get_ref() != p.marker or p.marker.get_parent() != self or not p.marker.global_position.is_equal_approx(i.pose.origin + Vector3.UP * 0.08):
+			continue
+		if i.order <= 0 or i.order != p.order or i.id != p.id or i.pose != p.pose or i.definition != p.definition or not is_same(i.route, p.route) or p.rect != _bounds(i.definition, i.pose) or not _covered(p.rect):
+			continue
+		var bill: Dictionary = ledger.read_bill(i.definition)
+		if bill.is_empty() or i.bill != bill.get("materials", {preload("res://data/items/test_ingot.tres"): bill.amount}) or not ledger._dock_ref.get_ref().available:
+			continue
+		dispatch = p
+		var clear: bool = authority._plan_geometry(i.pose, null, i.definition)
+		dispatch = {}
+		if clear:
+			if locked:
+				return i
+			best = i
+	return best
+
 func _independent(powered: bool) -> void:
 	var book: RefCounted = ledger.freight
 	var queue: Array[Dictionary] = []
@@ -262,7 +292,7 @@ func _independent(powered: bool) -> void:
 		dispatch = p
 		var clear: bool = authority._plan_geometry(p.pose, null, p.definition)
 		dispatch = {}
-		if clear and authority.preflight_snapshot().can_plan:
+		if clear and authority.holds_destination(p.key) and authority.preflight_snapshot().can_plan:
 			next = p
 			p.reason = "Starting"
 		else:

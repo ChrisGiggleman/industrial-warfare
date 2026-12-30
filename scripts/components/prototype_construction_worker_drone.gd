@@ -2102,7 +2102,7 @@ func i2b2_b_launch(owner: Node, token: RefCounted, site: ConstructionSite, job: 
 	_i2b2_b_generation = generation
 	_i2b2_b_target = target
 	_i2b2_c_original_site_id = site.get_instance_id()
-	_i2b2_c_original_home = global_position
+	_i2b2_c_original_home = owner._home
 	_state = FlightState.OUTBOUND
 	return true
 
@@ -2143,13 +2143,15 @@ func i2b2_c_begin_return(owner: Node, token: RefCounted, receipt: Dictionary) ->
 	_state = FlightState.RETURNING
 	return true
 
-func i2b2_c_return_step(owner: Node, token: RefCounted, receipt: Dictionary, delta: float) -> bool:
+func i2b2_c_return_step(owner: Node, token: RefCounted, receipt: Dictionary, delta: float, destination := Vector3.INF) -> bool:
+	if destination == Vector3.INF:
+		destination = _i2b2_c_original_home
 	if _state != FlightState.RETURNING or _i2b2_c_return_receipt.is_empty() or not i2b2_c_completion_matches(owner, token, receipt) or not is_finite(delta) or delta <= 0.0 or delta > 0.1:
 		return false
-	if not bool(owner.call("i2b2_c_take_drone_permit", self, token, &"return_step", _i2b2_c_original_home, delta)):
+	if not bool(owner.call("i2b2_c_take_drone_permit", self, token, &"return_step", destination, delta)):
 		return false
-	global_position = global_position.move_toward(_i2b2_c_original_home, 2.0 * delta)
-	if global_position.distance_to(_i2b2_c_original_home) <= 0.00001:
+	global_position = global_position.move_toward(destination, 2.0 * delta)
+	if destination == _i2b2_c_original_home and global_position.distance_to(_i2b2_c_original_home) <= 0.00001:
 		_state = FlightState.DOCKED
 	return true
 
@@ -2224,7 +2226,8 @@ func i2c_recovery_action(authority: Node, token: RefCounted, action: StringName,
 
 func i2c_rearm(authority: Node, generation: RefCounted, receipt: Dictionary, role: StringName) -> bool:
 	var independent: bool = role == &"logistics_drone" and is_instance_valid(authority) and authority.has_method("_b_helper") and authority._b_helper() != null and authority._b_helper().freight.flying(self)
-	if not _i2b_c_scope() or not _i2b_c_scope_latched or (not independent and (_cargo_amount != 0 or _cargo_item != null or _state not in [FlightState.IDLE, FlightState.DOCKED])) or not bool(authority.call("i2c_take_rearm", self, generation, receipt, role)):
+	var transferred: bool = role == &"builder_drone" and _state == FlightState.RETURNING and _i2b2_b_token != null and receipt.get("retirement", {}).has("handoff") and is_same(receipt.retirement.completion, _i2b2_c_return_receipt) and global_position.distance_to(receipt.retirement.handoff.target) <= 0.00001
+	if not _i2b_c_scope() or not _i2b_c_scope_latched or (not independent and (_cargo_amount != 0 or _cargo_item != null or (not transferred and _state not in [FlightState.IDLE, FlightState.DOCKED]))) or not bool(authority.call("i2c_take_rearm", self, generation, receipt, role)):
 		return false
 	if role == &"logistics_drone":
 		if _i2b_c_job != receipt.job or _i2b_c_token != receipt.flight:

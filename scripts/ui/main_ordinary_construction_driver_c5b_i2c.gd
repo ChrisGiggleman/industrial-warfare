@@ -176,7 +176,7 @@ func _advance() -> void:
 		# The carrier is released by the guarded return and escrow handoff.
 		# Builder allocation, flight, work and retirement do not own it.
 		var released := a._job == null or (a._a_token != null and a._c_controller().i2b_a_handoff_matches(a, a._a_token, a._a_escrow().snapshot().sealed))
-		var can_dispatch: bool = not cancelling_active and cp == &"idle" and released
+		var can_dispatch: bool = not cancelling_active and cp == &"idle" and released and (a._park.is_empty() or a._job != null) and not a.direct_arrived() and not a._c2_retirement.has("handoff")
 		if not helper.freight.step(helper, self, QUANTUM, can_dispatch):
 			a._quarantined = true
 			last_result = &"independent_custody_fault"
@@ -185,6 +185,9 @@ func _advance() -> void:
 		if cancelling_active and not helper.freight.mission.is_empty():
 			last_result = &"waiting_for_carrier"
 			return
+	if powered and a.recover_transfer(self, _intent.get("action") == &"cancel"):
+		last_result = &"returning_unassigned_builder"
+		return
 	# External-capacity fixture intent never originates from player input.
 	if not _capacity_fixture_intent.is_empty():
 		var request := _capacity_fixture_intent
@@ -280,7 +283,11 @@ func _advance() -> void:
 		match terminal:
 			&"site_exited": _send(&"completion", null, &"confirm_exit")
 			&"return_ready": _send(&"completion", null, &"return_begin")
-			&"returning": _send(&"completion", null, &"return_step", QUANTUM)
+			&"returning":
+				if helper.freight.mission.is_empty() and a.direct_arrived():
+					_send(&"completion", null, &"retire")
+				else:
+					_send(&"completion", null, &"return_step", QUANTUM)
 			&"home": _send(&"completion", null, &"retire")
 			&"retired":
 				var completed := a._c2_building()
@@ -422,6 +429,8 @@ func _refresh_hud() -> void:
 	if _owner.u1a_context():
 		display_text = display_text.replace("PRESS CONSTRUCTION", str(s.get("construction_building", "CONSTRUCTION")).to_upper()).replace("/18 s", "/%.1f s" % float(s.get("duration", 18.0)))
 		display_text += "\nStorage: %s" % s.get("storage_count", 0)
+	if not _owner._direct.is_empty() and s.completion == &"returning":
+		display_text = display_text.replace("Builder: returning", "Builder: direct #%d" % _owner._direct.id).replace("Completion: returning", "Completion: settled")
 	if _owner._i2c_c_mode:
 		if _owner.u1a_context():
 			display_text += "\nDestroyed buildings: %s | Finite starter budget" % s.get("proved_losses", 0)

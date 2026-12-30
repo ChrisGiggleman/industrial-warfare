@@ -558,6 +558,59 @@ func _named(world: Node3D) -> Dictionary:
 		"ground": world.get_node_or_null("Ground/StaticBody3D")
 	}
 
+# P5C repositioning belongs to the settled generation until physical arrival.
+# No new slot, grant, material debit or worker readiness while in transit.
+var _direct := {}
+var _park := {}
+var _park_origin := Vector3.ZERO
+var _fallback_frame := -1
+
+func _destination() -> Dictionary:
+	if _scope().scene_file_path != P5C_WORLD or _b_helper().freight.records.is_empty():
+		return {}
+	return _scope().get_node("ConstructionPlans").supplied_destination(_direct)
+
+func direct_arrived() -> bool:
+	return _c2_phase == &"returning" and not _direct.is_empty() and _c2_worker().global_position.distance_to(_direct.target) <= 0.00001 and is_same(_direct, _destination())
+
+func _can_retire() -> bool:
+	return _c2_phase == &"home" or (direct_arrived() and _b_helper().freight.mission.is_empty())
+
+func _retirement_proved(builder: PrototypeConstructionWorkerDrone) -> bool:
+	if _c2_retirement.has("handoff"):
+		return _scope().scene_file_path == P5C_WORLD and is_same(_c2_retirement.handoff, _direct) and is_same(_c2_retirement.completion, _c2_receipt) and builder.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING and builder.global_position.distance_to(_direct.target) <= 0.00001
+	return builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) <= 0.00001 and builder.get_flight_state() in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE]
+
+func _builder_anchor() -> Vector3:
+	if _park.is_empty():
+		return HUB_POSITION + BUILDER_OFFSET
+	if _i2c_retired_history.is_empty() or not is_same(_park, _i2c_retired_history.back().retirement) or _park.completion.builder_id != _c2_worker().get_instance_id():
+		return Vector3.INF
+	return _park_origin
+
+func holds_destination(key: RefCounted) -> bool:
+	if _park.is_empty():
+		return true
+	var i: Dictionary = _park.handoff
+	return key == i.key and _park_origin == i.target and is_same(i, _scope().get_node("ConstructionPlans").supplied_destination(i, true))
+
+# A plan can disappear between receipt retirement and the next launch.
+# Recover the unassigned, empty worker physically before admitting another.
+func recover_transfer(driver: Node, cancelling: bool) -> bool:
+	if _park.is_empty() or (_job != null and not cancelling) or (_job == null and holds_destination(_park.handoff.key)):
+		return false
+	var worker := _c2_worker()
+	var frame := Engine.get_physics_frames()
+	if driver != _i2c_b_driver() or not driver._busy or not Engine.is_in_physics_frame() or frame == _fallback_frame or _i2b2_b_token != null or not _drone_inert(worker, _builder_anchor()) or not worker.global_basis.is_equal_approx(Basis.IDENTITY):
+		_quarantined = true
+		return true
+	_fallback_frame = frame
+	_park_origin = _park_origin.move_toward(HUB_POSITION + BUILDER_OFFSET, 2.0 * driver.QUANTUM)
+	worker.global_position = _park_origin
+	if _park_origin == HUB_POSITION + BUILDER_OFFSET:
+		_park = {}
+	return true
+
 func _drone_inert(drone: PrototypeConstructionWorkerDrone, expected: Vector3, independent := false) -> bool:
 	if not _live(drone) or drone.is_processing() or drone.is_physics_processing() or (not independent and not drone.global_position.is_equal_approx(expected)):
 		return false
@@ -682,7 +735,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			return &"builder_binding_invalid"
 	elif builder_count != 0:
 		return &"competing_builder_service"
-	if _i2b2_b_token == null and not _drone_inert(builder, HUB_POSITION + BUILDER_OFFSET):
+	if _i2b2_b_token == null and not _drone_inert(builder, _builder_anchor()):
 		return &"drone_not_inert"
 	if _i2b2_b_token != null:
 		for flag: String in DRONE_FLAGS:
@@ -695,7 +748,7 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 			return &"invalid_physical_services"
 		if _c_controller_ref != null and (_c_controller_ref.get_ref() != c or _c_stage_ref.get_ref() != stage):
 			return &"physical_service_identity_changed"
-		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or (_i2b2_b_token == null and not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, HUB_POSITION + BUILDER_OFFSET))):
+		if not logistics._i2b_c_scope_latched or not builder._i2b_c_scope_latched or builder._i2b_c_logistics_latched or (_i2b2_b_token == null and not builder.global_transform.is_equal_approx(Transform3D(Basis.IDENTITY, _builder_anchor()))):
 			return &"invalid_physical_role_guard"
 		if not _c_launched:
 			var independent := _b_helper() != null and _b_helper().freight.flying(logistics)
@@ -1948,12 +2001,16 @@ func builder_action_for_verification(site: ConstructionSite, caller: Node, actio
 	if motion or action == &"grant":
 		_i2b2_b_last_frame = frame
 	if action == &"dispatch":
+		if not _park.is_empty() and (site.global_transform != _park.handoff.pose or site.target_definition != _park.handoff.definition or not _drone_inert(_c2_worker(), _builder_anchor())):
+			return _c2_fail(&"transfer_identity_lost")
 		_i2b2_b_token = RefCounted.new()
 	_i2b2_b_action = action
 	_i2b2_b_delta = delta
 	_i2b2_b_permit = true
 	_i2b2_b_job_permit = action in [&"grant", &"work"]
 	var ok := c.run_action(self, _i2b2_b_token, action, delta, (_refs["builder"] as WeakRef).get_ref() as PrototypeConstructionWorkerDrone, site, _job, _guard_token, _a_escrow().snapshot().sealed, _a_allocation_order)
+	if ok and action == &"dispatch":
+		_park = {}
 	if ok and action == &"grant":
 		ok = _job.i2b2_b_grant_original(self, _guard_token, c.slot_token())
 	elif ok and action == &"work":
@@ -2297,7 +2354,7 @@ func i2b2_c_take_controller_permit(controller: Node, token: RefCounted, action: 
 		if _c2_phase != &"returning" or not _i2b2_c_post_terminal_valid(true):
 			return false
 	elif action == &"retire":
-		if _c2_phase != &"home" or not _i2b2_c_post_terminal_valid(true):
+		if not _can_retire() or not _i2b2_c_post_terminal_valid(true):
 			return false
 	else:
 		return false
@@ -2418,7 +2475,7 @@ func completion_action_for_verification(site: ConstructionSite, caller: Node, ac
 		return true
 	if _c2_phase not in [&"return_ready", &"returning", &"home"]:
 		return false
-	if (action == &"return_begin" and _c2_phase != &"return_ready") or (action == &"return_step" and _c2_phase != &"returning") or (action == &"retire" and _c2_phase != &"home"):
+	if (action == &"return_begin" and _c2_phase != &"return_ready") or (action == &"return_step" and _c2_phase != &"returning") or (action == &"retire" and not _can_retire()):
 		return false
 	if not _i2b2_c_post_terminal_valid(true):
 		return _c2_fail(&"post_terminal_dependency_fault")
@@ -2435,6 +2492,8 @@ func completion_action_for_verification(site: ConstructionSite, caller: Node, ac
 	if action == &"retire":
 		ok = controller.i2b2_c_retire(self, _i2b2_b_token, _c2_receipt)
 	else:
+		if action == &"return_step":
+			_direct = _destination()
 		ok = controller.i2b2_c_run_return(self, _i2b2_b_token, _c2_receipt, action, delta)
 	if not ok or _c2_permit != &"" or _quarantined or not _i2b2_c_post_terminal_valid(true):
 		return _c2_fail(&"completion_return_or_retirement_unproved")
@@ -2442,6 +2501,9 @@ func completion_action_for_verification(site: ConstructionSite, caller: Node, ac
 	_c2_delta = 0.0
 	if action == &"retire":
 		_c2_retirement = {"completion": _c2_receipt, "site_exit": _c2_exit_receipt, "home": _c2_worker().global_position, "frame": frame}
+		if _c2_phase == &"returning":
+			_c2_retirement.erase("home")
+			_c2_retirement["handoff"] = _direct
 		_c2_retirement.make_read_only()
 		_c2_phase = &"retired"
 		_plan_ref = null
@@ -3137,7 +3199,7 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 	var generation: RefCounted = _c2_receipt.generation if success else _i2c_cancel_intent.generation
 	var id: int = _c2_receipt.site_id if success else _i2c_cancel_intent.site_id
 	var committed := u1a_active_amount() if success else 0
-	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or (not helper.freight.flying(worker) and (worker.cargo_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED)) or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or builder.global_position.distance_to(HUB_POSITION + BUILDER_OFFSET) > 0.00001 or builder.get_flight_state() not in [PrototypeConstructionWorkerDrone.FlightState.DOCKED, PrototypeConstructionWorkerDrone.FlightState.IDLE] or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted + helper.received_ingots:
+	if not prior.valid or _u1a_guarded_count() != _u1a_prior_guarded_count() + (1 if success and (not _i2c_c_mode or not _i2c_c_losses.has(_c2_receipt.building_id)) else 0) or not _live(helper) or not helper.valid_ledger() or helper.has_claim() or helper._d_return_token != null or not _live(worker) or not _live(builder) or not _live(stage) or not _live(_a_escrow()) or not _live(_c_controller()) or not _live(_i2b2_b_controller()) or not _live(_a_allocator()) or not _a_allocator()._requests.is_empty() or not _a_allocator().get_allocations().is_empty() or is_instance_valid(_original_site()) or (not helper.freight.flying(worker) and (worker.cargo_amount() != 0 or worker.global_position.distance_to(HUB_POSITION + LOGISTICS_OFFSET) > 0.00001 or worker.get_flight_state() != PrototypeConstructionWorkerDrone.FlightState.DOCKED)) or builder.cargo_amount() != 0 or stage.physical_amount() != 0 or not _retirement_proved(builder) or helper.construction_stock() + int(prior.committed) + committed != 15 + int(prior.external) + helper._d_aux_balance + helper.crafted + helper.received_ingots:
 		return _i2c_cancel_fault(&"rearm_integrity_lost")
 	if success and not _i2b2_c_post_terminal_valid(true):
 		return _i2c_cancel_fault(&"rearm_success_unproved")
@@ -3176,6 +3238,10 @@ func i2c_rearm_for_verification(requester: Node, caller: Node, site: Constructio
 			_i2c_rearm_permit = &""
 			return _i2c_cancel_fault(&"rearm_partial_failure")
 	_i2c_retired_history.append(evidence)
+	if success and _c2_retirement.has("handoff"):
+		_park = _c2_retirement
+		_park_origin = _direct.target
+	_direct = {}
 	_i2c_rearm_busy = false
 	_i2c_rearm_receipt = {}
 	_i2c_reset_mission()

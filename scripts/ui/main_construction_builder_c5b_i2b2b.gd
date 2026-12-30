@@ -13,6 +13,8 @@ var _token: RefCounted
 var _slot: RefCounted
 var _expected: Transform3D
 var _home: Vector3
+var _destination: Vector3
+var _handoff := {}
 var _target: Vector3
 var _assignment: Dictionary = {}
 var _arrival: Dictionary = {}
@@ -56,7 +58,8 @@ func bind_original(owner: Node, token: RefCounted, worker: PrototypeConstruction
 	_job = job
 	_generation = generation
 	_token = token
-	_home = worker.global_position
+	_home = owner.HUB_POSITION + owner.BUILDER_OFFSET
+	_destination = _home
 	_target = site.global_position + Vector3.UP * 2.0
 	_expected = worker.global_transform
 	_assignment = {"job": job, "generation": generation, "token": token, "site_id": site.get_instance_id(), "builder_id": worker.get_instance_id(), "home": _home, "target": _target, "escrow": receipt, "allocation_order": order}
@@ -219,12 +222,14 @@ func i2b2_c_matches_completed(owner: Node, token: RefCounted, receipt: Dictionar
 		return false
 	if phase == &"returning":
 		return worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING
+	if phase == &"retired" and not _handoff.is_empty():
+		return is_same(_handoff, owner._direct) and worker.get_flight_state() == PrototypeConstructionWorkerDrone.FlightState.RETURNING and worker.global_position.distance_to(_handoff.target) <= 0.00001
 	if phase in [&"home", &"retired"]:
 		return worker.i2b2_c_home_proof(self, token, receipt)
 	return false
 
 func i2b2_c_take_drone_permit(worker: Node, token: RefCounted, action: StringName, target: Vector3, delta: float) -> bool:
-	if not i2b2_c_context() or not _busy or _worker == null or _worker.get_ref() != worker or token == null or token != _token or action != _drone_permit or action not in [&"return_begin", &"return_step"] or target != _home or delta != _delta:
+	if not i2b2_c_context() or not _busy or _worker == null or _worker.get_ref() != worker or token == null or token != _token or action != _drone_permit or action not in [&"return_begin", &"return_step"] or target != _destination or delta != _delta:
 		return false
 	_drone_permit = &""
 	return true
@@ -246,8 +251,9 @@ func i2b2_c_run_return(owner: Node, token: RefCounted, receipt: Dictionary, acti
 		if ok:
 			phase = &"returning"
 	else:
-		var predicted := _expected.origin.move_toward(_home, 2.0 * delta)
-		ok = worker.i2b2_c_return_step(self, token, receipt, delta)
+		_destination = owner._direct.get("target", _home)
+		var predicted := _expected.origin.move_toward(_destination, 2.0 * delta)
+		ok = worker.i2b2_c_return_step(self, token, receipt, delta, _destination)
 		_expected.origin = predicted
 		ok = ok and worker.global_transform.is_equal_approx(_expected)
 		if ok and worker.i2b2_c_home_proof(self, token, receipt):
@@ -258,8 +264,10 @@ func i2b2_c_run_return(owner: Node, token: RefCounted, receipt: Dictionary, acti
 	return ok and i2b2_c_matches_completed(owner, token, receipt)
 
 func i2b2_c_retire(owner: Node, token: RefCounted, receipt: Dictionary) -> bool:
-	if phase != &"home" or not i2b2_c_matches_completed(owner, token, receipt) or not bool(owner.call("i2b2_c_take_controller_permit", self, token, &"retire", 0.0)):
+	if phase not in [&"home", &"returning"] or not i2b2_c_matches_completed(owner, token, receipt) or not bool(owner.call("i2b2_c_take_controller_permit", self, token, &"retire", 0.0)):
 		return false
+	if phase == &"returning":
+		_handoff = owner._direct
 	phase = &"retired"
 	return true
 
@@ -346,6 +354,7 @@ func i2c_rearm(owner: Node, generation: RefCounted, receipt: Dictionary) -> bool
 	_assignment = {}
 	_arrival = {}
 	_completion = {}
+	_handoff = {}
 	_exit_seen = false
 	_drone_permit = &""
 	phase = &"idle"
