@@ -173,7 +173,10 @@ func _advance() -> void:
 	var terminal: StringName = a._c2_phase
 	if not helper.freight.records.is_empty():
 		var cancelling_active: bool = _intent.get("action") == &"cancel"
-		var can_dispatch: bool = not cancelling_active and cp == &"idle" and (a._job == null or (a._a_token != null and bp == &"working"))
+		# The carrier is released by the guarded return and escrow handoff.
+		# Builder allocation, flight, work and retirement do not own it.
+		var released := a._job == null or (a._a_token != null and a._c_controller().i2b_a_handoff_matches(a, a._a_token, a._a_escrow().snapshot().sealed))
+		var can_dispatch: bool = not cancelling_active and cp == &"idle" and released
 		if not helper.freight.step(helper, self, QUANTUM, can_dispatch):
 			a._quarantined = true
 			last_result = &"independent_custody_fault"
