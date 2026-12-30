@@ -41,7 +41,7 @@ func flying(worker: Node) -> bool:
 		return false
 	var lot: Dictionary = mission.lot
 	var loaded: bool = lot.state == "cargo"
-	return records.get(mission.key) == mission.record and is_same(mission.record.lots.get(lot.item), lot) and _drone.cargo_amount() == (lot.amount if loaded else 0) and _drone.cargo_item() == (lot.item if loaded else null) and not _drone.grants_worker_readiness()
+	return _drone._i2b_c_owner_valid(_owner._c_controller()) and is_same(records.get(mission.key), mission.record) and is_same(mission.record.lots.get(lot.item), lot) and _drone.cargo_amount() == (lot.amount if loaded else 0) and _drone.cargo_item() == (lot.item if loaded else null) and not _drone.grants_worker_readiness()
 
 func valid(helper: Node) -> bool:
 	if records.is_empty():
@@ -77,7 +77,7 @@ func valid(helper: Node) -> bool:
 func reserve(helper: Node, plan: Dictionary) -> bool:
 	var a: Node = helper.get_parent().get_node("OrdinaryConstructionAuthority")
 	var queue: Node = helper.get_parent().get_node("ConstructionPlans")
-	if helper.get_parent().scene_file_path != a.P5C_WORLD or a._quarantined or helper != a._b_helper() or not plan.authorized or not queue.pending.has(plan) or not is_instance_valid(plan.marker) or plan.marker.get_parent() != queue or not queue._covered(plan.rect) or not helper.valid_ledger():
+	if helper.get_parent().scene_file_path != a.P5C_WORLD or a._quarantined or not a._i2c_b_context() or not a._i2c_b_driver()._context() or plan.get("key") == null or plan.get("order", 0) <= 0 or helper != a._b_helper() or not plan.authorized or not queue.pending.has(plan) or not is_instance_valid(plan.marker) or plan.marker.get_parent() != queue or not queue._covered(plan.rect) or not helper.valid_ledger():
 		return false
 	if not a._c2_hub().available_nameplate_generation() or not a._plan_geometry(plan.pose, null, plan.definition):
 		return false
@@ -96,7 +96,7 @@ func reserve(helper: Node, plan: Dictionary) -> bool:
 	var costs: Dictionary = bill.get("materials", {INGOT: bill.amount}).duplicate()
 	costs.make_read_only()
 	var identity := {"key": plan.key, "order": plan.order, "id": plan.id, "marker": weakref(plan.marker),
-		"definition": plan.definition, "pose": plan.pose, "bill": costs, "target": plan.pose.origin + Vector3.UP * 2.0}
+		"definition": plan.definition, "route": plan.route, "pose": plan.pose, "bill": costs, "target": plan.pose.origin + Vector3.UP * 2.0}
 	identity.make_read_only()
 	var r := {"identity": identity, "lots": {}, "cancelled": false}
 	for item in [ORE, INGOT]:
@@ -230,6 +230,8 @@ func step(helper: Node, driver: Node, delta: float, dispatch: bool) -> bool:
 	var distance: float = _owner._c_controller().SPEED * delta
 	var target: Vector3 = mission.record.identity.target
 	var lot: Dictionary = mission.lot
+	if mission.phase in ["collect", "deliver"] and not queue._covered(queue._bounds(mission.record.identity.definition, mission.record.identity.pose)):
+		return cancel(helper, mission.key)
 	waiting = ""
 	match mission.phase:
 		"collect":
@@ -246,7 +248,12 @@ func step(helper: Node, driver: Node, delta: float, dispatch: bool) -> bool:
 				mission.phase = "deliver"
 		"deliver":
 			if _move(target, Flight.DELIVERY_OUTBOUND, distance):
-				if not _owner._plan_geometry(mission.record.identity.pose, null, mission.record.identity.definition):
+				# Evaluate this destination's saved belt route, independent
+				# of what the player is currently previewing.
+				queue.dispatch = mission.record.identity
+				var clear: bool = _owner._plan_geometry(mission.record.identity.pose, null, mission.record.identity.definition)
+				queue.dispatch = {}
+				if not clear:
 					return cancel(helper, mission.key)
 				lot.location = target
 				lot.arrival = mission.token

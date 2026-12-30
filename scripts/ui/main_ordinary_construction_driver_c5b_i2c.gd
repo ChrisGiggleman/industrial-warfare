@@ -218,6 +218,15 @@ func _advance() -> void:
 			if a._c_launched:
 				_send(&"recovery", site, &"cancel_begin")
 			else:
+				# A player can cancel in the single frame between promotion
+				# and queue admission. No Hub claim exists in that interval.
+				var book := helper.freight
+				if not a._authorized_unclaimed and book.matches(site, a._guard_token):
+					var key: RefCounted = book.assigned.key
+					book.assigned = {}
+					if not book.cancel(helper, key):
+						a._quarantined = true
+						return
 				_send(&"early_cancel", site, &"cancel")
 			return
 		if not powered:
@@ -388,6 +397,14 @@ func status_snapshot() -> Dictionary:
 	# the first flight and its custody through settlement.
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and _live(worker) and worker.cargo_item() == preload("res://data/items/test_ore.tres"):
 		result["cargo"] = 0
+	if _live(a._b_helper()):
+		var book := a._b_helper().freight
+		if not book.records.is_empty():
+			var held := book.away(a._b_helper().INGOT)
+			if book.flying(worker):
+				held -= int(result.cargo)
+				result["logistics"] = book.mission.phase
+			result["stage"] += held
 	result["accounted"] = int(result.stock) + int(result.cargo) + int(result.stage) + int(result.sealed) + int(result.committed)
 	return result
 

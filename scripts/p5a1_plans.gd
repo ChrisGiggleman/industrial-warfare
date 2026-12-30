@@ -111,7 +111,9 @@ func place(definition: BuildingDefinition, pose: Transform3D, route: Dictionary,
 		route = {"kind": "auto"}
 	route.make_read_only()
 	pending.append({"id": serial, "definition": definition, "pose": pose, "route": route,
-		"rect": rect, "marker": marker, "label": label, "authorized": direct})
+		"rect": rect, "marker": marker, "label": label, "authorized": direct, "order": 0, "key": RefCounted.new()})
+	if direct:
+		_authorize(pending.back())
 	_track_plan(pending.back(), marker)
 	return &"queued" if direct else &"planned"
 
@@ -126,10 +128,12 @@ func point_action(cancel: bool) -> bool:
 	for plan in pending:
 		if plan.rect.has_point(Vector2(hit.x, hit.z)):
 			if cancel:
+				if ledger.freight.records.has(plan.key) and not ledger.freight.records[plan.key].cancelled and not ledger.freight.cancel(ledger, plan.key):
+					return false
 				plan.marker.queue_free()
 				pending.erase(plan)
 			else:
-				plan.authorized = true
+				_authorize(plan)
 			return true
 	return false
 
@@ -137,7 +141,7 @@ func authorize_all() -> int:
 	var count := 0
 	for plan in pending:
 		if not plan.authorized:
-			plan.authorized = true
+			_authorize(plan)
 			count += 1
 	return count
 
@@ -169,6 +173,8 @@ func _settle_request() -> void:
 		submitting.marker.queue_free()
 		submitting = {}
 	elif driver._intent.is_empty() and adapter._cancel_blueprint_site(site):
+		if ledger.freight.assigned.get("key") == submitting.key:
+			ledger.freight.assigned = {}
 		submitting.marker.visible = true
 		var index := 0
 		while index < pending.size() and pending[index].id < submitting.id:
@@ -180,6 +186,101 @@ func _settle_request() -> void:
 func _physics_process(_delta: float) -> void:
 	if not submitting.is_empty():
 		_settle_request()
+	if get_parent().scene_file_path == authority.P5C_WORLD:
+		_independent(hub.available_nameplate_generation() > 0 and $"../PowerAllocator".spare_generation_for(hub.get_power_node()) >= 7)
+	else:
+		_sequential()
+	status.text = "Power radius %.1f   •   %d plans   •   E authorize   Ctrl+E all   X cancel" % [radius(), pending.size()]
+	if get_parent().has_node("ElectricalCoverage"):
+		status.text = "O electric  %.1f   •   %d plans   •   E / Ctrl+E all   X cancel" % [radius(), pending.size()]
+	if not ledger.freight.waiting.is_empty():
+		status.text += "   •   " + ledger.freight.waiting
+	elif ledger.freight.mission.get("phase") in ["recover", "refund"]:
+		status.text += "   •   Recovering #%d" % ledger.freight.mission.record.identity.id
+	if adapter.placement_mode_active and not adapter.demolition_mode_active and not adapter._blueprint_area_selection_mode:
+		var selected: BuildingDefinition = adapter._get_selected_building_definition()
+		if selected != null:
+			status.text += "   •   " + selected.display_name + "   •   " + adapter.placement_feedback
+
+# A plan receives its place in line once. Individual authorizations can
+# arrive in a different order from placement. Bulk orders keep plan order.
+var authorization_serial := 0
+
+func _authorize(plan: Dictionary) -> void:
+	if plan.order == 0:
+		authorization_serial += 1
+		plan.order = authorization_serial
+	plan.authorized = true
+
+func _independent(powered: bool) -> void:
+	var book: RefCounted = ledger.freight
+	var queue: Array[Dictionary] = []
+	for p in pending.duplicate():
+		if not is_instance_valid(p.marker) or p.marker.is_queued_for_deletion() or p.marker.get_parent() != self:
+			if book.records.has(p.key) and not book.records[p.key].cancelled:
+				book.cancel(ledger, p.key)
+			pending.erase(p)
+		elif p.authorized:
+			queue.append(p)
+	queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.order < b.order)
+	var next := {}
+	var idle: bool = submitting.is_empty() and authority._job == null and not authority._i2c_rearm_busy and Engine.get_physics_frames() != authority._i2c_rearm_frame and book.mission.is_empty()
+	var active: bool = authority._authorized_unclaimed and authority._i2c_cancel_phase == &"idle"
+	for p in queue:
+		p.reason = "Materials"
+		if authority._quarantined:
+			p.reason = "Authority stopped"
+			continue
+		if book.records.has(p.key) and book.records[p.key].cancelled:
+			p.reason = "Recovering"
+			continue
+		if not hub.available_nameplate_generation() or not _covered(p.rect):
+			p.reason = "Power"
+			continue
+		if book.records.has(p.key):
+			if not book.ready(p.key):
+				p.reason = "Reserved"
+				if book.mission.get("key") == p.key:
+					p.reason = "Delivering"
+				continue
+			p.reason = "Supplied - waiting for builder"
+			if not idle or not next.is_empty():
+				continue
+		elif not ledger.can_fund(ledger.read_bill(p.definition)):
+			continue
+		elif active or not book.records.is_empty():
+			dispatch = p
+			p.reason = "Reserved" if book.reserve(ledger, p) else "Blocked"
+			dispatch = {}
+			continue
+		elif not idle or not next.is_empty():
+			p.reason = "Awaiting reservation"
+			continue
+		if not powered:
+			p.reason = "Power"
+			continue
+		dispatch = p
+		var clear: bool = authority._plan_geometry(p.pose, null, p.definition)
+		dispatch = {}
+		if clear and authority.preflight_snapshot().can_plan:
+			next = p
+			p.reason = "Starting"
+		else:
+			p.reason = "Blocked"
+	for p in pending:
+		var caption := "#%d  %s" % [p.id, p.get("reason", "E to start")]
+		if p.has("flow"):
+			caption += p.turn_caption
+		if p.label.text != caption:
+			p.label.text = caption
+		p.label.modulate = Color("#ffdb88") if p.authorized else Color("#bcefff")
+	if not next.is_empty():
+		_submit(next)
+		if not submitting.is_empty() and book.ready(next.key):
+			if not book.bind(next, authority._original_site(), authority._guard_token):
+				authority._quarantined = true
+
+func _sequential() -> void:
 	var next := {}
 	var busy: bool = not submitting.is_empty() or is_instance_valid(authority._original_site()) or authority._i2c_rearm_busy or Engine.get_physics_frames() == authority._i2c_rearm_frame
 	var powered: bool = hub.available_nameplate_generation() and $"../PowerAllocator".spare_generation_for(hub.get_power_node()) >= 7
@@ -217,10 +318,3 @@ func _physics_process(_delta: float) -> void:
 		plan.label.modulate = Color("#ffdb88") if plan.authorized else Color("#bcefff")
 	if not next.is_empty():
 		_submit(next)
-	status.text = "Power radius %.1f   •   %d plans   •   E authorize   Ctrl+E all   X cancel" % [radius(), pending.size()]
-	if get_parent().has_node("ElectricalCoverage"):
-		status.text = "O electric  %.1f   •   %d plans   •   E / Ctrl+E all   X cancel" % [radius(), pending.size()]
-	if adapter.placement_mode_active and not adapter.demolition_mode_active and not adapter._blueprint_area_selection_mode:
-		var selected: BuildingDefinition = adapter._get_selected_building_definition()
-		if selected != null:
-			status.text += "   •   " + selected.display_name + "   •   " + adapter.placement_feedback
