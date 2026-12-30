@@ -24,15 +24,16 @@ func _orders() -> void:
 		assert(not freight.reserve(ledger, p))
 	_pass("L01", "bulk authorization locks complete bills once against fifteen physical ingots")
 	var worker := authority._c_worker()
-	assert(await _wait(func() -> bool: return freight.mission.get("phase") == "deliver", "overlap"))
+	# The first extra belt is now supplied before work. Keep the original
+	# in-work loaded flight and arrival assertions on the next belt.
+	assert(await _wait(func() -> bool: return freight.ready(keys[0]) and freight.mission.get("phase") == "deliver", "overlap"))
 	assert(worker.cargo_amount() == 1 and worker.cargo_item() == INGOT and _snap().elapsed > 0)
 	var token: RefCounted = authority._guard_token
 	var from_dock := worker.global_position
-	assert(await _wait(func() -> bool: return freight.ready(keys[0]), "B"))
-	assert(worker.global_position.is_equal_approx(ROW[0] + Vector3.UP * 2) and from_dock.distance_to(worker.global_position) > 1 and worker.cargo_amount() == 0)
-	assert(authority._guard_token == token and authority._job.state == ConstructionJob.State.CONSTRUCTING)
-	_pass("L02", "second destination physically receives cargo during first job")
 	assert(await _wait(func() -> bool: return freight.ready(keys[1]), "C"))
+	assert(worker.global_position.is_equal_approx(ROW[1] + Vector3.UP * 2) and from_dock.distance_to(worker.global_position) > 1 and worker.cargo_amount() == 0)
+	assert(authority._guard_token == token and authority._job.state == ConstructionJob.State.CONSTRUCTING)
+	_pass("L02", "another destination physically receives cargo during active work")
 	assert(freight.ready(keys[0]) and _snap().accounted == 15 and _snap().stage == 2)
 	assert(started.size() == 1 and authority._guard_token == token and _snap().elapsed < 18)
 	print("TWO SUPPLIED ", _snap().elapsed, " Hub ", stock.get_amount(INGOT))
