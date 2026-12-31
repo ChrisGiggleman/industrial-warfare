@@ -1,0 +1,4 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,opening_state.tscn,5,p5c_controlled_12,8ba5acb825be58984d20c7d0d5391950d834ae0f,accepted_developer_local
+2,opening_industry.tscn,4,p5c_controlled_12,8ba5acb825be58984d20c7d0d5391950d834ae0f,accepted_developer_local
+3,opening_transactions.tscn,3,p5c_radius9,8ba5acb825be58984d20c7d0d5391950d834ae0f,accepted_developer_local
