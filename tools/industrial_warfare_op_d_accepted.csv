@@ -1,0 +1,3 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,exploration_checks.tscn,30,opd_p5c_radius9,955ae407ccc6718e293d9d6573158444cf438ae3,accepted_developer_local
+2,exploration_factory.tscn,1,opd_p5c_radius9,955ae407ccc6718e293d9d6573158444cf438ae3,accepted_developer_local
