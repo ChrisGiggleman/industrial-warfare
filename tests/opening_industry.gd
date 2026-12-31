@@ -1,0 +1,117 @@
+extends "res://tests/p5c_checks.gd"
+
+const OP := preload("res://scripts/opening_progression.gd")
+var op: OP
+
+func _candidate() -> void:
+	assert(await _fresh())
+	get_window().grab_focus()
+	assert(plans.radius() == 12 and authority.opening_observer == null)
+	op = OP.new()
+	world.add_child(op)
+	assert(authority.opening_observer == op and op.snapshot().events == 0)
+
+func _industry() -> void:
+	await _candidate()
+	_supply(4)
+	_tap(KEY_C)
+	assert(await _wait(func(): return ledger.crafted == 1, "attended craft", 450))
+	assert(op.snapshot().ingots == 0 and op.snapshot().phase == OP.Phase.WAITING)
+	await _open(KEY_8, true)
+	assert(await _put(FAR))
+	_target(FAR)
+	_key(KEY_X)
+	assert(plans.pending.is_empty() and op.snapshot().events == 0)
+	_pass("I01", "starting stock, attended crafting and cancelled Press excluded")
+	await _open(KEY_4, false)
+	assert(await _put(MILL))
+	_action(&"toggle_placement_mode")
+	assert(await _wait(func(): return op.snapshot().current == 1, "direct completion", 2000))
+	assert(authority._i2c_retired_history.is_empty())
+	var building := _at(SM, MILL)
+	op.completed(building, SM)
+	assert(op.snapshot().current == 1 and await _wait(_idle, "retire"))
+	var mill := building.get_node("ProducerComponent") as ProducerComponent
+	assert(mill.input_inventory.add_item(ORE, 6) == 6)
+	assert(await _wait(func(): return mill.production_progress > 0.5, "smelting", 180))
+	generator.pressed.emit()
+	await _frames(6)
+	assert(not mill.try_complete_recipe_cycle() and op.snapshot().ingots == 0)
+	var out := mill.output_inventory
+	var capacity := out.max_capacity
+	assert(out.add_item(INGOT, capacity) == capacity)
+	generator.pressed.emit()
+	await _frames(140)
+	assert(op.snapshot().ingots == 0 and out.is_full())
+	assert(out.remove_item(INGOT, capacity))
+	assert(await _wait(func(): return op.snapshot().ingots == 2, "two outputs", 340))
+	assert(out.get_amount(INGOT) == 2)
+	generator.pressed.emit()
+	await _frames(5)
+	var before := mill.input_inventory.get_amount(ORE)
+	assert(mill.input_inventory.remove_item(ORE, 2) and out.add_item(INGOT, 1) == 1)
+	mill._rollback_recipe_cycle({ORE: 2}, {INGOT: 1})
+	assert(mill.input_inventory.get_amount(ORE) == before and out.get_amount(INGOT) == 2)
+	var bin := InventoryComponent.new()
+	bin.max_capacity = 2
+	add_child(bin)
+	assert(out.transfer_to(bin, INGOT, 1) == 1 and op.snapshot().ingots == 2)
+	_pass("I02", "direct completion before retirement, outage, blockage, two outputs, rollback and transfer")
+	var hp := building.get_node("BuildingHealthComponent") as BuildingHealthComponent
+	assert(hp.take_damage(hp.max_health) > 0)
+	assert(op.snapshot().current == 0 and op.snapshot().peak == 1 and op.snapshot().ingots == 2)
+	await _frames(5)
+	generator.pressed.emit()
+	await _open(KEY_8, true)
+	assert(await _put(FAR) and await _finish_queue())
+	assert(op.snapshot().current == 1 and op.snapshot().peak == 1)
+	var press := _at(PRESS, FAR)
+	await _open(KEY_8, true)
+	_action(&"demolish_selected")
+	assert(adapter._handle_guarded_player_demolition(press))
+	assert(op.snapshot().current == 0 and op.snapshot().peak == 1)
+	_action(&"secondary_action")
+	await _frames(6)
+	await _open(KEY_8, true)
+	assert(await _put(Vector3(1.5, 0, 1.5)) and await _finish_queue())
+	assert(op.snapshot().current == 1 and op.snapshot().peak == 1 and op.snapshot().ingots == 2)
+	_pass("I03", "combat salvage, blueprint completion, demolition and replacement preserve peak")
+
+func _receipts() -> void:
+	await _candidate()
+	await _open(KEY_9, true)
+	assert(await _put(BIN_A) and await _put(BIN_B))
+	await _open(KEY_5, true, 3)
+	for point in [BIN_A, BIN_B]:
+		assert(await _put(point - Vector3.RIGHT))
+	assert(await _finish_queue())
+	assert(op.snapshot().current == 0 and op.snapshot().events == 2)
+	for point in [BIN_A, BIN_B]:
+		var silo := _at(SILO, point)
+		var belt := _at(BELT, point - Vector3.RIGHT) as ConveyorSegment
+		var cargo := belt.get_node("CargoInventory") as InventoryComponent
+		var stockpile: InventoryComponent = supply._stock(silo)
+		var count: int = op.snapshot().deliveries
+		assert(stockpile.add_item(AMMO, 16) == 16)
+		assert(cargo.add_item(AMMO, 1) == 1 and not ConveyorBuildingTransfer.try_unload_from_belt(belt))
+		assert(_draw(point, 16).moved == 16 and cargo.remove_item(AMMO, 1))
+		assert(cargo.add_item(INGOT, 1) == 1 and not ConveyorBuildingTransfer.try_unload_from_belt(belt))
+		assert(cargo.remove_item(INGOT, 1) and op.snapshot().deliveries == count)
+		assert(cargo.add_item(AMMO, 1) == 1 and ConveyorBuildingTransfer.try_unload_from_belt(belt))
+		assert(_draw(point, 1).moved == 1 and stockpile.get_total_amount() == 0)
+		assert(op.snapshot().deliveries == count + 1 and op.snapshot().first.kind == "receipt")
+		var hp := silo.get_node("BuildingHealthComponent") as BuildingHealthComponent
+		assert(hp.take_damage(hp.max_health) > 0)
+		assert(cargo.add_item(AMMO, 1) == 1 and not ConveyorBuildingTransfer.try_unload_from_belt(belt))
+		assert(op.snapshot().deliveries == count + 1)
+	_pass("I04", "two physical lanes, no gun, full, wrong, injected, immediate draw and destroyed endpoints")
+
+func _run() -> void:
+	get_tree().create_timer(280).timeout.connect(func(): get_tree().quit(2))
+	await _industry()
+	await _receipts()
+	assert(passes == 4)
+	world.queue_free()
+	await _frames(5)
+	print("OPENING VERIFIED 4")
+	get_tree().quit()

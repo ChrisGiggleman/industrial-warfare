@@ -315,6 +315,10 @@ static func try_unload_from_belt(
 	)
 
 	if transferred == 1:
+		if port.has_meta(&"opening_observer"):
+			var observer: Node = port.get_meta(&"opening_observer")
+			if is_instance_valid(observer):
+				observer.delivered(port, item, belt)
 		if tracked:
 			splitter.record_input_arrival(port, item, arrival)
 		elif merge_tracked:

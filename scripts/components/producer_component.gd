@@ -1,6 +1,8 @@
 extends Node
 class_name ProducerComponent
 
+var opening_observer: Node
+
 
 # =============================================================================
 # PRODUCTION SETTINGS
@@ -517,6 +519,8 @@ func try_complete_recipe_cycle() -> bool:
 	# =============================================================================
 
 	# All inputs were consumed and all outputs were stored.
+	if is_instance_valid(opening_observer):
+		opening_observer.manufactured(self, produced_outputs)
 	return true
 
 

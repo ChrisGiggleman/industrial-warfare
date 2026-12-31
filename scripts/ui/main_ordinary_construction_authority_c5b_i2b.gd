@@ -1,6 +1,8 @@
 extends Node
 class_name MainOrdinaryConstructionAuthorityC5BI2B
 
+var opening_observer: Node
+
 # I2B1-A: separate exact-scope foundation, original guarded job and
 # test-only unclaimed queue transition. No inventory or work permissions.
 @export var enable_foundation: bool = false
@@ -2436,6 +2438,8 @@ func _c2_terminal(site: ConstructionSite, delta: float) -> bool:
 	if not site.i2b2_c_finalize_site(self, _guard_token) or _c2_permit != &"" or _quarantined:
 		return _c2_fail(&"completion_site_finalize_unproved")
 	_c2_busy = false
+	if is_instance_valid(opening_observer):
+		opening_observer.completed(_c2_building(), site.target_definition)
 	return true
 
 func completion_action_for_verification(site: ConstructionSite, caller: Node, action: StringName, delta: float = 0.0) -> bool:
@@ -3410,6 +3414,8 @@ func _i2c_c_finish_loss(service: Node, ticket: RefCounted, source: Node3D, cache
 	var receipt := {"ticket": ticket, "source": weakref(source), "building_id": id, "generation": completion.generation, "job": completion.job, "site_id": completion.site_id, "commit": completion.commit, "transform": completion.transform, "cause": pending.cause, "phase": pending.phase, "cargo": pending.cargo, "credited": credited, "cache_id": cache.get_instance_id(), "cache": weakref(cache), "frame": Engine.get_physics_frames()}
 	receipt.make_read_only()
 	_i2c_c_losses[id] = receipt
+	if is_instance_valid(opening_observer):
+		opening_observer.lost(id)
 	_i2c_c_pending_loss = {}
 	source.tree_exiting.connect(_i2c_c_loss_exit.bind(id, ticket), CONNECT_ONE_SHOT)
 	return true
