@@ -439,7 +439,11 @@ func _refresh_hud() -> void:
 		display_text += "\nAuthorization: %s" % s.authorization_feedback
 		if s.covered_corners >= 0:
 			display_text += " | Footprint coverage: %s/4" % s.covered_corners
-		display_text += ("\nEnemy preparation: %ds" % ceili(s.preparation_remaining)) if s.preparation_remaining > 0.0 else "\nEnemy phase: active"
+		var response := get_parent().get_node_or_null("OrganizedResponse")
+		if response != null:
+			display_text += "\n" + response.status_text()
+		else:
+			display_text += ("\nEnemy preparation: %ds" % ceili(s.preparation_remaining)) if s.preparation_remaining > 0.0 else "\nEnemy phase: active"
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"]:
 		display_text = display_text.replace("Hub: %s/40" % s.stock, "Hub ingots: %s" % s.stock)
 	if get_parent().scene_file_path in ["res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"]:
