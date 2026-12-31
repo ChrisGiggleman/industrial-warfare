@@ -24,6 +24,7 @@ var _deliveries := 0
 var _live := {}
 var _seen := {}
 var _facts := []
+var _causes: Array[String] = []
 var _authority: Node
 var _bindings := {}
 var _bindings_count := 0
@@ -77,6 +78,17 @@ func snapshot() -> Dictionary:
 	result.make_read_only()
 	return result
 
+# Diagnostic tie context. The first fact and deadline never change.
+func first_causes() -> Array[String]:
+	return _causes.duplicate()
+
+func exploration(sender: Node, kind: String, source: int) -> bool:
+	if not is_instance_valid(_authority) or not is_instance_valid(sender) or not sender.is_inside_tree():
+		return false
+	if sender != get_parent().get_node_or_null("Exploration") or sender.is_queued_for_deletion():
+		return false
+	return kind in ["territory", "detection"] and _record(kind, source)
+
 # Identity is scoped by session, successful construction ordinal, operation and
 # committed inventory revision. There is no polling or deferred revalidation.
 func _record(kind: String, source: int, revision := 0, amount := 1) -> bool:
@@ -86,13 +98,20 @@ func _record(kind: String, source: int, revision := 0, amount := 1) -> bool:
 	if _seen.has(key):
 		return false
 	var category: String = _live.get(source, "")
-	if kind in INDUSTRY or kind == "silo":
+	var qualifies := false
+	if kind in ["territory", "detection"]:
+		# These are separate authored namespaces, never construction ordinals.
+		if source != 1 or revision != 0 or amount != 1:
+			return false
+		qualifies = true
+	elif kind in INDUSTRY or kind == "silo":
 		if revision != 0 or amount != 1 or source != _bindings_count + 1:
 			return false
 		_bindings_count += 1
 		_live[source] = kind
 		if kind in INDUSTRY:
 			_current += 1
+			qualifies = _peak < _rules.buildings and _current >= _rules.buildings
 			_peak = maxi(_peak, _current)
 	elif kind == "loss":
 		if category.is_empty() or amount != 1 or revision != 0:
@@ -101,8 +120,10 @@ func _record(kind: String, source: int, revision := 0, amount := 1) -> bool:
 		if category in INDUSTRY:
 			_current -= 1
 	elif kind == "output" and category == "smelter" and revision > 0:
+		qualifies = _ingots < _rules.ingots and _ingots + amount >= _rules.ingots
 		_ingots += amount
 	elif kind == "receipt" and category == "silo" and amount == 1 and revision > 0:
+		qualifies = _deliveries == 0
 		_deliveries += 1
 	else:
 		return false
@@ -110,7 +131,9 @@ func _record(kind: String, source: int, revision := 0, amount := 1) -> bool:
 	var fact := {"kind": kind, "source": source, "revision": revision, "amount": amount, "at": _time}
 	fact.make_read_only()
 	_facts.append(fact)
-	if _phase == Phase.WAITING and (_deliveries > 0 or _ingots >= _rules.ingots or _current >= _rules.buildings):
+	if qualifies and (_phase == Phase.WAITING or _first.at == _time):
+		_causes.append(kind)
+	if _phase == Phase.WAITING and qualifies:
 		_first = fact
 		_deadline = _time + _rules.seconds
 		_phase = Phase.PREPARING

@@ -1,5 +1,9 @@
 extends CharacterBody3D
 
+# Only collision-resolved travel has this provenance. Position assignments
+# (deployment, relocation, reconstruction) never create a swept path.
+signal walked(start: Vector3, finish: Vector3)
+
 @export var speed := 4.0
 @export var reach := 1.5
 @export var capacity := 8
@@ -148,7 +152,10 @@ func walk(direction: Vector3, delta: float) -> void:
 	var next := global_position + step
 	var ground := PhysicsRayQueryParameters3D.create(next + Vector3.UP, next - Vector3.UP, 1)
 	if get_world_3d().direct_space_state.intersect_ray(ground).get("collider") == get_node("../Ground/StaticBody3D"):
+		var start := global_position
 		move_and_collide(step)
+		if global_position != start:
+			walked.emit(start, global_position)
 
 func _physics_process(delta: float) -> void:
 	_seconds -= delta

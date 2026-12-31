@@ -57,5 +57,5 @@ func status_text() -> String:
 	if s.phase == OP.Phase.WAITING:
 		return "Organized: waiting for progression • %.1fs%s" % [s.time, warning]
 	var phase := "Preparation: %ds left" % ceili(s.deadline - s.time) if s.phase == OP.Phase.PREPARING else "Organized response active"
-	var reason: String = {"receipt": "Silo delivery", "output": "Ingots"}.get(s.first.kind, "Industry built")
+	var reason: String = {"receipt": "Silo delivery", "output": "Ingots", "territory": "Territory 1", "detection": "Observer 1"}.get(s.first.kind, "Industry built")
 	return "%s • %.1fs%s\n%s at %.2f • due %.2f • released %d" % [phase, s.time, warning, reason, s.first.at, s.deadline, release_count]
