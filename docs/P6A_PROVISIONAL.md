@@ -1,0 +1,10 @@
+# P6A • automated-verified provisional checkpoint
+
+Development branch feature/u1b-universal-timed-construction. Base 57b713675fe7a2fd7e520c5674579929fb9a8a14. Implementation 29d9082ca8ee8d9a3c6a9c624fcba3fb3e76d592, tree bebf23841a004ebb3943a8216d29a61e0cebe5a9.
+Genuine developer F5 DEFERRED — NOT PERFORMED. Accepted gameplay d897d4f0e006f7a903ed7815b092054adf1bb2f1 and engineering 8eab29bec7d03532ccaa0937cd499e4ac7e4ae86 remain unchanged at 179 suites / 1,915 sections. No promotion. Historical expedition and fortified_candidate remain accessible.
+
+Rendered survival 4/4 and expedition compatibility 8/8. Developer review pending.
+
+Temporary tuning 40 hull, 90+10 cell, 6/s at one spare local power. F6 toggles the single utility welder beside Hub. No powered travel. Existing melee values 10 per second at 1.55, confirmed observer or unobstructed moving zombie contact. No chase redesign. Lock case exercises confirmed observer, Build defeat and no repeat. Moving interception and obstruction need separate integration coverage. Hull attempt excluded charging from new audit and exposed direct Build reopening. Cell still exposed direct command. Fixed at adapter. Down is terminal here until P6D. Cargo transfer follows in P6C.
+
+Rendered Godot 4.6.2 D3D12 Forward+ case Lock. Evidence E:\GameDev\Industrial-Warfare-Regression-Evidence\C48-9c146ec9f9054c0daa3a990850553fb9 (29 files). Copy E:\GameDev\Industrial-Warfare-P01-Staging\C48-9c146ec9f9054c0daa3a990850553fb9\P6A-F5\project/project.godot (1402 verified inputs), survival_candidate launcher only. Session state only. Use prior launcher or base checkpoint for rollback. Changed paths scripts/p2a_commander.gd, scripts/components/zombie_approach_component.gd, scripts/components/zombie_melee_component.gd, scripts/distribution.gd, scripts/survival.gd, scripts/survival_candidate.gd, scenes/core/survival_candidate.tscn, tests/survival_fixture.gd, tests/survival_checks.gd, tests/survival_checks.tscn, scripts/ui/main_ordinary_construction_interaction_c5b_i2b.gd.
