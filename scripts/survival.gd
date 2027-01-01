@@ -10,6 +10,11 @@ const SLOT := &"utility"
 @onready var hub: Node3D = $"../MainHub"
 @onready var net: Node = $"../Distribution"
 @onready var watch: Node = $"../Exploration"
+@export var rebuild_seconds := 3.0
+var rebuild := preload("res://scripts/reconstruction.gd").new()
+var failed := false
+var remaining := 0.0
+var landing: Transform3D
 var recovery := preload("res://scripts/field_recovery.gd").new()
 var repair := preload("res://scripts/field_repair.gd").new()
 var hp := CombatHealthComponent.new()
@@ -30,6 +35,9 @@ func _ready() -> void:
 	process_physics_priority = 55
 	add_child(repair)
 	add_child(recovery)
+	add_child(rebuild)
+	landing = actor.global_transform
+	hub.get_health().health_depleted.connect(_failure)
 	energy = capacity()
 	hp.name = "HealthComponent"
 	hp.max_health = hull
@@ -87,6 +95,7 @@ func defeat() -> void:
 		return
 	down = true
 	defeats += 1
+	remaining = rebuild_seconds
 	repair.cancel()
 	recovery.cancel()
 	recovery.drop_pack()
@@ -97,6 +106,25 @@ func defeat() -> void:
 	actor.hide()
 	actor.get_node("Display/Readout").hide()
 
+func _failure() -> void:
+	failed = true
+	down = true
+	readout.text = "EXPEDITION FAILED   •   Central Hub destroyed"
+	readout.modulate = Color("ff9885")
+	world.process_mode = PROCESS_MODE_DISABLED
+
+func _reassemble() -> void:
+	if failed or not down or remaining > 0 or not hub.get_health().is_intact():
+		return
+	actor.global_transform = landing
+	actor._reset_input()
+	actor._rig._latch_held()
+	hp.current_health = hull
+	actor.show()
+	actor.get_node("Display/Readout").show()
+	down = false
+	watch.rebase()
+
 func _input(event: InputEvent) -> void:
 	if down and (event is InputEventKey or event is InputEventAction or event is InputEventMouse):
 		get_viewport().set_input_as_handled()
@@ -106,6 +134,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _physics_process(delta: float) -> void:
+	if failed:
+		return
+	if down:
+		remaining = maxf(0,remaining-delta)
+		_reassemble()
 	delay = maxf(0,delay-delta)
 	if not down and delay == 0 and watch.sight == "Confirmed" and watch._observer_alive() and exposed(watch.observer,observer_attack.attack_range):
 		hp.take_damage(observer_attack.attack_damage)
@@ -115,7 +148,7 @@ func _physics_process(delta: float) -> void:
 	if recovery.rounds:
 		line += "\n%d rounds · Z to unload at Silo" % recovery.rounds
 	if down:
-		line = "COMMANDER DOWN   •   Hull 0"
+		line = "COMMANDER DOWN   •   Hub reconstruction %.1f s" % remaining
 	if readout.text != line:
 		readout.text = line
 		readout.modulate = Color("ff9885") if down else Color("b3ffe6")

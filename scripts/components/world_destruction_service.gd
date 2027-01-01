@@ -279,6 +279,10 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 		world.remove_child(cache)
 		cache.free()
 		return null
+	var life := world.get_node_or_null("Survival")
+	var snapshot: Dictionary = {}
+	if life != null and cause == &"combat":
+		snapshot = life.rebuild.capture(source,authority._i2c_c_pending_loss.completion)
 	if not DestructionTransaction.try_destroy(source, cache.inventory):
 		_c_loss.permit = &"abort"
 		authority.call("_i2c_c_abort_loss", self, ticket)
@@ -309,9 +313,9 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 		authority.set("_quarantined", true)
 		return null
 	successful_destructions += 1
-	var life := world.get_node_or_null("Survival")
 	if life != null:
 		life.recovery.salvage(cache,source)
+		life.rebuild.remember(snapshot)
 	var interaction := world.get_node_or_null("WorldInteraction")
 	if is_instance_valid(interaction) and interaction.get("selected_object") == source:
 		interaction.call("_select_object", null)

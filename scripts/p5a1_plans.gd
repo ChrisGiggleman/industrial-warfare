@@ -161,6 +161,8 @@ func _submit(plan: Dictionary) -> void:
 	if not is_instance_valid(site):
 		plan.label.text = "#%d  Site blocked" % plan.id
 		return
+	if plan.has("replaces"):
+		site.job.set_meta(&"replaces",plan.replaces)
 	if plan.definition == authority.SILO:
 		site.job.set_meta(&"silo_order", plan.id)
 	pending.erase(plan)

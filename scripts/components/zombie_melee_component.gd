@@ -70,7 +70,7 @@ func _physics_process(delta: float) -> void:
 		not is_instance_valid(target)
 		or not target.is_inside_tree()
 		or target.is_queued_for_deletion()
-		or not target.is_in_group("player_built")
+		or (not target.is_in_group("player_built") and (life == null or target != life.hub))
 		or target.is_in_group("construction_preview")
 	):
 		attack_status = "No Structure"
@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		building_health = target.get_node_or_null(
 			"BuildingHealthComponent"
 		) as BuildingHealthComponent
-		if not is_instance_valid(runtime) or not is_instance_valid(building_health):
+		if (not is_instance_valid(runtime) and (life == null or target != life.hub)) or not is_instance_valid(building_health):
 			attack_status = "Undamageable"
 			return
 		if not building_health.is_intact():

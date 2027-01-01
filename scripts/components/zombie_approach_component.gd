@@ -89,6 +89,9 @@ func find_nearest_structure() -> Node3D:
 			closest_squared = distance_squared
 			closest = structure
 
+	var life := mover.get_node_or_null("../Survival")
+	if closest == null and life != null and life.hub.get_health().is_intact():
+		return life.hub
 	return closest
 
 
