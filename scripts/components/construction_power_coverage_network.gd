@@ -170,6 +170,9 @@ func footprint_covered_corners(placement: Transform3D, footprint: Vector2i, deta
 	for i in 4:
 		corners[i] = placement * corners[i]
 	detail.assign({"corners": corners, "source": 0, "mask": 0})
+	var grid := get_parent().get_node_or_null("Distribution")
+	if grid != null:
+		return grid.corner_count(detail)
 	var best := 0
 	for power_node: ConstructionPowerNetworkNode in get_energized_nodes():
 		var count := 0

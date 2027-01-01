@@ -125,13 +125,18 @@ func command(gate: Node3D, mode: int, opened := false) -> bool:
 		return false
 	gates[gate].mode = mode
 	gates[gate].manual = opened
-	gates[gate].hand = mode == 3 and world.get_node("Industry").budget.get("supply",0) == 0
+	var grid := world.get_node_or_null("Distribution")
+	gates[gate].hand = mode == 3 and (not grid.online(grid.consumer(gate)) if grid != null else world.get_node("Industry").budget.get("supply",0) == 0)
 	return true
 
 # Called once by the allocator after construction, crafting, shots and industry.
-func settle_gates(free: int, online: bool, delta: float) -> int:
+func settle_gates(free: int, online: bool, delta: float, grid: Node = null) -> int:
 	var drawn := 0
-	for gate in gates:
+	var sequence := gates.keys()
+	if grid != null and sequence.size() > 1:
+		var offset := Engine.get_physics_frames() % sequence.size()
+		sequence = sequence.slice(offset)+sequence.slice(0,offset)
+	for gate in sequence:
 		var g: Dictionary = gates[gate]
 		g.power = 0
 		if gate.is_queued_for_deletion():
@@ -146,15 +151,25 @@ func settle_gates(free: int, online: bool, delta: float) -> int:
 		if not want and occupied(gate.global_position):
 			g.status = "Occupied"
 			continue
+		var account := {}
+		if grid != null:
+			var id: int = grid.consumer(gate)
+			online = grid.online(id)
+			account = grid.circuits.get(id,{})
+			if not account.is_empty():
+				account.demand += demand
 		if online:
 			g.hand = false
 		var hand: bool = not online and g.mode == 3 and near and g.hand
-		if not hand and (not online or free-drawn < demand):
+		if not hand and (not online or (free-drawn if grid == null else int(account.get("free",0))) < demand):
 			g.status = "No power"
 			continue
 		if not hand:
 			g.power = demand
 			drawn += demand
+			if grid != null:
+				account.free -= demand
+				account.gates += demand
 		g.progress = move_toward(progress,goal,delta / (hand_seconds if hand else seconds))
 		g.status = ("Hand " if hand else "") + ("Opening" if want else "Closing")
 		gate.get_node("BuildingMesh").position.y = 0.5 - g.progress * 1.12

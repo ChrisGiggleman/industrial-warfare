@@ -118,6 +118,20 @@ const GUN := preload("res://data/buildings/regional_turret.tres")
 func is_gun(definition: BuildingDefinition) -> bool:
 	return definition == GUN and _scope().scene_file_path == P5C_WORLD and u1b_context()
 
+const POLE := preload("res://data/buildings/line_pole.tres")
+const SOLAR := preload("res://data/buildings/solar_array.tres")
+const ELECTRIC := {
+	POLE: [&"line_pole", preload("res://scenes/buildings/line_pole.tscn"), 1, 2.0],
+	SOLAR: [&"solar_array", preload("res://scenes/buildings/solar_array.tscn"), 4, 5.0],
+}
+
+func electric_catalog() -> bool:
+	var grid := _scope().get_node_or_null(^"Distribution")
+	return grid != null and grid.get_script() == preload("res://scripts/distribution.gd") and defensive_catalog()
+
+func electric(d: BuildingDefinition) -> bool:
+	return ELECTRIC.has(d) and electric_catalog()
+
 const WALL := preload("res://data/buildings/perimeter_wall.tres")
 const GATE := preload("res://data/buildings/personnel_gate.tres")
 const BARRIERS := {
@@ -181,9 +195,9 @@ func mission_spec(definition: BuildingDefinition) -> Dictionary:
 		return P3.spec(definition, true)
 	if P3.RECIPES.has(definition) and p3_fixture():
 		return P3.spec(definition)
-	if not u1b_context() or not (U1B_RECIPES.has(definition) or barrier(definition) or is_silo(definition)):
+	if not u1b_context() or not (U1B_RECIPES.has(definition) or barrier(definition) or electric(definition) or is_silo(definition)):
 		return u1a_definition_contract(definition)
-	var recipe: Array = SILO_RECIPE if is_silo(definition) else (BARRIERS[definition] if barrier(definition) else U1B_RECIPES[definition])
+	var recipe: Array = ELECTRIC[definition] if electric(definition) else SILO_RECIPE if is_silo(definition) else (BARRIERS[definition] if barrier(definition) else U1B_RECIPES[definition])
 	if definition.building_id != recipe[0] or definition.building_scene != recipe[1] or definition.footprint_tiles != Vector2i.ONE or definition.construction_seconds != recipe[3] or definition.construction_materials.size() != 1:
 		return {}
 	var line := definition.construction_materials[0]
@@ -197,7 +211,7 @@ func _mission_matches(spec: Dictionary, definition: BuildingDefinition) -> bool:
 	return not spec.is_empty() and spec.is_read_only() and spec == mission_spec(definition)
 
 static func migrated_path(path: String) -> bool:
-	for recipe: Array in U1B_RECIPES.values() + BARRIERS.values():
+	for recipe: Array in U1B_RECIPES.values() + BARRIERS.values() + ELECTRIC.values():
 		if path == recipe[1].resource_path:
 			return true
 	return false
@@ -663,8 +677,10 @@ func _composition_reason(nodes: Dictionary, allowed_site: ConstructionSite = nul
 	var definitions: Array = nodes.interaction.get("buildable_definitions")
 	var catalog_size := 10 if world.scene_file_path == P5C_WORLD else 9
 	if defensive_catalog():
-		catalog_size = 12
-		if definitions.size() != 12 or definitions[10] != WALL or definitions[11] != GATE:
+		catalog_size = 14 if electric_catalog() else 12
+		if catalog_size == 14 and (definitions.size() != 14 or definitions[12] != POLE or definitions[13] != SOLAR):
+			return &"invalid_catalog"
+		if definitions.size() != catalog_size or definitions[10] != WALL or definitions[11] != GATE:
 			return &"invalid_catalog"
 	if world.scene_file_path == P5C_WORLD and (definitions.size() != catalog_size or definitions[9] != GUN):
 		return &"invalid_catalog"
@@ -1007,7 +1023,7 @@ func _plan_geometry(placement: Transform3D, owned_body: StaticBody3D = null, def
 		definition = spec.definition
 	if _scope().scene_file_path in [P2A_WORLD, P2B_WORLD, P4_WORLD, P5A_WORLD, P5A1_WORLD, P5B_WORLD, P5C_WORLD] and not _scope().get_node("Commander").route_clear(placement.origin, footprint, owned_body != null and barrier(definition)):
 		return false
-	var migrated := u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or is_silo(definition) or p4_machine(definition))
+	var migrated := u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or electric(definition) or is_silo(definition) or p4_machine(definition))
 	if (not migrated or definition != BELT) and not FactoryGrid.snap_building_origin(placement.origin, footprint).is_equal_approx(placement.origin):
 		return false
 	if absf(placement.origin.y) > 0.025:
@@ -1106,9 +1122,9 @@ func preview_planned_admission(definition: BuildingDefinition, placement: Transf
 		return false
 	if _scope().scene_file_path in [P5A1_WORLD, P5B_WORLD, P5C_WORLD] and caller.promoting_plan(definition, placement):
 		return not _b_helper().read_bill(definition).is_empty() and _plan_geometry(placement, null, definition)
-	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or is_silo(definition) or p4_machine(definition)))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
+	if not caller.get("placement_mode_active") or (not caller.get("blueprint_mode_active") and not (u1a_context() and (definition == U1A_STORAGE or (u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or electric(definition) or is_silo(definition) or p4_machine(definition)))))) or caller.get("demolition_mode_active") or caller.call("_get_selected_building_definition") != definition:
 		return false
-	if (not u1b_context() or not (U1B_RECIPES.has(definition) or barrier(definition) or is_silo(definition) or p4_machine(definition))) and is_instance_valid(caller.get("building_placement_snap_belt")):
+	if (not u1b_context() or not (U1B_RECIPES.has(definition) or barrier(definition) or electric(definition) or is_silo(definition) or p4_machine(definition))) and is_instance_valid(caller.get("building_placement_snap_belt")):
 		return false
 	if _b_mode and _b_helper().read_bill(definition).is_empty():
 		return false
@@ -2313,7 +2329,7 @@ func _c2_building_valid(building: Node3D, operating: bool = false) -> bool:
 		return false
 	if u1a_active_spec().has("materials") and p3_fixture():
 		return P3.marker_valid(building, u1a_active_spec().definition, false)
-	if u1b_context() and (U1B_RECIPES.has(u1a_active_spec().definition) or barrier(u1a_active_spec().definition) or is_gun(u1a_active_spec().definition) or is_silo(u1a_active_spec().definition) or p4_machine(u1a_active_spec().definition)):
+	if u1b_context() and (U1B_RECIPES.has(u1a_active_spec().definition) or barrier(u1a_active_spec().definition) or electric(u1a_active_spec().definition) or is_gun(u1a_active_spec().definition) or is_silo(u1a_active_spec().definition) or p4_machine(u1a_active_spec().definition)):
 		return _migrated_identity(building, u1a_active_spec().definition, false)
 	if u1a_context() and u1a_active_spec().get("definition") == U1A_STORAGE:
 		return _u1a_storage_identity(building, false, not operating)
@@ -3370,6 +3386,8 @@ func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_de
 	var collision := source.get_node_or_null("BuildingBody/CollisionShape3D") as CollisionShape3D
 	if not _live(runtime) or runtime.building_definition != definition or not health is BuildingHealthComponent or not _live(collision) or collision.disabled or not collision.shape is BoxShape3D:
 		return false
+	if electric(definition):
+		return collision.shape.size == Vector3.ONE and source.is_in_group(&"distribution") and source.has_node("InventoryComponent") and collision.get_parent().collision_layer == 6
 	if barrier(definition):
 		var body := collision.get_parent() as StaticBody3D
 		return body != null and collision.shape.size == Vector3.ONE and source.has_node("InventoryComponent") and (body.collision_layer == 6 or (definition == GATE and body.collision_layer == 8 and _scope().get_node("Perimeter").is_open(source)))
@@ -3391,7 +3409,7 @@ func _migrated_identity(source: Node3D, definition: BuildingDefinition, allow_de
 func _i2c_c_identity(source: Node3D, id: int, placement: Transform3D, allow_dead: bool, definition: BuildingDefinition = PRESS) -> bool:
 	if not _live(source) or source.get_instance_id() != id or source.get_parent() != _scope() or (not is_instance_valid(definition) or not is_instance_valid(definition.building_scene) or source.scene_file_path != (P3.MARKER.resource_path if P3.RECIPES.has(definition) and p3_fixture() else definition.building_scene.resource_path)) or not source.is_in_group("player_built") or source.is_in_group("construction_preview") or not source.global_transform.is_equal_approx(placement):
 		return false
-	if u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or is_silo(definition) or is_gun(definition) or p4_machine(definition)):
+	if u1b_context() and (U1B_RECIPES.has(definition) or barrier(definition) or electric(definition) or is_silo(definition) or is_gun(definition) or p4_machine(definition)):
 		return _migrated_identity(source, definition, allow_dead)
 	if P3.RECIPES.has(definition) and p3_fixture():
 		return P3.marker_valid(source, definition, allow_dead)

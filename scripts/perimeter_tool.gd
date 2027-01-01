@@ -156,6 +156,8 @@ func _physics_process(delta: float) -> void:
 	var text := ""
 	if adapter.placement_mode_active:
 		text = "[ Wall    ] Gate    ·    Blueprints"
+		if f.world.has_node("Distribution"):
+			text += "    , Pole    . Solar"
 		if d != null:
 			var points: Array = cells.duplicate() if not cells.is_empty() else [_cursor(get_viewport().get_mouse_position())]
 			var key := [points,drag,pending.size(),f.revision,plans.serial,plans.pending.size()]

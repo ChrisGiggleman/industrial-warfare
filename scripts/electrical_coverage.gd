@@ -70,7 +70,12 @@ func _sync_mode() -> void:
 func _sync_sources() -> void:
 	var live := network.get_energized_nodes()
 	var keep := {}
-	for node in network.coverage_sources():
+	var grid := get_parent().get_node_or_null("Distribution")
+	var sources: Array = []
+	sources.append_array(network.coverage_sources())
+	if grid != null:
+		sources.append_array(grid.members.keys())
+	for node: Node3D in sources:
 		var id := node.get_instance_id()
 		keep[id] = true
 		if not rings.has(id):
@@ -79,8 +84,10 @@ func _sync_sources() -> void:
 			add_child(line)
 			rings[id] = {"line": line, "tag": _label(self), "state": []}
 		var ring: Dictionary = rings[id]
-		var online := live.has(node)
-		var radius := node.coverage_radius
+		var online := grid == null and live.has(node)
+		var radius: float = grid.members[node].radius if grid != null and grid.members.has(node) else node.get("coverage_radius")
+		if grid != null:
+			online = grid.online(grid.members[node].grid if grid.members.has(node) else 0)
 		var center := node.global_position
 		var state := [center, radius, online]
 		if ring.state == state:
@@ -92,6 +99,7 @@ func _sync_sources() -> void:
 		ring.line.scale = Vector3(radius, 1, radius)
 		ring.line.global_position = center
 		ring.tag.global_position = center + Vector3.BACK * (radius * 0.55)
+		ring.tag.visible = grid == null or not grid.members.has(node)
 		ring.tag.text = "ELECTRIC  •  %s  [O]" % ("ENERGIZED" if online else "INACTIVE")
 		ring.tag.modulate = ONLINE if online else OFFLINE
 	for id in rings.keys():

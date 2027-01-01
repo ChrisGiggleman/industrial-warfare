@@ -87,7 +87,7 @@ func authorize(machine: Node, completion: bool) -> bool:
 	if completion and (not _bound() or _machine(machine.get_parent()) != machine):
 		return false
 	if budget.frame != Engine.get_physics_frames() or budget.world != get_parent().get_instance_id() \
-		or budget.source != hub.get_power_node().get_instance_id() or not hub.available_nameplate_generation() \
+		or budget.source != hub.get_power_node().get_instance_id() or (not hub.available_nameplate_generation() and not get_parent().has_node("Distribution")) \
 		or machine.get_instance_id() not in budget.grants or not _valid(machine.get_parent()) \
 		or not _covered(machine) or not _blocked(machine).is_empty() or _revision != _snapshot(machine):
 		return false
@@ -99,6 +99,9 @@ func _physics_process(delta: float) -> void:
 	var frame := Engine.get_physics_frames()
 	if not Engine.is_in_physics_frame() or budget.get("frame", -1) == frame or not _bound() or craft._last_frame != frame:
 		return
+	var distribution := get_parent().get_node_or_null("Distribution")
+	if distribution != null:
+		distribution.refresh()
 	var machines := {}
 	var revisions := {}
 	var reasons := {}
@@ -115,6 +118,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		var id := machine.get_instance_id()
 		machines[id] = machine
+		if distribution != null:
+			online = _covered(machine)
 		var reason := _blocked(machine)
 		if reason.is_empty():
 			if not online:

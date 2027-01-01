@@ -1,0 +1,61 @@
+extends "res://tests/electric_checks.gd"
+
+# F5 layout with no injected process inventory. Supply uses the ordinary
+# finite harvesting, deposit, craft, plan, freight and authorization paths.
+func _expansion_layout() -> void:
+	assert(await _fresh())
+	get_window().grab_focus()
+	assert(await _trip(6))
+	_tap(KEY_C)
+	assert(await _wait(func(): return ledger.crafted == 1,"sixth pair",510))
+	var relay := Vector3(-2,0,-1)
+	var solar := Vector3(1,0,2)
+	var mine := Vector3(-3.5,0,-4)
+	var mill := Vector3(-0.5,0,-3.5)
+	var belt := Vector3(-2,0,-4)
+	var door := Vector3(1,0,-4)
+	assert(not plans.preview(SM,Transform3D(Basis.IDENTITY,mill)))
+	assert(await _put_node(relay))
+	assert(await _put_node(solar,true))
+	assert(await _finish_queue())
+	assert(grid.budget.supply == 20 and stock.get_amount(INGOT) == 11)
+	_pass("EX01","six ore startup with paid solar and relay")
+	for row in [[KEY_1,mine,3],[KEY_4,mill,0],[KEY_5,belt,3]]:
+		await _open(row[0],true,row[2])
+		assert(await _settled(row[1]))
+		print("LINE ",[row[1],adapter.placement_feedback])
+		assert(await _stable_put(row[1]))
+	await _stroke([door],true)
+	assert(plans.pending.size() == 4)
+	assert(await _finish_queue())
+	var machine: Node = _at(SM,mill).get_node("ProducerComponent")
+	assert(await _wait(func(): return machine.output_inventory.get_amount(INGOT) > 0,"belt-fed mill",590))
+	assert(stock.get_total_amount() == 1 and f.pieces.has(door))
+	_pass("EX02","real ore reaches expanded smelter through passive belt")
+	await _choose()
+	_action(&"demolish_selected")
+	assert(adapter._handle_guarded_player_demolition(_at(net.POLE,relay)))
+	_action(&"toggle_placement_mode")
+	await _frames(10)
+	var prior: int = machine.output_inventory.get_amount(INGOT)
+	var held: float = machine.production_progress
+	await _frames(160)
+	assert(net.consumer(machine.get_parent(),Vector2i(2,2)) == -1 and machine.production_progress == held)
+	assert(machine.output_inventory.get_amount(INGOT) == prior and net.consumer(f.pieces[door]) == -1)
+	_pass("EX03","dismantling the only relay cuts remote loads despite surplus")
+	assert(await _put_node(Vector3(-3,0,-1)))
+	assert(await _finish_queue())
+	assert(await _wait(func(): return machine.output_inventory.get_amount(INGOT) > prior,"restarted mill",360))
+	assert(net.consumer(f.pieces[door]) == 0 and stock.get_total_amount() == 0 and ledger.valid_ledger())
+	_pass("EX04","last paid ingot restores automated production")
+
+func _run() -> void:
+	get_tree().create_timer(230).timeout.connect(func(): get_tree().quit(2))
+	await _expansion_layout()
+	if passes != 4:
+		get_tree().quit(2)
+		return
+	world.queue_free()
+	await _frames(5)
+	print("EXPANSION VERIFIED 4")
+	get_tree().quit()

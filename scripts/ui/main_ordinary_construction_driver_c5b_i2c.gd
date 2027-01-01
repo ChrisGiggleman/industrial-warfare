@@ -312,6 +312,9 @@ func _advance() -> void:
 		elif last_result != &"insufficient_stock":
 			last_result = &"planned_waiting_authorization"
 		return
+	if get_parent().has_node("Distribution") and powered and not get_parent().get_node("PowerNetwork").covers_site(site):
+		last_result = &"waiting_for_power"
+		return
 	if powered and a.barrier(site.target_definition) and get_parent().get_node("Perimeter").occupied(site.global_position):
 		last_result = &"clear_barrier_site"
 		return

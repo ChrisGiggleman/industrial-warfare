@@ -201,6 +201,10 @@ func _find_covering_node(
 ) -> ConstructionPowerNetworkNode:
 	if not _valid_site(site):
 		return null
+	if get_parent().has_node("Distribution"):
+		if energized.is_empty() or not _network.covers_site(site):
+			return null
+		return energized[0]
 	return _covering_footprint(site, site.footprint, energized)
 
 func _covering_footprint(target: Node3D, size: Vector2i, energized: Array[ConstructionPowerNetworkNode]) -> ConstructionPowerNetworkNode:
@@ -296,6 +300,9 @@ func _construction_load(node: ConstructionPowerNetworkNode) -> int:
 	return maxi(0, hub.available_nameplate_generation() - spare_generation_for(node))
 
 func industrial_coverage(node: ConstructionPowerNetworkNode, building: Node3D, size: Vector2i) -> bool:
+	var grid := get_parent().get_node_or_null("Distribution")
+	if grid != null:
+		return grid.online(grid.consumer(building,size))
 	if not is_instance_valid(node) or not is_instance_valid(_network) or not _network.is_energized(node):
 		return false
 	return _covering_footprint(building, size, _network.get_operational_component(node)) != null
@@ -305,8 +312,13 @@ var _shots_open := false
 var _shot_pool := 0
 
 # The only grant window is inside this world's once-per-frame settlement.
-func grant_shot(caller: Node) -> bool:
-	if not _shots_open or _shot_pool < 2 or caller != get_parent().get_node_or_null("Defense") or not Engine.is_in_physics_frame() or Engine.get_physics_frames() != _settled_frame:
+func grant_shot(caller: Node, gun: Node3D = null) -> bool:
+	if not _shots_open or caller != get_parent().get_node_or_null("Defense") or not Engine.is_in_physics_frame() or Engine.get_physics_frames() != _settled_frame:
+		return false
+	var grid := get_parent().get_node_or_null("Distribution")
+	if grid != null:
+		return is_instance_valid(gun) and grid.shot(gun)
+	if _shot_pool < 2:
 		return false
 	_shot_pool -= 2
 	return true
@@ -323,6 +335,9 @@ func industrial_budget(node: ConstructionPowerNetworkNode, craft: int, ready: Ar
 	var build := mini(supply, maxi(_held_build, _construction_load(node)))
 	if craft > supply - build:
 		return {}
+	var grid := get_parent().get_node_or_null("Distribution")
+	if grid != null:
+		return grid.settle(node,build,craft,ready,delta)
 	var residual := supply - build - craft
 	var firing := 0
 	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" and get_parent().get_node_or_null("PowerAllocator") == self:

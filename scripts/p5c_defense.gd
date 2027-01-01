@@ -111,11 +111,11 @@ func _engage(gun: Node3D, source: ConstructionPowerNetworkNode, delta: float) ->
 	var target := target_for(gun)
 	if target == null:
 		return "Ready"
-	if not source.source_online or not allocator.industrial_coverage(source, gun, Vector2i.ONE):
+	if (not source.source_online and not get_parent().has_node("Distribution")) or not allocator.industrial_coverage(source, gun, Vector2i.ONE):
 		return "No power"
 	# All preconditions are synchronous. The allocator holds the full charge
 	# before the exact inventory debit. No render loop or independent firing API.
-	if not allocator.grant_shot(self):
+	if not allocator.grant_shot(self,gun):
 		return "Power wait"
 	if not mag.remove_item(AMMO, 1):
 		authority._quarantined = true

@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/selectable_object.gd" id="1_vaqhg"]
+[ext_resource type="Script" path="res://scripts/components/building_runtime.gd" id="2_nlw34"]
+[ext_resource type="Script" path="res://scripts/components/inventory_component.gd" id="3_hbm6m"]
+
+[ext_resource type="Script" path="res://scripts/components/building_health_component.gd" id="health_component"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_01ywg"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.24, 0.33, 0.4, 1)
+metallic = 0.55
+
+[sub_resource type="StandardMaterial3D" id="brass"]
+albedo_color = Color(0.08, 0.88, 0.92, 1)
+metallic = 0.3
+
+[sub_resource type="BoxMesh" id="cap"]
+material = SubResource("brass")
+size = Vector3(0.85,0.15,0.25)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xycqu"]
+material = SubResource("steel")
+size = Vector3(0.18, 1.7, 0.18)
+
+[node name="Pole" type="Node3D" node_paths=PackedStringArray("selection_mesh") groups=["distribution", "player_built", "selectable"]]
+script = ExtResource("1_vaqhg")
+selection_mesh = NodePath("BuildingMesh")
+
+[node name="BuildingBody" type="StaticBody3D" parent="."]
+collision_layer = 6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BuildingBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("BoxShape3D_01ywg")
+
+[node name="BuildingMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+mesh = SubResource("BoxMesh_xycqu")
+
+[node name="BuildingRuntime" type="Node" parent="."]
+script = ExtResource("2_nlw34")
+
+[node name="BuildingHealthComponent" type="Node" parent="."]
+script = ExtResource("health_component")
+max_health = 30
+
+[node name="InventoryComponent" type="Node" parent="."]
+script = ExtResource("3_hbm6m")
+max_capacity = 1
+
+[node name="Stripe" type="MeshInstance3D" parent="BuildingMesh"]
+position = Vector3(0, 1.05, 0)
+mesh = SubResource("cap")
+rotation = Vector3(0,0,0)
+
+[node name="Integrity" type="Label3D" parent="."]
+position = Vector3(0,2.15,0)
+billboard = 1
+font_size = 34
+outline_size = 8
+pixel_size = 0.005

@@ -58,6 +58,9 @@ func _bounds(definition: BuildingDefinition, pose: Transform3D) -> Rect2:
 	return Rect2(Vector2(pose.origin.x, pose.origin.z) - size * 0.5, size)
 
 func _covered(rect: Rect2) -> bool:
+	var grid := get_parent().get_node_or_null("Distribution")
+	if grid != null:
+		return grid.covered(rect)
 	var source: Vector3 = hub.get_power_node().global_position
 	var center := Vector2(source.x, source.z)
 	return ((rect.get_center() - center).abs() + rect.size * 0.5).length() <= radius()
@@ -79,9 +82,12 @@ func preview(definition: BuildingDefinition, pose: Transform3D) -> bool:
 		preview_hint = "Construction site occupies this space"
 		return false
 	if not _covered(rect):
-		preview_hint = "Outside power coverage"
+		var grid := get_parent().get_node_or_null("Distribution")
+		preview_hint = "Outside power coverage" if grid == null else ("Needs Hub grid link" if grid.reachable(rect) else "Beyond station reach")
 		return false
 	preview_hint = "Covered  (%.1f, %.1f)" % [pose.origin.x, pose.origin.z]
+	if authority.electric(definition):
+		preview_hint += " · 1 ingot · relay" if definition == authority.POLE else " · 4 ingots · solar 8 in daylight"
 	return true
 
 func place(definition: BuildingDefinition, pose: Transform3D, route: Dictionary, direct: bool) -> StringName:
