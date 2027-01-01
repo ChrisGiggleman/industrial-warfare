@@ -226,6 +226,8 @@ func _physics_process(delta: float) -> void:
 				_confirmed = op.exploration(self, "detection", 1)
 	if sight != "Visible" and sight != "Confirmed":
 		_interrupt()
+	if not _label.visible:
+		return
 	_refresh -= delta
 	if _refresh <= 0:
 		_refresh = 0.1
