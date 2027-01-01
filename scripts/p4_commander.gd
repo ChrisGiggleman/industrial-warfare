@@ -12,8 +12,10 @@ var _request: Dictionary = {}
 var _waiting: ExtractorComponent
 
 func _cargo_valid() -> bool:
+	var life := get_node_or_null("../Survival")
+	var used: int = life.repair.spent if life != null else 0
 	return carried >= 0 and carried <= capacity and capacity == 8 \
-		and collected_ingots == ledger.received_ingots + (carried if ingot_cargo else 0) \
+		and collected_ingots == ledger.received_ingots + used + (carried if ingot_cargo else 0) \
 		and collected_ore + _issued == ledger._received_ore + (0 if ingot_cargo else carried)
 
 func can_unload() -> bool:

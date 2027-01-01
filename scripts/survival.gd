@@ -10,6 +10,7 @@ const SLOT := &"utility"
 @onready var hub: Node3D = $"../MainHub"
 @onready var net: Node = $"../Distribution"
 @onready var watch: Node = $"../Exploration"
+var repair := preload("res://scripts/field_repair.gd").new()
 var hp := CombatHealthComponent.new()
 var permanent := {&"cell_extension":10.0}
 var installed := {SLOT:TOOL}
@@ -26,6 +27,7 @@ func capacity() -> float:
 
 func _ready() -> void:
 	process_physics_priority = 55
+	add_child(repair)
 	energy = capacity()
 	hp.name = "HealthComponent"
 	hp.max_health = hull
@@ -104,6 +106,7 @@ func _physics_process(delta: float) -> void:
 		hp.take_damage(observer_attack.attack_damage)
 		delay = observer_attack.attack_interval
 	var line := "Hull %d/%d   •   Cell %d/%d\nWelder %s   ·   F6 refit at Hub" % [hp.current_health,hull,energy,capacity(),"installed" if installed.has(SLOT) else "uninstalled"]
+	line += repair.hint if repair.hint else "\nF7 repair · 1 carried ingot"
 	if down:
 		line = "COMMANDER DOWN   •   Hull 0"
 	if readout.text != line:
