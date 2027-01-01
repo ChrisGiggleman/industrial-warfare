@@ -1,0 +1,4 @@
+Order,Scene,ExpectedChecks,Configuration,CodeCheckpoint,Status
+1,expedition_checks.tscn,8,opef_p5c_radius9,b9942f5518401376585e5cc2594a28e75c8f7178,accepted_developer_local
+2,expedition_industry.tscn,2,opef_p5c_radius9,b9942f5518401376585e5cc2594a28e75c8f7178,accepted_developer_local
+3,expedition_factory.tscn,1,opef_p5c_radius9,b9942f5518401376585e5cc2594a28e75c8f7178,accepted_developer_local
