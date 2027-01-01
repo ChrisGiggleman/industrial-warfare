@@ -10,6 +10,7 @@ const SLOT := &"utility"
 @onready var hub: Node3D = $"../MainHub"
 @onready var net: Node = $"../Distribution"
 @onready var watch: Node = $"../Exploration"
+var recovery := preload("res://scripts/field_recovery.gd").new()
 var repair := preload("res://scripts/field_repair.gd").new()
 var hp := CombatHealthComponent.new()
 var permanent := {&"cell_extension":10.0}
@@ -28,6 +29,7 @@ func capacity() -> float:
 func _ready() -> void:
 	process_physics_priority = 55
 	add_child(repair)
+	add_child(recovery)
 	energy = capacity()
 	hp.name = "HealthComponent"
 	hp.max_health = hull
@@ -85,6 +87,9 @@ func defeat() -> void:
 		return
 	down = true
 	defeats += 1
+	repair.cancel()
+	recovery.cancel()
+	recovery.drop_pack()
 	if actor.adapter.placement_mode_active:
 		actor.adapter._toggle_placement_mode()
 	actor._reset_input()
@@ -107,6 +112,8 @@ func _physics_process(delta: float) -> void:
 		delay = observer_attack.attack_interval
 	var line := "Hull %d/%d   •   Cell %d/%d\nWelder %s   ·   F6 refit at Hub" % [hp.current_health,hull,energy,capacity(),"installed" if installed.has(SLOT) else "uninstalled"]
 	line += repair.hint if repair.hint else "\nF7 repair · 1 carried ingot"
+	if recovery.rounds:
+		line += "\n%d rounds · Z to unload at Silo" % recovery.rounds
 	if down:
 		line = "COMMANDER DOWN   •   Hull 0"
 	if readout.text != line:

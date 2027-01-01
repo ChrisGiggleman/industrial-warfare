@@ -309,6 +309,9 @@ func _i2c_c_destroy(source: Node3D, cause: StringName) -> WorldSalvageCache:
 		authority.set("_quarantined", true)
 		return null
 	successful_destructions += 1
+	var life := world.get_node_or_null("Survival")
+	if life != null:
+		life.recovery.salvage(cache,source)
 	var interaction := world.get_node_or_null("WorldInteraction")
 	if is_instance_valid(interaction) and interaction.get("selected_object") == source:
 		interaction.call("_select_object", null)

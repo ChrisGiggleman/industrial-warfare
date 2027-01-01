@@ -13,10 +13,11 @@ var _waiting: ExtractorComponent
 
 func _cargo_valid() -> bool:
 	var life := get_node_or_null("../Survival")
-	var used: int = life.repair.spent if life != null else 0
+	var used: int = life.repair.spent + life.recovery.dropped_ingots if life != null else 0
+	var lost: int = life.recovery.dropped_ore if life != null else 0
 	return carried >= 0 and carried <= capacity and capacity == 8 \
 		and collected_ingots == ledger.received_ingots + used + (carried if ingot_cargo else 0) \
-		and collected_ore + _issued == ledger._received_ore + (0 if ingot_cargo else carried)
+		and collected_ore + _issued == ledger._received_ore + lost + (0 if ingot_cargo else carried)
 
 func can_unload() -> bool:
 	return available() and nearby(hub) and carried > 0 and _cargo_valid() \

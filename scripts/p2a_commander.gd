@@ -42,6 +42,9 @@ func route_clear(point: Vector3, tiles: Vector2i, occupied_site := false) -> boo
 	# Reserve the swept capsule and both approach rays on the P1 walk.
 	var size := Vector2(tiles)
 	var box := Rect2(Vector2(point.x, point.z) - size / 2, size).grow(0.32)
+	var life := get_node_or_null("../Survival")
+	if life != null and not occupied_site and life.recovery.blocked(box):
+		return false
 	var face := Vector2(bend.x, deposit.global_position.z)
 	var end := Vector2(hub.global_position.x, home.y)
 	return not (box.intersects(Rect2(bend, end - bend).abs(), true) or box.intersects(Rect2(bend, face - bend).abs(), true)
