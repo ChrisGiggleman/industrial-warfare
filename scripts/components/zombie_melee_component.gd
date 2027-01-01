@@ -56,6 +56,15 @@ func _physics_process(delta: float) -> void:
 		attack_status = "Preparing"
 		return
 
+	var life := mover.get_node_or_null("../Survival")
+	if life != null and movement.movement_status == "At Commander" and life.exposed(mover,attack_range):
+		if cooldown_remaining <= 0 and attack_damage > 0 and attack_interval > 0:
+			total_damage_dealt += life.hp.take_damage(attack_damage)
+			attacks_landed += 1
+			cooldown_remaining = attack_interval
+			attack_status = "Hit Commander"
+		return
+
 	var target: Node3D = movement.current_target
 	if (
 		not is_instance_valid(target)

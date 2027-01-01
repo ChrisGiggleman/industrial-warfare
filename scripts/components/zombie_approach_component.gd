@@ -118,6 +118,12 @@ func _physics_process(delta: float) -> void:
 		movement_status = "Preparing"
 		return
 
+	var life := mover.get_node_or_null("../Survival")
+	var strike := mover.get_node_or_null("MeleeComponent")
+	if life != null and strike != null and life.exposed(mover,strike.attack_range):
+		movement_status = "At Commander"
+		return
+
 	if (
 		not is_instance_valid(current_target)
 		or not current_target.is_inside_tree()

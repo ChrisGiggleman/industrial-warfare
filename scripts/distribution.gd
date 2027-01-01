@@ -237,6 +237,8 @@ func settle(source: Node, build: int, craft: int, ready: Array[int], delta: floa
 		wins.append_array(grants)
 		c.free -= grants.size()*2
 	var gates: int = world.get_node("Perimeter").settle_gates(0,false,delta,self)
+	var life := world.get_node_or_null("Survival")
+	var charging: int = life.charge(delta) if life != null else 0
 	var total := 0
 	var spare := 0
 	var shots := 0
@@ -247,7 +249,7 @@ func settle(source: Node, build: int, craft: int, ready: Array[int], delta: floa
 		c.served = c.supply-c.free
 	wins.make_read_only()
 	var result := {"frame":Engine.get_physics_frames(),"world":world.get_instance_id(),"source":source.get_instance_id(),
-		"supply":total,"build":build,"craft":craft,"grants":wins,"free":spare,"waiting":(ready.size()-wins.size())*2,"firing":shots,"gates":gates}
+		"supply":total,"build":build,"craft":craft,"grants":wins,"free":spare,"waiting":(ready.size()-wins.size())*2,"firing":shots,"gates":gates,"charging":charging}
 	result.make_read_only()
 	var us := Time.get_ticks_usec()-start
 	settle_us += us

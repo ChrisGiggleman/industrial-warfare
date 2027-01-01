@@ -48,7 +48,13 @@ func route_clear(point: Vector3, tiles: Vector2i, occupied_site := false) -> boo
 		or box.intersects(Rect2(face, Vector2(deposit.global_position.x - face.x, 0)), true)
 		or (not occupied_site and box.has_point(Vector2(global_position.x, global_position.z))))
 
+func operational() -> bool:
+	var life := get_node_or_null("../Survival")
+	return life == null or not life.down
+
 func available() -> bool:
+	if not operational():
+		return false
 	return not (adapter.placement_mode_active or adapter.demolition_mode_active
 		or adapter.blueprint_mode_active or get_viewport().gui_get_focus_owner() != null)
 
@@ -87,7 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func nearby(body: StaticBody3D) -> bool:
-	if not is_instance_valid(body) or not body.is_inside_tree() or body.is_queued_for_deletion():
+	if not operational() or not is_instance_valid(body) or not body.is_inside_tree() or body.is_queued_for_deletion():
 		return false
 	var start := global_position + Vector3.UP * 0.4
 	var end := body.global_position
@@ -145,7 +151,7 @@ func harvest(delta: float) -> void:
 			progress = 0.0
 
 func walk(direction: Vector3, delta: float) -> void:
-	if direction.is_zero_approx():
+	if not operational() or direction.is_zero_approx():
 		return
 	look_at(global_position + direction)
 	var step := direction.normalized() * speed * delta
