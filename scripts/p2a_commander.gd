@@ -38,7 +38,7 @@ func _ready() -> void:
 	$OreLabel.top_level = true
 	$OreLabel.global_position = deposit.global_position + Vector3.UP * 0.85
 
-func route_clear(point: Vector3, tiles: Vector2i) -> bool:
+func route_clear(point: Vector3, tiles: Vector2i, occupied_site := false) -> bool:
 	# Reserve the swept capsule and both approach rays on the P1 walk.
 	var size := Vector2(tiles)
 	var box := Rect2(Vector2(point.x, point.z) - size / 2, size).grow(0.32)
@@ -46,7 +46,7 @@ func route_clear(point: Vector3, tiles: Vector2i) -> bool:
 	var end := Vector2(hub.global_position.x, home.y)
 	return not (box.intersects(Rect2(bend, end - bend).abs(), true) or box.intersects(Rect2(bend, face - bend).abs(), true)
 		or box.intersects(Rect2(face, Vector2(deposit.global_position.x - face.x, 0)), true)
-		or box.has_point(Vector2(global_position.x, global_position.z)))
+		or (not occupied_site and box.has_point(Vector2(global_position.x, global_position.z))))
 
 func available() -> bool:
 	return not (adapter.placement_mode_active or adapter.demolition_mode_active

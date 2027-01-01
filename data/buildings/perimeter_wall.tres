@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BuildingDefinition" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/buildings/perimeter_wall.tscn" id="1_8dtnx"]
+[ext_resource type="Script" path="res://scripts/data/building_definition.gd" id="2_yxl25"]
+
+[ext_resource type="Script" path="res://scripts/data/item_amount.gd" id="iw_cost"]
+[ext_resource type="Resource" path="res://data/items/test_ingot.tres" id="iw_ingot"]
+
+[sub_resource type="Resource" id="iw_ingot_cost"]
+script = ExtResource("iw_cost")
+item = ExtResource("iw_ingot")
+amount = 1
+
+[resource]
+script = ExtResource("2_yxl25")
+building_id = &"perimeter_wall"
+display_name = "Wall"
+description = "Perimeter • 1 ingot(s) • Blueprint"
+category = &"Defense"
+building_scene = ExtResource("1_8dtnx")
+footprint_tiles = Vector2i(1, 1)
+construction_seconds = 2.0
+construction_materials = Array[ExtResource("iw_cost")]([SubResource("iw_ingot_cost")])

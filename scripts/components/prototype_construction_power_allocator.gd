@@ -334,10 +334,16 @@ func industrial_budget(node: ConstructionPowerNetworkNode, craft: int, ready: Ar
 		residual = _shot_pool
 	var grants := _rotation.allocate(ready, residual, delta)
 	grants.make_read_only()
+	var perimeter := get_parent().get_node_or_null("Perimeter")
+	var gates := 0
+	if perimeter != null:
+		gates = perimeter.settle_gates(residual - grants.size() * 2, supply > 0, delta)
 	var result := {"frame": frame, "world": get_parent().get_instance_id(), "source": node.get_instance_id(),
 		"supply": supply, "build": build, "craft": craft, "grants": grants,
-		"free": residual - grants.size() * 2, "waiting": (ready.size() - grants.size()) * 2}
+		"free": residual - grants.size() * 2 - gates, "waiting": (ready.size() - grants.size()) * 2}
 	if get_parent().scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn":
 		result["firing"] = firing
+		if perimeter != null:
+			result["gates"] = gates
 	result.make_read_only()
 	return result

@@ -161,3 +161,5 @@ func _physics_process(delta: float) -> void:
 		unmet += 7
 	label.text = "Grid %d   Build %d   Craft %d   Industry %d   Free %d   Unmet %d\n%s" % [
 		budget.supply, budget.build, budget.craft, budget.grants.size() * 2, budget.free, unmet, "\n".join(lines)]
+	if budget.get("gates",0) > 0:
+		label.text = label.text.replace("   Free", "   Gates %d   Free" % budget.gates)

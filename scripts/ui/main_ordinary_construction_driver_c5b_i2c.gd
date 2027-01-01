@@ -312,6 +312,9 @@ func _advance() -> void:
 		elif last_result != &"insufficient_stock":
 			last_result = &"planned_waiting_authorization"
 		return
+	if powered and a.barrier(site.target_definition) and get_parent().get_node("Perimeter").occupied(site.global_position):
+		last_result = &"clear_barrier_site"
+		return
 	if a._i2c_open:
 		match bp:
 			&"i2c_park_return": _send(&"recovery", site, &"park_step", QUANTUM)

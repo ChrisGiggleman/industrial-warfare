@@ -50,7 +50,7 @@ func find_nearest_structure() -> Node3D:
 
 		var structure := node as Node3D
 		if (
-			structure == mover
+			structure == mover or structure.is_in_group("fortification")
 			or not structure.is_inside_tree()
 			or structure.is_queued_for_deletion()
 			or structure.is_in_group("construction_preview")
@@ -145,6 +145,9 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(target_health) and not target_health.is_intact():
 				current_target = null
 
+	var fort := mover.get_parent().get_node_or_null("Perimeter")
+	if fort != null and fort.navigate(self, mover, delta):
+		return
 	if current_target == null and automatic_target_selection:
 		current_target = find_nearest_structure()
 

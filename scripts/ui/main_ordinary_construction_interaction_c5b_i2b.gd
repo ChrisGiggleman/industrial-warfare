@@ -22,6 +22,9 @@ func _enter_tree() -> void:
 		buildable_definitions[8] = MainOrdinaryConstructionAuthorityC5BI2B.SILO
 		if get_parent().scene_file_path == P5C_WORLD:
 			buildable_definitions.append(MainOrdinaryConstructionAuthorityC5BI2B.GUN)
+			if get_parent().has_node("Perimeter"):
+				buildable_definitions.append(MainOrdinaryConstructionAuthorityC5BI2B.WALL)
+				buildable_definitions.append(MainOrdinaryConstructionAuthorityC5BI2B.GATE)
 
 func _toggle_placement_mode() -> void:
 	super._toggle_placement_mode()
@@ -44,10 +47,10 @@ func promoting_plan(definition: BuildingDefinition, pose: Transform3D) -> bool:
 
 func _migrated(definition: BuildingDefinition) -> bool:
 	var authority := _i2_owner()
-	return is_instance_valid(authority) and authority.u1b_context() and (authority.U1B_RECIPES.has(definition) or authority.is_silo(definition) or authority.p4_machine(definition))
+	return is_instance_valid(authority) and authority.u1b_context() and (authority.U1B_RECIPES.has(definition) or authority.barrier(definition) or authority.is_silo(definition) or authority.p4_machine(definition))
 
 func _direct_allowed(definition: BuildingDefinition) -> bool:
-	return (_u1a_scope() and definition == U1A_STORAGE) or (_migrated(definition) and definition != MainOrdinaryConstructionAuthorityC5BI2B.SILO)
+	return (_u1a_scope() and definition == U1A_STORAGE) or (_migrated(definition) and definition != MainOrdinaryConstructionAuthorityC5BI2B.SILO and not _i2_owner().barrier(definition))
 
 func _snap_denied(definition: BuildingDefinition) -> bool:
 	return is_instance_valid(building_placement_snap_belt) and not _migrated(definition)
@@ -68,6 +71,15 @@ func _connect_existing() -> void:
 		else:
 			ok = ConveyorExistingConnection.try_connect_candidate(source_corner_preview if not source_corner_preview.is_empty() else receiver_corner_preview)
 	_i2_result(&"reconnected" if ok else &"connection_denied")
+
+# Adjacent full-tile boxes touch at their edges. Use the same inset
+# reservation as the guarded plan and promotion paths.
+func _is_placement_clear() -> bool:
+	var owner := _i2_owner()
+	var d := _get_selected_building_definition()
+	if is_instance_valid(owner) and owner.defensive_catalog() and (owner.is_gun(d) or owner.barrier(d)):
+		return is_instance_valid(placement_ghost) and _preview_matches(d) and owner._plan_geometry(placement_ghost.global_transform,null,d)
+	return super._is_placement_clear()
 
 func _blueprint_placement_clear(definition: BuildingDefinition, placement: Transform3D) -> bool:
 	if promoting_plan(definition, placement):
@@ -253,7 +265,7 @@ func _update_placement_preview() -> void:
 	var deny := false
 	if _u1a_plan_mode(definition):
 		var authority := _i2_owner()
-		deny = (definition != I2_PRESS and definition not in [MainOrdinaryConstructionAuthorityC5BI2B.SILO, MainOrdinaryConstructionAuthorityC5BI2B.GUN] and not _direct_allowed(definition)) or authority == null or not is_instance_valid(placement_ghost) or _snap_denied(definition)
+		deny = (definition != I2_PRESS and definition not in [MainOrdinaryConstructionAuthorityC5BI2B.SILO, MainOrdinaryConstructionAuthorityC5BI2B.GUN, MainOrdinaryConstructionAuthorityC5BI2B.WALL, MainOrdinaryConstructionAuthorityC5BI2B.GATE] and not _direct_allowed(definition)) or authority == null or not is_instance_valid(placement_ghost) or _snap_denied(definition)
 		if not deny and placement_is_valid:
 			var plans := _plans()
 			if plans == null:

@@ -195,7 +195,7 @@ func _i2c_c_press(source: Node3D) -> bool:
 	if is_instance_valid(world) and world.scene_file_path in ["res://scenes/core/main_gameplay_u1b.tscn", "res://scenes/core/main_gameplay_p2a.tscn", "res://scenes/core/main_gameplay_p2b.tscn", "res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and is_instance_valid(source):
 		if world.scene_file_path in ["res://scenes/core/main_gameplay_p4.tscn", "res://scenes/core/main_gameplay_p5a.tscn", "res://scenes/core/main_gameplay_p5a1.tscn", "res://scenes/core/main_gameplay_p5b.tscn", "res://scenes/core/main_gameplay_p5c.tscn"] and source.scene_file_path in ["res://scenes/buildings/test_extractor.tscn", "res://scenes/buildings/test_smelter.tscn"]:
 			return true
-		if world.scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" and source.scene_file_path in ["res://scenes/buildings/regional_turret.tscn", "res://scenes/buildings/ammo_silo.tscn"]:
+		if world.scene_file_path == "res://scenes/core/main_gameplay_p5c.tscn" and source.scene_file_path in ["res://scenes/buildings/regional_turret.tscn", "res://scenes/buildings/ammo_silo.tscn", "res://scenes/buildings/perimeter_wall.tscn", "res://scenes/buildings/personnel_gate.tscn"]:
 			return true
 		if world.scene_file_path == "res://scenes/core/main_gameplay_p5b.tscn" and source.scene_file_path == "res://scenes/buildings/ammo_silo.tscn":
 			return true
